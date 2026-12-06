@@ -182,11 +182,12 @@ when either of you reaches for it, not a habit the configuration enforces.
 ## Optional: the CLIs on your PATH
 
 A normal install puts four CLIs from this repo on your PATH via `uv tool
-install` — `prgroom`, `grind`, `executor` and `grillui` — no
-separate step needed, with one exception: a CLI whose declared version carries
-the `+partial` label is refused rather than deployed, because that label marks
+install` — `prgroom`, `grind`, `executor` and `grillui` — no separate step
+needed, with one exception: a CLI whose declared version carries the
+`+partial` label is refused rather than deployed, because that label marks
 source that has moved past its released version by changes not yet worth a
-reinstall. Two are reached for by installed skills: `grillui` by `grill-with-ui` and `grill-capture`, which run a grilling session
+reinstall. Two are reached for by installed skills: `grillui` by
+`grill-with-ui` and `grill-capture`, which run a grilling session
 in your browser and capture its result, and `prgroom` by `review-panel`, which
 posts every review verdict through it and first checks that the installed copy
 is not older than the repository's.
