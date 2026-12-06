@@ -128,6 +128,9 @@ supports an `agents/` namespace, so this section will come back; today
 Slash commands that can be invoked directly. Claude Code only — commands are a
 tool-scoped namespace with no shared variant:
 
+- `/housekeeping [report dir]` - Audit the repository for drift and write a
+  dated recommendation list of what to remove, archive or reconcile; it changes
+  nothing
 - `/zoom-out [area]` - Map the code in view (or a named area) to the layer
   above it: relevant modules, their callers, in the project's own glossary
   vocabulary

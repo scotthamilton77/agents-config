@@ -20,7 +20,7 @@ machine-checkable QA in between.
 | 3. Plan | **Ships** — `to-spec`, `ac-attack`, `to-tickets`, `wayfinder`, `prototype`, `research` |
 | 4. Implement | **Partly** — `tdd`, `test-review`, `diagnosing-bugs`, `codebase-design`, `using-git-worktrees`; no scaffold-based approach or coverage-floor enforcement beyond them |
 | 5. Review and completion gate | **Partly** — `review-panel`, `review-verdict`; no gate driving them |
-| 6. Deliver | **Nothing ships** |
+| 6. Deliver | **Nothing ships** for the PR loop |
 | 7. Merge | Contract only — the hard line, with nothing enforcing it |
 | 8. Persist | **Partly** — `handoff`, `retrospect` |
 
