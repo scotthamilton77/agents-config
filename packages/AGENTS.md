@@ -20,15 +20,6 @@ scoped workflow — read it before changing that package.
   at most one tracker verb. Driven by
   `docs/specs/2026-07-25-executor-seam-s9-tier1.md`. There is no dispatch
   loop — it answers what a verb pairs with, not when to run it.
-- `gitclean/` — adjudicates one question about this repository's worktrees and
-  branches — is this provably merged? — because `git branch --merged` is wrong
-  in both directions under squash merges. A bare sweep takes only targets that
-  clear that plus five measured checks, and reports everything else with the
-  measurement that stopped it; a target named on the command line is not
-  re-adjudicated at all, so naming one is an authorisation and the caller owns
-  the consequence. On PATH; the `/clean-up-git` command drives it
-  interactively, and the `post-merge-cleanup` skill is what tells an agent it
-  exists at all.
 - `agentprobe/` — drives scripted Claude Code sessions on a pseudo-terminal under a
   hook that records every payload, then reports per-behaviour hit rates against the
   Claude Code version each run recorded, so a house mitigation's effect and a release
@@ -44,9 +35,9 @@ scoped workflow — read it before changing that package.
 
 ## PATH installs
 
-`prgroom`, `grind`, `executor`, `gitclean` and `grillui` are the packages
+`prgroom`, `grind`, `executor` and `grillui` are the packages
 installed onto PATH (`uv tool install`, receipt-tracked), landing as the
-`prgroom`, `grind`, `executor`, `gitclean` and `grillui` commands;
+`prgroom`, `grind`, `executor` and `grillui` commands;
 `CLI_PACKAGES` in `packages/installer/src/installer/core/clis.py` holds that
 list. Retiring one is **not** automatic: uninstall authority is bounded by
 `CLI_PACKAGES | RETIRED_CLIS`, and `RETIRED_CLIS` is empty, so a package
@@ -63,7 +54,11 @@ for.
 Some packages this repo depends on are not vendored here. The `work` facade
 CLI — which quarantines the issue-tracker backend behind a stable
 JSON-envelope contract — is `scotthamilton77/workcli`, and it owns its own
-distribution: this repo neither builds nor installs it. `vizsuite/` lives in
+distribution: this repo neither builds nor installs it. `gitclean` lives in
+`scotthamilton77/gitclean`, which ships it as a Claude Code plugin and a CLI
+and owns that distribution. Its binary keeps the `gitclean` name on PATH, so
+`gitclean` stays out of `RETIRED_CLIS`: retiring it would uninstall that
+replacement. `vizsuite/` lives in
 `scotthamilton77/vizsuite`, which holds its history, its design spec and its
 prototype corpus; only V1 is built, and V2 and V3 are not planned. `pdlc/` and
 `holding-place/` are retired and live in the archive repository; the executor

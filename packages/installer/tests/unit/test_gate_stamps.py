@@ -39,7 +39,7 @@ REPO_MAKEFILE = REPO_ROOT / "Makefile"
 
 MAKEFILE = "ci-alpha:\n\t@echo alpha\n\ngates-alpha:\n\t@echo gates\n"
 
-GATED_PACKAGES = ("installer", "prgroom", "grind", "gitclean", "executor", "grillui", "agentprobe")
+GATED_PACKAGES = ("installer", "prgroom", "grind", "executor", "grillui", "agentprobe")
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:

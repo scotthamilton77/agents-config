@@ -55,7 +55,7 @@ Invoke the relevant skill or dispatch the relevant agent.
 Summarize what was done.
 ```
 
-`$ARGUMENTS` is a placeholder that receives everything the user typed after the slash command name. Example: `/clean-up-git packages/` → `$ARGUMENTS = "packages/"`.
+`$ARGUMENTS` is a placeholder that receives everything the user typed after the slash command name. Example: `/zoom-out packages/` → `$ARGUMENTS = "packages/"`.
 
 ---
 

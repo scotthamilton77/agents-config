@@ -20,7 +20,7 @@ machine-checkable QA in between.
 | 3. Plan | **Ships** — `to-spec`, `ac-attack`, `to-tickets`, `wayfinder`, `prototype`, `research` |
 | 4. Implement | **Partly** — `tdd`, `test-review`, `diagnosing-bugs`, `codebase-design`, `using-git-worktrees`; no scaffold-based approach or coverage-floor enforcement beyond them |
 | 5. Review and completion gate | **Partly** — `review-panel`, `review-verdict`; no gate driving them |
-| 6. Deliver | **Nothing ships** for the PR loop; `post-merge-cleanup` covers the tail |
+| 6. Deliver | **Nothing ships** |
 | 7. Merge | Contract only — the hard line, with nothing enforcing it |
 | 8. Persist | **Partly** — `handoff`, `retrospect` |
 
@@ -173,14 +173,6 @@ that drove it were retired, so driving it is manual.
 
 Creating a PR is *not* authorization to merge — that one survives, in the
 always-on hard lines.
-
-The tail of delivery does ship. Once a PR is merged, **`post-merge-cleanup`**
-tells your assistant that `gitclean` exists and is the right way to decide which
-branches and worktrees the merge made disposable — a question agents reliably
-reason out by hand and reliably fail to reach for a tool for. The
-**`/clean-up-git`** slash command drives the same tool interactively: one dated
-table pairing each worktree to its branch, every unproven candidate already
-investigated, and a stop for your call before anything is deleted.
 
 ## 7. Merge — contract only
 

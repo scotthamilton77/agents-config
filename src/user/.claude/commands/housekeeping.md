@@ -57,7 +57,7 @@ prohibition above, and its report path `<report dir>/<date>/q<n>.md`.
 6. **What smells.** A free slot: anything that looks wrong and the questions above
    did not ask about.
 
-Git clutter — branches and worktrees — is not swept here; `/clean-up-git` owns it.
+Git clutter — branches and worktrees — is not swept here.
 
 Rules every brief carries:
 

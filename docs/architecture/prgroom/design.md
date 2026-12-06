@@ -31,7 +31,7 @@ This is the high-level design reference for the prgroom CLI. It is **lean by int
 ### Non-goals (MVP)
 
 - Create-PR and merge — no installed skill drives either; both are manual, with merge governed only by the always-on hard line against unauthorized merges
-- Worktree cleanup — covered by the `post-merge-cleanup` skill, the `/clean-up-git` command, and the `gitclean` CLI they drive
+- Worktree cleanup — owned by a separate tool outside this repository
 - Changes to the upstream brainstorming and implementation workflows
 - Executable-bead primitive (separate sub-design; blocks on this MVP)
 - bd adapter for state (file-only in MVP)

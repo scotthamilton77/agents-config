@@ -165,8 +165,8 @@ _AC_ID = r"[A-Z0-9]+-[A-Z]\d+|AC\d+"
 _AC_ENTRY_RE = re.compile(rf"^\s*-\s+\*\*({_AC_ID})\*\*\s+(\S.*)$")
 # A Decision definition: a bold lead-in, ``**D3 — text.**`` or the spec-scoped
 # ``**S2-D2 — text.**``, opening either a paragraph or a top-level bullet. Both
-# shapes are in the tree — the charter states its decisions as paragraphs, the
-# gitclean redesign as a bulleted list — and a definition-shape set narrower
+# shapes are legitimate — the charter states its decisions as paragraphs, and a
+# spec may state them as a bulleted list — and a definition-shape set narrower
 # than the shapes specs actually use would call a real Decision undefined and
 # fail the slice citing it. Top-level only: a bold lead-in nested inside another
 # entry's prose is that entry's emphasis, not the spec's decision. The label has

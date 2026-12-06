@@ -31,7 +31,7 @@ from installer.core.doc_lint import (
 _ASSETS: dict[str, frozenset[str]] = {
     "skills": frozenset({"grilling", "writing-skills"}),
     "rules": frozenset({"delegation"}),
-    "commands": frozenset({"clean-up-git"}),
+    "commands": frozenset({"zoom-out"}),
     "agents": frozenset(),
 }
 
@@ -597,9 +597,9 @@ def test_a_cross_package_citation_is_not_a_finding(tmp_path: Path) -> None:
     """Orientation files legitimately point across the boundary, and reporting
     those would punish the cross-reference that keeps the packages coherent."""
     _write(tmp_path, "packages/installer/src/installer/core/clis.py", "CLI_PACKAGES = ()\n")
-    _write(tmp_path, "packages/gitclean/src/gitclean/cli.py", "def main() -> None: ...\n")
+    _write(tmp_path, "packages/executor/src/executor/cli.py", "def main() -> None: ...\n")
     text = "This package is listed in `CLI_PACKAGES`.\n"
-    assert _lint(tmp_path, text, relpath="packages/gitclean/AGENTS.md") == []
+    assert _lint(tmp_path, text, relpath="packages/executor/AGENTS.md") == []
 
 
 def test_a_parameter_is_a_name(tmp_path: Path) -> None:
@@ -670,7 +670,7 @@ def test_a_shell_command_is_not_a_deployed_command(tmp_path: Path) -> None:
 
 
 def test_a_slash_command_is_checked(tmp_path: Path) -> None:
-    assert _lint(tmp_path, "The `/clean-up-git` command drives it.\n") == []
+    assert _lint(tmp_path, "The `/zoom-out` command drives it.\n") == []
     findings = _lint(tmp_path, "Run the `/grind-prgroom` command to drive it.\n")
     assert [f.citation for f in findings] == ["grind-prgroom"]
 

@@ -6,8 +6,6 @@
         mutants-prgroom \
         ci-grind test-grind lint-grind format-check-grind \
         typecheck-grind cov-grind audit-grind verify-entry-grind \
-        ci-gitclean test-gitclean lint-gitclean format-check-gitclean \
-        typecheck-gitclean cov-gitclean audit-gitclean verify-entry-gitclean \
         ci-executor test-executor lint-executor format-check-executor \
         typecheck-executor cov-executor audit-executor verify-entry-executor \
         ci-grillui test-grillui lint-grillui format-check-grillui \
@@ -15,7 +13,7 @@
         e2e-grillui eval-grillui \
         ci-agentprobe test-agentprobe lint-agentprobe format-check-agentprobe \
         typecheck-agentprobe cov-agentprobe audit-agentprobe verify-entry-agentprobe \
-        gates-installer gates-prgroom gates-grind gates-gitclean gates-executor \
+        gates-installer gates-prgroom gates-grind gates-executor \
         gates-grillui gates-agentprobe gates-e2e-grillui gates-eval-grillui \
         install-git-hooks \
         spec-lint content-lint content-tests doc-lint version-guard \
@@ -24,7 +22,6 @@
 INSTALLER := packages/installer
 PRGROOM := packages/prgroom
 GRIND := packages/grind
-GITCLEAN := packages/gitclean
 EXECUTOR := packages/executor
 GRILLUI := packages/grillui
 AGENTPROBE := packages/agentprobe
@@ -43,7 +40,7 @@ stamped = @$(MAKE) --no-print-directory $(2); gate_status=$$?; \
 # remedy for that is to correct the prose, never to exempt the file. An exemption
 # silences the one class of drift that has no reviewer, which is the whole reason
 # the check exists.
-ci: ci-installer ci-prgroom ci-grind ci-gitclean ci-executor ci-grillui \
+ci: ci-installer ci-prgroom ci-grind ci-executor ci-grillui \
     ci-agentprobe \
     lint-actions spec-lint content-lint content-tests doc-lint version-guard \
     ponytail-lint
@@ -219,32 +216,6 @@ audit-grind:
 # grind venv where the entry point is installed is selected.
 verify-entry-grind:
 	uv --project $(GRIND) run grind --help > /dev/null
-
-# ── gitclean (mirrors the ci-grind block one-for-one; enforced via the
-# top-level `ci:` aggregate). ──
-ci-gitclean:
-	$(call stamped,ci-gitclean,gates-gitclean)
-
-gates-gitclean: lint-gitclean format-check-gitclean typecheck-gitclean \
-             cov-gitclean audit-gitclean verify-entry-gitclean
-
-test-gitclean:
-	cd $(GITCLEAN) && uv run pytest -q
-lint-gitclean:
-	cd $(GITCLEAN) && uv run ruff check
-format-check-gitclean:
-	cd $(GITCLEAN) && uv run ruff format --check
-typecheck-gitclean:
-	cd $(GITCLEAN) && uv run mypy --strict src
-cov-gitclean:
-	cd $(GITCLEAN) && uv run pytest --cov --cov-report=term-missing
-audit-gitclean:
-	cd $(GITCLEAN) && uv sync --frozen && uv run pip-audit
-# verify-entry-gitclean asserts the console-script entry point resolves and the
-# CLI root parses (`gitclean --help` exits 0). Run via `uv --project` so the
-# gitclean venv where the entry point is installed is selected.
-verify-entry-gitclean:
-	uv --project $(GITCLEAN) run gitclean --help > /dev/null
 
 # ── executor (mirrors the ci-grind block one-for-one; enforced via the
 # top-level `ci:` aggregate). ──

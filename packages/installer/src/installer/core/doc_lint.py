@@ -1350,7 +1350,7 @@ def _symbol_findings(
 
     An identifier the citing package does not define but another one does is not
     a finding either. Package orientation files legitimately point across the
-    boundary — ``packages/gitclean/AGENTS.md`` names ``CLI_PACKAGES``, which is
+    boundary — ``packages/executor/AGENTS.md`` names ``CLI_PACKAGES``, which is
     the installer's — and reporting those would punish exactly the cross-reference
     that keeps the packages coherent.
     """

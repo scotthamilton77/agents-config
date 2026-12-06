@@ -58,7 +58,6 @@ packages/                           # Real Python packages (standalone uv projec
 ├── prgroom/                        # PR-grooming CLI (carved, not finished)
 ├── grind/                          # Event-sourced runtime: event schema + FSM fold
 ├── executor/                       # Verb→event→tracker pairing layer (no dispatch loop yet)
-├── gitclean/                       # Provably-merged branch and worktree sweeper
 └── grillui/                        # Grilling-session backend: serves the board, folds the log, drives the tiers
 docs/
 ├── guide/                          # User guide — how to configure a project & run the SDLC
@@ -129,9 +128,6 @@ supports an `agents/` namespace, so this section will come back; today
 Slash commands that can be invoked directly. Claude Code only — commands are a
 tool-scoped namespace with no shared variant:
 
-- `/clean-up-git [filter]` - Adjudicate which git worktrees and branches to
-  delete: one dated table with each worktree paired to its branch and every
-  deletion's cost stated, then a stop for your call before anything is touched
 - `/zoom-out [area]` - Map the code in view (or a named area) to the layer
   above it: relevant modules, their callers, in the project's own glossary
   vocabulary

@@ -833,8 +833,8 @@ def test_a_fence_closes_only_on_a_bare_marker() -> None:
 
 
 def test_a_bulleted_decision_is_a_definition_too() -> None:
-    """Specs state decisions in two shapes — the charter as paragraphs, the
-    gitclean redesign as a bulleted list — and both are the spec stating a
+    """Specs state decisions in two shapes — the charter as paragraphs, other
+    specs as a bulleted list — and both are the spec stating a
     decision. A definition-shape set narrower than the shapes in the tree calls
     a real Decision undefined and fails the slice discharging it."""
     path = Path("docs/specs/2026-07-25-example.md")

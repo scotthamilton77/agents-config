@@ -18,6 +18,10 @@ retire it — that generator was itself retired to
 condition is void rather than outstanding. The track dimension itself is
 unaffected: it is a tracker concern, and the track names remain registered in
 `project-config.toml`.
+**Post-merge cleanup moved out on 2026-12-06.** gitclean, the `clean-up-git`
+command and the `post-merge-cleanup` skill now live in `scotthamilton77/gitclean`,
+which owns their distribution. §3's `review-and-merge` assignment of them no
+longer routes any work in this repository.
 **Bead:** to be minted at PR merge (see Continuations); nearest anchor `agents-config-wgclw.9` (work facade CLI v1)
 **Decision:** Keep the monorepo and the single bead database. Partition the *tracker*
 with a first-class, split-portable **track** dimension built into the work-facade
