@@ -30,9 +30,10 @@ def test_registry_is_exactly_prgroom_grind_executor_and_grillui() -> None:
     Pins the closed registry; pdlc/holding-place/vizsuite must NOT
     auto-deploy. Being gated by `make ci` is not what earns a place here —
     vizsuite is gated and stays off. The `work` facade and gitclean are absent
-    because each ships from its own repository, which owns its distribution;
-    RETIRED_CLIS stays empty because uninstall authority over a binary this
-    repo does not own is not this installer's to claim. grillui earns its
+    because each ships from its own repository, scotthamilton77/workcli and
+    scotthamilton77/gitclean, which owns its distribution; RETIRED_CLIS
+    stays empty because uninstall authority over a binary this repo does not
+    own is not this installer's to claim. grillui earns its
     place because the grilling UI's backend is a program the user runs, not
     instructions an agent reads, so it reaches them through PATH rather than
     through a deployed skill.
