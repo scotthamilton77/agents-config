@@ -14,15 +14,15 @@ start of its own line: the installer recognises a provenance header by matching
 this block being stripped and ship these paths into every downstream install.
 
   Source: skills/engineering/diagnosing-bugs/
-  Upstream: https://github.com/mattpocock/skills @ bda79a3c3ca23d19d9ca483808580b5b4cc3d8e2
+  Upstream: https://github.com/mattpocock/skills @ 3e16bfae7f8810fc16e49adce5e7fe0773c79762
   (the six-phase spine, the Phase 1 completion criterion, and the loop-construction
-  reference; verified byte-identical to the copy taken on 2026-08-07)
+  reference; ported selectively, last synced 2026-12-08)
 
   Source: skills/systematic-debugging/
   Upstream: https://github.com/obra/superpowers @ f2cbfbefebbfef77321e4c9abc9e949826bea9d7 (v5.1.0)
   (two patterns only: multi-component boundary instrumentation, and the
   three-failed-fixes architectural escalation)
-Last sync: 2026-08-07
+Last sync: 2026-12-08 for mattpocock/skills; 2026-08-07 for obra/superpowers
 Drift policy: selective-amalgamation. This copy is authoritative and diverges
 from both upstreams by construction, so a wholesale resync would revert the
 graft. Pocock supplies the spine; the two obra patterns are lifted into Phase 3
@@ -35,7 +35,7 @@ inspect drift, clone each at the SHA above and diff by hand.
 
 **Model floor.** This skill depends on reasoning that smaller models do not sustain. Before doing anything else, check which model you are running on. If it is Claude Sonnet or Haiku, or another vendor's comparable mid or small tier, stop. Tell the user that a diagnosis from this model is likely to anchor on the first plausible cause and fix a symptom, and ask them to either switch to a stronger model or confirm that they accept the risk. Do not start the work until they answer. If another agent dispatched you and you cannot reach the user, return this message to the dispatcher instead of proceeding. Once the user has confirmed in this session, do not ask again.
 
-A discipline for hard bugs. Skip phases only when explicitly justified. Read `CONTEXT.md` if the project has one, and check ADRs in the area you're touching.
+A discipline for hard bugs. Skip phases only when explicitly justified. Read the project's `GLOSSARY.md` (or a legacy `CONTEXT.md`, offering to rename it) and the ADRs in the area you're touching.
 
 ## Redact
 
@@ -65,10 +65,10 @@ If you catch yourself reading code to build a theory before this command exists,
 Run the loop. Watch it go red.
 
 - [ ] It produces the failure the **user** described, not a different one nearby. Wrong bug, wrong fix.
-- [ ] It reproduces across runs (non-deterministic bugs: at a rate high enough to debug against).
+- [ ] It reproduces across runs, at the rate Phase 1 pinned.
 - [ ] You captured the exact symptom — error message, wrong output, slow timing — so later phases can check the fix addresses it.
 
-Then shrink the repro to the **smallest scenario that still goes red**, cutting inputs, callers, config, data and steps **one at a time** and re-running after each cut. It shrinks Phase 3's hypothesis space and becomes Phase 5's regression test. Done when **every remaining element is load-bearing** — removing any one turns the loop green. Do not proceed until both are done.
+Then shrink the repro to the **smallest scenario that still goes red**, cutting inputs, callers, config, data and steps **one at a time** and re-running after each cut. It shrinks Phase 3's hypothesis space and becomes Phase 5's regression test. Done when **every remaining element is load-bearing** — removing any one turns the loop green.
 
 ## Phase 3 — Gather independent evidence, then hypothesise
 
@@ -76,7 +76,7 @@ Before ranking anything, gather evidence along at least two lines that cannot st
 
 If similar working code exists, the data-flow trace lists every difference from it, however small — do not assume any cannot matter.
 
-**Multi-layer bugs — instrument the boundaries first.** When the bug spans components (client → gateway → worker), reading source is not enough: extend the data-flow trace with the boundary logging in `references/instrumentation.md` and run it once. This is evidence gathering, not Phase 4's prediction-testing — it establishes *which layer* fails before you hypothesise about *why*, so you do not fix the first suspicious component when the break is one boundary earlier.
+**Multi-layer bugs — instrument the boundaries first.** When the bug spans components (client → gateway → worker), reading source is not enough: extend the data-flow trace with the boundary logging in `references/instrumentation.md` and run it once. This is evidence gathering, not Phase 4's prediction-testing. It finds *which layer* fails, so you do not fix the first suspicious component when the break is one boundary earlier.
 
 A hypothesis with no prediction is a vibe — discard or sharpen it.
 
@@ -98,7 +98,7 @@ Each probe must map to a specific prediction from Phase 3. **Change one variable
 
 **If no correct seam exists, that is a finding to resolve, not an exemption** — the architecture is preventing the bug from being locked down. Create the seam first, or escalate to the user with what blocks it.
 
-1. Turn the minimised repro into a failing test at that seam, and watch it fail.
+1. Turn the minimised repro into a failing test at that seam, and watch it fail. If you forced the red by editing code or a fixture, diff against a clean copy to prove the edit landed.
 2. Apply the fix — one focused change at the root cause, nothing bundled in.
 3. Watch the test pass, then run the full suite and confirm no regressions.
 4. Re-run the Phase 1 loop against the original, un-minimised scenario.
@@ -119,7 +119,7 @@ Before declaring done:
 - [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
 - [ ] Regression test passes
 - [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
-- [ ] Throwaway prototypes deleted, or moved somewhere marked as debug
+- [ ] Throwaway prototypes deleted or marked as debug
 - [ ] The correct hypothesis is stated in the commit or PR message, so the next debugger learns
 
 **Then ask what would have prevented this bug.** If the answer is architectural — no good test seam, tangled callers, hidden coupling — raise it as its own work item, **after** the fix is in: you know more now than when you started.

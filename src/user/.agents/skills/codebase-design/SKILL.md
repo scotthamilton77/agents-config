@@ -9,12 +9,16 @@ admission:
 
 <!--
 Source: skills/engineering/codebase-design/
-Upstream: https://github.com/mattpocock/skills @ 84fdeffd12f2ee307994d1eb6feb48173b6e0502
-Last sync: 2026-08-07
+Upstream: https://github.com/mattpocock/skills @ 3e16bfae7f8810fc16e49adce5e7fe0773c79762
+Last sync: 2026-12-08
 Drift policy: accept-periodic-resync
-Note: the pin covers body bytes only. DEEPENING.md and DESIGN-IT-TWICE.md are
-byte-identical to the pinned commit, and so is this SKILL.md from the `# Codebase
-Design` heading down. Front matter is house-authored: the `description` is tuned to
+Note: the pin covers body bytes only. DEEPENING.md, DESIGN-IT-TWICE.md and this
+SKILL.md from the `# Codebase Design` heading down match the pinned commit except
+for these local differences. Upstream's em-dash-to-punctuation sweep is not
+taken, so em-dashes remain where upstream has colons and commas.
+DESIGN-IT-TWICE.md qualifies the glossary vocabulary with "where the project has
+one", and adds the GLOSSARY-MAP.md sentence and the legacy CONTEXT.md fallback.
+Front matter is house-authored: the `description` is tuned to
 what this body serves and is not upstream's. This header and the admission record
 are stripped at deploy.
 -->

@@ -9,8 +9,8 @@ admission:
 
 <!--
 Source: skills/engineering/research/
-Upstream: https://github.com/mattpocock/skills @ 84fdeffd12f2ee307994d1eb6feb48173b6e0502
-Last sync: 2026-08-07
+Upstream: https://github.com/mattpocock/skills @ 3e16bfae7f8810fc16e49adce5e7fe0773c79762
+Last sync: 2026-12-08
 Drift policy: local-fork — output artifact given a stated home, citation and open-question discipline added; do not re-sync
 -->
 
@@ -18,7 +18,7 @@ Drift policy: local-fork — output artifact given a stated home, citation and o
 
 Answer the question from the sources that own it, and leave the answer behind in writing.
 
-Hand this to a background agent if you have one — the point is that you keep working while it reads.
+Hand this to a background agent if you have one — the point is that you keep working while it reads. Start it with a fresh context window and put the whole question in its brief. A forked agent inherits this conversation's hypotheses and reads the sources to confirm them.
 
 1. **Go to the primary source.** Official documentation, the library's own code, the specification, the first-party API. Not a blog post, not a summary, not memory. Follow every claim back to the artifact that defines it.
 2. **Cite each claim** precisely enough that a reader can re-check it: a URL, or a file and the symbol inside it.

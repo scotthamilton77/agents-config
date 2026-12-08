@@ -14,11 +14,11 @@ start of its own line: the installer recognises a provenance header by matching
 this block being stripped and ship repo-internal paths downstream.
 
   Source: skills/engineering/tdd/
-  Upstream: https://github.com/mattpocock/skills @ 84fdeffd12f2ee307994d1eb6feb48173b6e0502
+  Upstream: https://github.com/mattpocock/skills @ 3e16bfae7f8810fc16e49adce5e7fe0773c79762
 
   Source: skills/test-driven-development/
   Upstream: https://github.com/obra/superpowers @ f2cbfbefebbfef77321e4c9abc9e949826bea9d7 (v5.1.0)
-Last sync: 2026-08-07
+Last sync: 2026-12-08 for mattpocock/skills; 2026-08-07 for obra/superpowers
 Drift policy: selective-amalgamation. This body lifts patterns from both
 upstreams rather than tracking either byte-for-byte, so it never resyncs
 wholesale. Three local decisions a resync would silently revert, and must not:
@@ -121,10 +121,13 @@ it:
 - **Tests were handed to you** — the seams are already settled; the tests are
   sitting at them. Nothing to agree.
 - **You are writing the tests** — write down the seams you intend to test and
-  put that list to the user before writing test code. Domain knowledge re-ranks
-  it instantly, and it is the cheapest checkpoint in the cycle.
+  put that list to the user before writing test code. Give each seam a
+  one-line note on what a test there catches and what it misses. Domain
+  knowledge re-ranks the list instantly, and it is the cheapest checkpoint in
+  the cycle.
 - **The user is away** — proceed on your own list rather than stalling. Record
-  which seams you chose, and why, in the commit or change description. A seam
+  which seams you chose, and why, with the same catches-and-misses note for
+  each, in the commit or change description. A seam
   decision that is written down is reviewable and cheap to reverse; a stalled
   cycle is neither.
 

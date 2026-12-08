@@ -10,8 +10,8 @@ admission:
 
 <!--
 Source: skills/engineering/improve-codebase-architecture/
-Upstream: https://github.com/mattpocock/skills @ e74f0061bb67222181640effa98c675bdb2fdaa7
-Last sync: 2026-05-23
+Upstream: https://github.com/mattpocock/skills @ 3e16bfa
+Last sync: 2026-12-08
 Drift policy: rewrite-and-divorce (project-extended fork)
 Placement: Claude tree, because an invocation writes an HTML file and opens it in the user's viewer before the user is asked anything. Not every tool honours a user-invoked declaration; where it goes unhonoured, that report lands on the user's screen unrequested. The procedure is otherwise portable, which is why it looks shareable and is not.
 -->
@@ -23,7 +23,7 @@ Surface architectural friction and propose **deepening opportunities** — refac
 This pass is _informed_ by the project's domain model and built on a shared design vocabulary:
 
 - Run the `codebase-design` skill for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion — don't drift into "component," "service," "API," or "boundary."
-- The domain language in `CONTEXT.md` gives names to good seams; ADRs record decisions this pass should not re-litigate.
+- The domain language in `GLOSSARY.md` gives names to good seams; ADRs record decisions this pass should not re-litigate.
 
 ## Process
 
@@ -34,9 +34,9 @@ This pass is _informed_ by the project's domain model and built on a shared desi
 - If the user named a direction — a module, a subsystem, a pain point — take it, and skip the inference below.
 - Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots — the files and areas that keep coming up — and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
 
-Read the project's domain glossary (`CONTEXT.md`), if it has one, and any ADRs in the area you're touching first.
+Read the project's domain glossary (`GLOSSARY.md`, or the right one via `GLOSSARY-MAP.md`), if it has one, and any ADRs in the area you're touching first. If only a legacy `CONTEXT.md` or `CONTEXT-MAP.md` exists, read that and offer the user a `git mv` to the new name.
 
-Then walk the codebase — delegate the walk to a subagent if your harness has them, since it keeps the raw file survey out of this context. Don't follow rigid heuristics; explore organically and note where you experience friction:
+Then walk the codebase — delegate the walk to a subagent that starts with a fresh context window, since it keeps the raw file survey out of this context. Don't follow rigid heuristics; explore organically and note where you experience friction:
 
 - Where does understanding one concept require bouncing between many small modules?
 - Where are modules **shallow** — interface nearly as complex as the implementation?
@@ -69,7 +69,7 @@ For each candidate, render one card exactly as the Candidate card section of [HT
 
 End the report with a **Top recommendation** section: which candidate you'd tackle first and why.
 
-**Use CONTEXT.md vocabulary for the domain, and the `codebase-design` vocabulary for the architecture.** If `CONTEXT.md` defines "Order," talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
+**Use GLOSSARY.md vocabulary for the domain, and the `codebase-design` vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
 
 **ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007 — but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
 
@@ -79,11 +79,11 @@ Do NOT propose interfaces yet. After the file is written, ask the user: "Which o
 
 ### 3. Grilling loop
 
-Once the user picks a candidate, run the `grilling` skill to walk the decision tree with them — constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
+Once the user picks a candidate, invoke the Skill tool twice, once for `grilling` and once for `domain-modeling`, before the first question. Walk the decision tree with them — constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
 
-Side effects happen inline as decisions crystallise — run the `domain-modeling` skill to keep the domain model current as you go:
+Side effects happen inline as decisions crystallise, through `domain-modeling`:
 
-- **Naming a deepened module after a concept not in `CONTEXT.md`?** Add the term to `CONTEXT.md`. Create the file lazily if it doesn't exist.
-- **Sharpening a fuzzy term during the conversation?** Update `CONTEXT.md` right there.
+- **Naming a deepened module after a concept not in `GLOSSARY.md`?** Add the term to `GLOSSARY.md`. Create the file lazily if it doesn't exist.
+- **Sharpening a fuzzy term during the conversation?** Update `GLOSSARY.md` right there.
 - **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing — skip ephemeral reasons ("not worth it right now") and self-evident ones.
 - **Want to explore alternative interfaces for the deepened module?** Run the `codebase-design` skill and use its design-it-twice parallel sub-agent pattern.

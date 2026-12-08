@@ -30,7 +30,7 @@ contract; the reference page demonstrates the surface, and the ledger states wha
 asked of it.
 
 **Vocabulary.** This document speaks the grilling glossary, which is
-`docs/architecture/grilling/CONTEXT.md`; the terms the body leans on hardest are these. The
+`docs/architecture/grilling/GLOSSARY.md`; the terms the body leans on hardest are these. The
 *grill-master*, equivalently the *map author*, is the agent that authors the map: it rules on
 what every human gesture does to the rest of the plan, and is the only agent that changes it.
 A *thread agent* serves one side thread and authors no map change. The *backend* (equivalently, the

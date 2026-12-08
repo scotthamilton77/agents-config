@@ -1,16 +1,16 @@
 ---
 name: grill-with-docs
-description: Grilling session that challenges your plan against the existing domain model, sharpens terminology, and updates documentation (CONTEXT.md, ADRs) inline as decisions crystallise. Use when user wants to stress-test a plan against their project's language and documented decisions.
+description: Grilling session that challenges your plan against the existing domain model, sharpens terminology, and updates documentation (GLOSSARY.md, ADRs) inline as decisions crystallise. Use when user wants to stress-test a plan against their project's language and documented decisions.
 admission:
   prevents: An existing plan advancing to implementation while it still contradicts the project's glossary, ADRs, and code — the drift surfaces late as rework and human intervention.
-  cost: Adds a deep session that runs the grilling interview with the domain model attached, cross-checking every claim against CONTEXT.md/ADR docs and holding the plan until its acceptance criteria are enumerated.
+  cost: Adds a deep session that runs the grilling interview with the domain model attached, cross-checking every claim against GLOSSARY.md/ADR docs and holding the plan until its acceptance criteria are enumerated.
   remove_when: The readiness gate can mechanically detect glossary/ADR contradictions and prove enumerated acceptance criteria meeting the acceptance-criteria standard without this session having run.
 ---
 
 <!--
 Source: skills/engineering/grill-with-docs/
-Upstream: https://github.com/mattpocock/skills @ 84fdeffd12f2ee307994d1eb6feb48173b6e0502
-Last sync: 2026-08-07
+Upstream: https://github.com/mattpocock/skills @ 3e16bfa
+Last sync: 2026-12-08
 Drift policy: selective-amalgamation — upstream's dispatcher shape is adopted, but the domain-model entry point and the docs cross-check on the exit criterion are local additions a byte-for-byte resync would revert. Take upstream changes selectively.
 -->
 
@@ -24,4 +24,4 @@ What separates this session from a plain grilling is that it maintains the proje
 
 ## What this session adds to the exit criterion
 
-`grilling` already refuses to end until every acceptance criterion carries a stable ID, meets the `acceptance-criteria` standard, and has each what-if question answered or ruled out. This session adds one condition to each of those criteria: cross-check it against `CONTEXT.md` and the ADRs as you go. A criterion that contradicts the recorded glossary or a documented decision is not done — resolve the contradiction, by updating the docs or by revising the criterion, before the session ends.
+`grilling` already refuses to end until every acceptance criterion carries a stable ID, meets the `acceptance-criteria` standard, and has each what-if question answered or ruled out. This session adds one condition to each of those criteria: cross-check it against `GLOSSARY.md` and the ADRs as you go. A criterion that contradicts the recorded glossary or a documented decision is not done — resolve the contradiction, by updating the docs or by revising the criterion, before the session ends.

@@ -10,8 +10,8 @@ admission:
 
 <!--
 Source: skills/engineering/wayfinder/
-Upstream: https://github.com/mattpocock/skills @ 84fdeffd12f2ee307994d1eb6feb48173b6e0502
-Last sync: 2026-08-07
+Upstream: https://github.com/mattpocock/skills @ 3e16bfae7f8810fc16e49adce5e7fe0773c79762
+Last sync: 2026-12-08
 Drift policy: local-fork — setup command removed, local-markdown fallback kept and rewritten as the no-tracker branch, tracker model rewritten onto work verbs, label scheme reduced to two, map body, frontier-section rules, ticket types and tracker operations split into references/; do not re-sync
 Placement: Claude tree, because both modes below start from what the user invoked with, and charting writes a map plus a ticket per decision onto the tracker with no approval step in front of it. Not every tool honours a user-invoked declaration; where it goes unhonoured, a model invocation has no mode to read and leaves tracker items behind. The procedure is otherwise portable, which is why it looks shareable and is not.
 -->
@@ -72,7 +72,7 @@ User invokes with a loose idea.
 2. **Map the frontier.** Grill again, **breadth-first** this time: fan out across the whole space rather than deep on any one thread, surfacing the open decisions and the first steps takeable now. **If this surfaces no fog** — the way to the destination is already clear, the whole journey small enough for one session — you don't need a map. Stop and ask the user how they'd like to proceed.
 3. **Create the map**, with Destination and Notes filled in, Decisions-so-far empty, and the fog sketched into **Not yet specified**.
 4. **Create the tickets you can specify now** as children of the map, then wire blocking edges in a **second pass** — items need ids before they can reference each other. Wiring sorts them into the ticket frontier and the blocked; everything you can't yet specify stays in the fog.
-5. **Fire the research subagents.** For each research ticket you just created, delegate a `research` run to resolve it in parallel, and note the resulting artifact's location back onto the ticket.
+5. **Fire the research subagents.** For each research ticket you just created, delegate a `research` run, started with a fresh context window, to resolve it in parallel, and note the resulting artifact's location back onto the ticket.
 6. Stop — charting is one session's work; it hand-resolves nothing.
 
 ### Work through the map
@@ -81,7 +81,7 @@ User invokes with a map. A ticket is **optional** — without one, you pick the 
 
 1. Load the **map** — the low-res view, not every ticket body.
 2. Choose the ticket. If the user named one, **claim it** before any work. Otherwise walk this map's open tickets — `work list --parent <map-id> --status open` — claiming each in turn until one is accepted; a refusal means that ticket is still blocked, so move to the next.
-3. Resolve it — **zoom as needed**: fetch the full body of any related or closed ticket on demand; invoke the skills the map's `## Notes` block names.
+3. Resolve it as its kind dictates. The kind is the ticket's noun plus whether it carries `wayfinder:afk`, and the description never states it, so read both before you choose how to resolve it (see [references/ticket-types.md](references/ticket-types.md)). **Zoom as needed**: fetch the full body of any related or closed ticket on demand; invoke the skills the map's `## Notes` block names.
 4. Record the resolution: close the ticket with the answer as its disposition, then append a one-line gist and link to the map's Decisions-so-far.
 5. Add newly-surfaced tickets (create, then wire); graduate any fog the answer has made specifiable, clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the answer reveals a ticket — this one or another — sits beyond the destination, rule it out of scope rather than resolving it on the route. If the decision invalidates other parts of the map, close those tickets with a disposition saying why.
 

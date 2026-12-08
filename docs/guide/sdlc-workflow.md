@@ -94,7 +94,7 @@ implementation** — the skill's exit condition is an enumerated set of acceptan
 criteria, not a shared feeling that you have discussed it enough.
 
 Use **`grill-with-docs`** to stress-test a plan against your project's domain
-model and update `CONTEXT.md`/ADRs as decisions crystallize; **`domain-modeling`**
+model and update `GLOSSARY.md`/ADRs as decisions crystallize; **`domain-modeling`**
 is the skill that builds and sharpens that model in the first place.
 
 ## 3. Plan — ships

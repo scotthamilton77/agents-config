@@ -80,24 +80,24 @@ row goes, and a row for something that will never land is a defect, not a forwar
 | `writing-skills` | shared | `obra/superpowers @ f2cbfbe` (v5.1.0) | `skills/writing-skills/` | 2026-05-17 | selective-amalgamation |
 | `writing-skills` | shared | `anthropics/skills @ f458cee` | `skills/skill-creator/` | 2026-05-17 | selective-amalgamation |
 | `writing-skills` | shared | `mattpocock/skills @ 4aaccb58` | `skills/productivity/writing-for-agents/` | 2026-08-07 | selective-amalgamation |
-| `diagnosing-bugs` | shared | `mattpocock/skills @ bda79a3c` | `skills/engineering/diagnosing-bugs/` | 2026-08-07 | selective-amalgamation |
+| `diagnosing-bugs` | shared | `mattpocock/skills @ 3e16bfa` | `skills/engineering/diagnosing-bugs/` | 2026-12-08 | selective-amalgamation |
 | `diagnosing-bugs` | shared | `obra/superpowers @ f2cbfbe` (v5.1.0) | `skills/systematic-debugging/` (two patterns only) | 2026-08-07 | selective-amalgamation |
-| `grill-with-docs` | shared | `mattpocock/skills @ 84fdeffd` | `skills/engineering/grill-with-docs/` | 2026-08-07 | selective-amalgamation |
-| `codebase-design` | shared | `mattpocock/skills @ 84fdeffd` | `skills/engineering/codebase-design/` | 2026-08-07 | accept-periodic-resync |
-| `domain-modeling` | shared | `mattpocock/skills @ 84fdeffd` | `skills/engineering/domain-modeling/` | 2026-08-07 | local-fork |
-| `wait-what` | claude | `mattpocock/skills @ 84fdeffd` | `skills/productivity/wait-what/` | 2026-08-07 | accept-periodic-resync |
-| `tdd` | shared | `mattpocock/skills @ 84fdeffd` | `skills/engineering/tdd/` | 2026-08-07 | selective-amalgamation |
+| `grill-with-docs` | shared | `mattpocock/skills @ 3e16bfa` | `skills/engineering/grill-with-docs/` | 2026-12-08 | selective-amalgamation |
+| `codebase-design` | shared | `mattpocock/skills @ 3e16bfa` | `skills/engineering/codebase-design/` | 2026-12-08 | accept-periodic-resync |
+| `domain-modeling` | shared | `mattpocock/skills @ 3e16bfa` | `skills/engineering/domain-modeling/` | 2026-12-08 | local-fork |
+| `wait-what` | claude | `mattpocock/skills @ 3e16bfa` | `skills/productivity/wait-what/` | 2026-12-08 | selective-amalgamation |
+| `tdd` | shared | `mattpocock/skills @ 3e16bfa` | `skills/engineering/tdd/` | 2026-12-08 | selective-amalgamation |
 | `tdd` | shared | `obra/superpowers @ f2cbfbe` (v5.1.0) | `skills/test-driven-development/` | 2026-08-07 | selective-amalgamation |
 | `test-review` | shared | `obra/superpowers @ f2cbfbe` (v5.1.0) | `skills/test-driven-development/testing-anti-patterns.md` | 2026-08-07 | selective-amalgamation |
-| `grilling` | shared | `mattpocock/skills @ 84fdeffd` | `skills/productivity/grilling/` | 2026-08-07 | selective-amalgamation |
+| `grilling` | shared | `mattpocock/skills @ 3e16bfa` | `skills/productivity/grilling/` | 2026-12-08 | selective-amalgamation |
 | `zoom-out` | claude (command) | `mattpocock/skills @ e74f0061` | `skills/engineering/zoom-out/` (deleted upstream after this commit) | 2026-08-07 | rewrite-and-divorce |
 | `to-spec` | shared | `mattpocock/skills @ ed37663c` | `skills/engineering/to-spec/` | 2026-07-24 | local-fork |
-| `handoff` | claude | `mattpocock/skills @ ed37663c` | `skills/productivity/handoff/` (pristine upstream; local extensions in deployed copy) | 2026-05-23 | rewrite-and-divorce (project-extended, Claude-specific) |
-| `improve-codebase-architecture` | claude | `mattpocock/skills @ e74f006` | `skills/engineering/improve-codebase-architecture/` | 2026-05-23 | rewrite-and-divorce (project-extended fork) |
+| `handoff` | claude | `mattpocock/skills @ 3e16bfa` | `skills/productivity/handoff/` (pristine upstream; local extensions in deployed copy) | 2026-12-08 | rewrite-and-divorce (project-extended, Claude-specific) |
+| `improve-codebase-architecture` | claude | `mattpocock/skills @ 3e16bfa` | `skills/engineering/improve-codebase-architecture/` | 2026-12-08 | rewrite-and-divorce (project-extended fork) |
 | `to-tickets` | shared | `mattpocock/skills @ 84fdeffd` | `skills/engineering/to-tickets/` | 2026-08-07 | local-fork |
-| `research` | shared | `mattpocock/skills @ 84fdeffd` | `skills/engineering/research/` | 2026-08-07 | local-fork |
-| `wayfinder` | claude | `mattpocock/skills @ 84fdeffd` | `skills/engineering/wayfinder/` | 2026-08-07 | local-fork |
-| `prototype` | shared | `mattpocock/skills @ 84fdeffd` | `skills/engineering/prototype/` (SKILL.md, LOGIC.md, UI.md — the latter two deployed under `references/`) | 2026-08-07 | local-fork |
+| `research` | shared | `mattpocock/skills @ 3e16bfa` | `skills/engineering/research/` | 2026-12-08 | local-fork |
+| `wayfinder` | claude | `mattpocock/skills @ 3e16bfa` | `skills/engineering/wayfinder/` | 2026-12-08 | local-fork |
+| `prototype` | shared | `mattpocock/skills @ 3e16bfa` | `skills/engineering/prototype/` (SKILL.md, LOGIC.md, UI.md — the latter two deployed under `references/`) | 2026-12-08 | local-fork |
 | `using-git-worktrees` | shared | `obra/superpowers @ f2cbfbe` (v5.1.0) | `skills/using-git-worktrees/` | 2026-08-07 | rewrite-and-divorce (detection moved into a shipped script; consent prompt removed) |
 | `caveman` | claude | `mattpocock/skills @ e74f006` | `skills/productivity/caveman/` (present at the pin, removed upstream since — the pin is the only reference copy) | 2026-05-23 | rewrite-and-divorce (project-extended, user-invoked only) |
 | `explain-diff` | claude | `scotthamilton77/claude-code-sidekick @ 44e57b6` | `assets/sidekick/personas/` — 17 of the upstream's 48 persona files, trimmed and re-emitted; the rest of the skill is authored in-repo | 2026-07-10 | local-fork |

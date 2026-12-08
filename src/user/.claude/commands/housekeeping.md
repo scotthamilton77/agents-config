@@ -23,9 +23,9 @@ brief carries that prohibition verbatim. The run's only write is the report.
 ## 1 — Orient
 
 Read the repository's own instruction files (every `AGENTS.md`, `CLAUDE.md` and
-`CONTEXT.md` from the root down) and whatever names its CI target (`Makefile`,
-`package.json`, `pyproject.toml`, a workflow file). Note what the sweeps need: what
-the project says has moved out or been retired, and where to; which directory is
+`GLOSSARY.md` from the root down, or a legacy `CONTEXT.md` where no `GLOSSARY.md`
+exists) and whatever names its CI target (`Makefile`, `package.json`,
+`pyproject.toml`, a workflow file). Note what the sweeps need: what the project says has moved out or been retired, and where to; which directory is
 the shipped or deployed surface; how the tracker is addressed, if there is one; and
 the newest earlier report in the report directory, if any.
 
