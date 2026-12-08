@@ -39,9 +39,10 @@ Put a `GLOSSARY.md` at your repo root with your domain vocabulary. A repo with
 several areas can instead put a `GLOSSARY-MAP.md` at the root that points at a
 `GLOSSARY.md` in each area. A repo that still has the older `CONTEXT.md` or
 `CONTEXT-MAP.md` keeps working: the skills read it and offer to rename it. The
-installed instruction core tells the assistant to use that glossary's terminology
-when one exists — a soft convention that sharply reduces terminology drift. This works today; it is one
-line in the always-on `<conventions>` block, not a mechanism with moving parts.
+installed instruction core tells the assistant to use that glossary's
+terminology when one exists — a soft convention that sharply reduces terminology
+drift. This works today; it is one line in the always-on `<conventions>` block,
+not a mechanism with moving parts.
 
 ## 3. `project-config.toml` — mostly not wired up yet
 
