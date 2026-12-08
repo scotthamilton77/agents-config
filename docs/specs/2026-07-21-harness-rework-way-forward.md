@@ -454,6 +454,6 @@ Narrow "when in doubt, do the safe thing" rules (merge authorization, destructiv
 <conventions>
 - Minimal, surgical edits: touch only what the task requires; nothing speculative.
 - Artifacts state the current decision, not its history — git is the changelog.
-- If the repo has a CONTEXT.md glossary, use its terminology.
+- If the repo has a GLOSSARY.md glossary (or a legacy CONTEXT.md), use its terminology.
 </conventions>
 ```
