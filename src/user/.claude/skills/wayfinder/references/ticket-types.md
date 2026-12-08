@@ -21,4 +21,4 @@ A HITL ticket only resolves through a live exchange with a human who speaks for 
 
 ## Spikes split two ways
 
-`spike` covers both research and prototype, because the facade has one investigation noun. The question itself tells them apart: a question settled by *reading* is research, and one settled by *building something to react to* is a prototype. The `wayfinder:afk` label follows from that — research runs unattended, a prototype needs someone to react.
+`spike` covers both research and prototype, because the facade has one investigation noun. The question itself tells them apart: a question settled by *reading* is research, and one settled by *building something to react to* is a prototype. The `wayfinder:afk` label records that choice when the ticket is created — research runs unattended, a prototype needs someone to react — so a resolver reads the kind from the noun and the label.

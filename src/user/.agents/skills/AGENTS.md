@@ -63,7 +63,7 @@ That makes each row's accuracy load-bearing: no local copy stands behind it. A p
 
 ## Skill provenance registry
 
-One row per OSS-derived or OSS-influenced artifact on the deployed surface — skills, and any
+One row per upstream source of each OSS-derived or OSS-influenced artifact on the deployed surface — skills, and any
 command or rule that came from the same sources, since the admission gate sends all of them
 to this one table. Artifacts built from scratch in-repo do not appear. When one is retired,
 delete its row — the file carries its own provenance header with it wherever it goes, and
@@ -104,7 +104,7 @@ row goes, and a row for something that will never land is a defect, not a forwar
 
 Update this table whenever an artifact is added, replaced, retired, or amalgamated from an OSS source.
 
-`Upstream` and `Path in upstream` together fetch the exact reference bytes. `Last sync` is a different fact — when the deployed copy was last reconciled against upstream — so it can legitimately predate the pinned commit, as `handoff`'s does. `zoom-out` is the opposite case: its path is gone from upstream's head, so the pin is the last commit that still holds the reference bytes and no later pin exists to move to.
+`Upstream` and `Path in upstream` together fetch the exact reference bytes. `Last sync` is a different fact — when the deployed copy was last reconciled against upstream — so it can legitimately predate the pinned commit. `zoom-out` is the opposite case: its path is gone from upstream's head, so the pin is the last commit that still holds the reference bytes and no later pin exists to move to.
 
 Claude-only front matter is not a reason to leave the shared tree. The installer projects capability keys per target tool at deploy: `disable-model-invocation`, `allowed-tools` and `argument-hint` are kept for Claude and dropped for Codex, Gemini and OpenCode. For `disable-model-invocation` on Codex the drop comes with a translation — the installer generates Codex's own declaration, an `agents/openai.yaml` sidecar carrying `policy.allow_implicit_invocation: false`, beside the deployed SKILL.md — while Gemini and OpenCode have no equivalent to translate onto.
 

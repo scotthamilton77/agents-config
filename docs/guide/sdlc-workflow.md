@@ -113,7 +113,7 @@ on, and each one is accepted, and answered with a criterion you write, or
 rejected on the record. Running it before implementation is the point: once code
 exists, review can only check coverage of the cases you already named.
 
-Three more skills sit alongside these for work that doesn't fit the straight
+Four more skills sit alongside these for work that doesn't fit the straight
 line from grilling to spec: **`wayfinder`** (Claude Code only) charts oversized
 work as a map of decision questions when what to decide is still unclear,
 **`to-tickets`** slices an already-decided plan into tracker-sized build
