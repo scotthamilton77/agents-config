@@ -9,8 +9,8 @@ admission:
 
 <!--
 Source: skills/productivity/grilling/
-Upstream: https://github.com/mattpocock/skills @ 84fdeffd12f2ee307994d1eb6feb48173b6e0502
-Last sync: 2026-08-07
+Upstream: https://github.com/mattpocock/skills @ 3e16bfae7f8810fc16e49adce5e7fe0773c79762
+Last sync: 2026-12-08
 Drift policy: selective-amalgamation — upstream's design-tree/round/frontier machinery is grafted onto a local exit criterion (acceptance-criteria IDs plus the what-if questions) that upstream does not carry. A byte-for-byte resync would revert the exit criterion; take upstream changes selectively.
 -->
 
@@ -24,9 +24,17 @@ Format each question like this, as Markdown in your reply rather than inside a c
 
 ➡️ Your recommended answer
 
+---
+
+❓ **Q2** - **Question title**: question body.
+
+➡️ Your recommended answer
+
+Separate consecutive questions in a round with a horizontal rule, as above. Word each question so "yes" accepts your recommended answer.
+
 Each round of answers reshapes the tree — settled decisions push the question frontier outward and unblock the questions that depended on them. Recompute it, then ask the next round. A question whose answer depends on another question still open in this round belongs to a *later* round, not this one.
 
-Finding *facts* is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, docs), dispatch a subagent to find it if your harness can spawn one, otherwise look it up yourself with the tools you have — either way, never ask the user for anything you could look up. Do not block the round on it: a running lookup is an unsettled prerequisite, so only the questions downstream of it wait for it to finish — ask the rest of the question frontier now. The *decisions* are the user's: put each one to them and wait.
+Finding *facts* is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, docs), dispatch a subagent with a fresh context window to find it if your harness can spawn one, otherwise look it up yourself with the tools you have — either way, never ask the user for anything you could look up. The *decisions* are the user's: put each one to them and wait.
 
 ## Exit criterion
 

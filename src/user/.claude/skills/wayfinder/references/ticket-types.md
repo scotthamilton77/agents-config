@@ -13,7 +13,7 @@ A HITL ticket only resolves through a live exchange with a human who speaks for 
 
 **Research.** Reading documentation, third-party APIs, or local resources like a knowledge base, to surface a fact a decision waits on. Use when knowledge from outside the current working directory is required. These are the one exception to one-ticket-per-session: fire them in parallel.
 
-**Prototype.** Raise the fidelity of the discussion by making a cheap, rough, concrete artifact to react to — an outline, a rough take, a stub, or UI/logic code. Link the prototype from the ticket as an asset rather than pasting it in — a pasted copy stops tracking the artifact the moment it changes. Use when "how should it look" or "how should it behave" is the key question.
+**Prototype.** The `prototype` skill defines what a prototype is and how to build one. Load it to resolve the ticket. Link the prototype from the ticket as an asset rather than pasting it in — a pasted copy stops tracking the artifact the moment it changes. Use when "how should it look" or "how should it behave" is the key question.
 
 **Grilling.** Conversation. The default case.
 
@@ -21,4 +21,4 @@ A HITL ticket only resolves through a live exchange with a human who speaks for 
 
 ## Spikes split two ways
 
-`spike` covers both research and prototype, because the facade has one investigation noun. The question itself tells them apart: a question settled by *reading* is research, and one settled by *building something to react to* is a prototype. The `wayfinder:afk` label follows from that — research runs unattended, a prototype needs someone to react.
+`spike` covers both research and prototype, because the facade has one investigation noun. The question itself tells them apart: a question settled by *reading* is research, and one settled by *building something to react to* is a prototype. The `wayfinder:afk` label records that choice when the ticket is created — research runs unattended, a prototype needs someone to react — so a resolver reads the kind from the noun and the label.

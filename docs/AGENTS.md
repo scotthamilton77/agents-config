@@ -22,7 +22,7 @@ What each subtree is, and how staleness is judged there.
   not `AUTH-1`).
 - `architecture/` — evergreen HLD artifacts (C4 levels, sequence diagrams,
   state machines, data-flow views), grouped per subsystem. A subsystem folder
-  opens with an `index.md` orientation file, or with a `CONTEXT.md` glossary
+  opens with an `index.md` orientation file, or with a `GLOSSARY.md` glossary
   when the subsystem is documented as a vocabulary. Amended in place;
   filenames are undated and describe content.
 - `primers/` — explainers for the key primitives of this architecture

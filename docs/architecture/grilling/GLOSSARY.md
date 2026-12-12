@@ -1,10 +1,10 @@
-# CONTEXT — the grilling domain
+# Glossary — the grilling domain
 
 > The vocabulary of a grilling session: the board the human drives, the agents
 > that answer on it, the log underneath, and the review that ends it. It follows
 > the root glossary's rule — an entry states a term's meaning and points at
 > whatever owns its mechanics, and stops before enumerating fields, thresholds or
-> steps. The root `CONTEXT.md` remains authoritative for the repository's own
+> steps. The root `GLOSSARY.md` remains authoritative for the repository's own
 > vocabulary; where a word appears in both, the entry here says so.
 >
 > Two merged specs whose slices are not yet built — the pending-analysis spec,
@@ -911,7 +911,7 @@ to return to are different facts about the session.
 
 Contract: `docs/specs/2026-08-18-grilling-ui-v1.md` (GUI-D29).
 
-Conflict: the root `CONTEXT.md` defines *park* as a tracker state with a typed
+Conflict: the root `GLOSSARY.md` defines *park* as a tracker state with a typed
 reason. Unrelated mechanisms sharing a word.
 
 ## Close
@@ -1097,7 +1097,7 @@ whose agent-written alternative is what the `grill-capture` skill supplies.
 
 Contract: `packages/grillui/src/grillui/capture.py`.
 
-Conflict: the root `CONTEXT.md` lists *Capture* under retired vocabulary, from an
+Conflict: the root `GLOSSARY.md` lists *Capture* under retired vocabulary, from an
 unrelated retired pipeline.
 
 ## Terminal result
@@ -1114,7 +1114,7 @@ Here, the mechanical check a write passes before anything is appended. The name 
 shared with the repository's own sense of *gate* — a mechanical check whose
 verdict is its exit status — and the two are different mechanisms.
 
-Contract: `packages/grillui/src/grillui/schemas.py`; root `CONTEXT.md` for the
+Contract: `packages/grillui/src/grillui/schemas.py`; root `GLOSSARY.md` for the
 repository sense.
 
 ---
@@ -1157,7 +1157,7 @@ built:** the terminal-review spec makes the same enumeration the board's, as a
 record on the log naming the decisions each criterion derives from.
 
 Contract: `src/user/.agents/skills/grilling/SKILL.md` for the live enumeration;
-the terminal-review spec for the board's record kind; the root `CONTEXT.md` for
+the terminal-review spec for the board's record kind; the root `GLOSSARY.md` for
 what an acceptance criterion is in this repository generally.
 
 ## Taxonomy row

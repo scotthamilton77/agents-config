@@ -33,13 +33,16 @@ have (your values win; new keys are added). Worth knowing what ships:
 Some keys are simply the author's taste — `effortLevel`, `tui`, `voice`,
 `verbose`. Change them freely; nothing depends on them.
 
-## 2. Teach it your domain: `CONTEXT.md`
+## 2. Teach it your domain: `GLOSSARY.md`
 
-Put a `CONTEXT.md` at your repo root (or `CONTEXT-MAP.md` pointing at per-area
-glossaries) with your domain vocabulary. The installed instruction core tells
-the assistant to use that glossary's terminology when one exists — a soft
-convention that sharply reduces terminology drift. This works today; it is one
-line in the always-on `<conventions>` block, not a mechanism with moving parts.
+Put a `GLOSSARY.md` at your repo root with your domain vocabulary. A repo with
+several areas can instead put a `GLOSSARY-MAP.md` at the root that points at a
+`GLOSSARY.md` in each area. A repo that still has the older `CONTEXT.md` or
+`CONTEXT-MAP.md` keeps working: the skills read it and offer to rename it. The
+installed instruction core tells the assistant to use that glossary's
+terminology when one exists — a soft convention that sharply reduces terminology
+drift. This works today; it is one line in the always-on `<conventions>` block,
+not a mechanism with moving parts.
 
 ## 3. `project-config.toml` — mostly not wired up yet
 

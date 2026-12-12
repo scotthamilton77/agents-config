@@ -1,4 +1,4 @@
-# CONTEXT — domain glossary
+# Domain glossary
 
 > This file defines what the words mean. It does not define how the machinery
 > works. An entry states a term's meaning and points at whatever owns its

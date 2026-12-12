@@ -11,9 +11,9 @@ admission:
 
 <!--
 Source: skills/productivity/handoff/ (pristine upstream); promoted project-extended fork
-Upstream: https://github.com/mattpocock/skills @ ed37663cc5fbef691ddfecd080dff42f7e7e350d
+Upstream: https://github.com/mattpocock/skills @ 3e16bfae7f8810fc16e49adce5e7fe0773c79762
 Local extensions: allowed-tools, !-command working-tree snapshot prelude, 8-section required document structure, redaction constraints. Upstream already carries argument-hint and disable-model-invocation; they are not ours.
-Last sync: 2026-05-23
+Last sync: 2026-12-08
 Drift policy: rewrite-and-divorce (project-extended, Claude-specific; do not re-sync from upstream)
 Placement: Claude tree, because the procedure needs Claude mechanisms. The working-tree snapshot is !-command expansion and the focus arrives as $ARGUMENTS; both are inert elsewhere, so a shared copy writes a document whose focus line reads "$ARGUMENTS" under a filename whose timestamp was never captured. The deploy-time projection would also strip disable-model-invocation where no tool-side equivalent replaces it, leaving a skill that writes an undeleted document of session contents into the temp directory on the model's own initiative.
 -->
@@ -32,7 +32,9 @@ Write a handoff document so a fresh agent can resume this work in a new session.
 
 **Next-session focus:** $ARGUMENTS
 
-If the focus above is empty, infer it from the conversation and state your inference at the top of the document.
+If the focus above is empty, infer it from the conversation and state your inference at the top of the document, after the timestamp and the warning below.
+
+Start the document with the UTC timestamp captured in the snapshot above. Directly under it, tell the next agent that every claim was true at that time and may have moved on since. The next agent must re-check branches, PRs and work items before acting on any of them.
 
 ## Output location
 
