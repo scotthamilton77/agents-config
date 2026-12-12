@@ -39,7 +39,7 @@ REPO_MAKEFILE = REPO_ROOT / "Makefile"
 
 MAKEFILE = "ci-alpha:\n\t@echo alpha\n\ngates-alpha:\n\t@echo gates\n"
 
-GATED_PACKAGES = ("installer", "prgroom", "grind", "executor", "grillui", "agentprobe")
+GATED_PACKAGES = ("installer", "prgroom", "grind", "executor", "agentprobe")
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -88,7 +88,7 @@ def test_a_gate_name_names_the_package_it_gates() -> None:
     Then the phase is dropped and the package remains, for every phase.
     """
     assert package_of("ci-installer") == "installer"
-    assert package_of("e2e-grillui") == "grillui"
+    assert package_of("ci-agentprobe") == "agentprobe"
 
 
 def test_the_two_sides_agree_on_identical_content(repo: Path) -> None:
@@ -593,7 +593,7 @@ def test_every_gate_the_contract_names_is_wired_to_the_stamping_macro() -> None:
     """
     text = REPO_MAKEFILE.read_text()
     recipes = _makefile_recipes()
-    for gate in [f"ci-{package}" for package in GATED_PACKAGES] + ["e2e-grillui", "eval-grillui"]:
+    for gate in [f"ci-{package}" for package in GATED_PACKAGES]:
         call = re.fullmatch(r"\$\(call stamped,([^,]+),([^)]+)\)", recipes[gate])
         assert call is not None, gate
         assert call.group(1) == gate

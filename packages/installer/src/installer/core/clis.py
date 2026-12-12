@@ -40,7 +40,6 @@ CLI_PACKAGES: tuple[CliSpec, ...] = (
     CliSpec("prgroom", "packages/prgroom", "prgroom", ("--help",)),
     CliSpec("grind", "packages/grind", "grind", ("--help",)),
     CliSpec("executor", "packages/executor", "executor", ("--help",)),
-    CliSpec("grillui", "packages/grillui", "grillui", ("--help",)),
 )
 
 RETIRED_CLIS: tuple[str, ...] = ()
