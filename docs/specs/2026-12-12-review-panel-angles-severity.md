@@ -52,13 +52,13 @@ The cost is about 350 tokens in each prompt for the rubric, the examples and the
 
 ### ANG-D2. Provenance is a separate field, and the harvester sets it from git blame
 
-The harvester labels each finding `introduced`, `pre-existing` or `undetermined`. It runs git blame at the reviewed head over the finding's location and compares the result with the round's `base_sha`. Section 5.5 gives the rule. The lens supplies the location, and the harvester alone decides the provenance. A provenance value a lens writes is discarded. `undetermined` is for the finding blame cannot place: a whole-file location on a file the change modified, a location the repository cannot resolve, or an old line whose finding also cites a line the change wrote. Such a finding stays in the campaign, which is the safe direction.
+The harvester labels each finding `introduced`, `pre-existing` or `undetermined`. It runs git blame at the reviewed head over the finding's location and compares the result with the round's `base_sha`. Section 5.5 gives the rule. The lens supplies the location, and the harvester alone decides the provenance. A provenance value a lens writes is discarded. `undetermined` is for the finding blame cannot place: a whole-file location on a file the change modified, a location the repository cannot resolve, or an old line whose finding also cites, as `path:line`, a line the change wrote. Such a finding stays in the campaign, which is the safe direction.
 
-Two alternatives are rejected. A lens that asserts provenance makes a claim nobody can re-observe, and a transfer would rest on it. A fixer who asserts it in the disposition's evidence is the party the transfer benefits, and that is the state today. The cost is that the harvester now reads the repository. `assemble_verdict.py` needs `--repo-root` whenever a report carries a finding, and it makes a few git calls per finding.
+Two alternatives are rejected. A lens that asserts provenance reports from a model what the repository can state exactly, and a transfer would rest on that report unchecked. A fixer who asserts it in the disposition's evidence is the party the transfer benefits, and that is the state today. The cost is that the harvester now reads the repository. `assemble_verdict.py` needs `--repo-root` whenever a report carries a finding, and it makes a few git calls per finding.
 
 ### ANG-D3. The mechanical and advisory split stays the only blocking signal
 
-Severity never blocks and never unblocks. Provenance never changes a finding's type. A `polish` finding with evidence still blocks, and a `breaks` finding without it still does not. `is_clean_round` in the emitter and `round_status` in `validate_verdict.py` keep reading `type` alone.
+Severity never blocks and never unblocks. Provenance never changes a finding's type. A mechanical `polish` finding still blocks, and an advisory `breaks` finding still does not. Neither `is_clean_round` in the emitter nor `round_status` in `validate_verdict.py` reads severity or provenance.
 
 ### ANG-D4. The emitter computes the trend, and the analyst no longer asserts it
 
@@ -82,11 +82,11 @@ A finding is transferable exactly when its recorded provenance is `pre-existing`
 
 A transfer still carries `evidence` and `work_item`, and the disposition's shape does not change. The meaning of the evidence does. The harvester's recorded provenance is now the basis that the defect predates the change. The evidence states why the criteria do not require this change to fix it. One work item may carry many findings, so the 15 contradictions of section 1 leave as 15 ledger entries naming one item.
 
-A campaign whose remaining findings were all transferred ends by a route that already exists. The sweep's staffing decision may subtract every frontier seat when the head has not moved since the last whole-artifact read. That rationale names the target, as the staffing rule requires, and the emitter then answers with its zero-seat terminal record. No lens is dispatched.
+A campaign whose remaining findings were all transferred ends through a staffed sweep. The sweep's envelope carries each transfer in its `prior_dispositions`, and with no new blocking finding it is terminal-clean. The `change-record` skill reads the terminal commit and the transfers from that envelope, and its merge refuses a campaign that names no terminal commit. A zero-seat sweep posts no envelope, so it is no exit for such a campaign. The exit costs at least one frontier read.
 
 Demoting a pre-existing finding to advisory at assembly is rejected. Three things break under it. Blame over a lens-written line is a heuristic, and a demotion would turn one mislocated line into a regression that stops blocking with no act anyone recorded. An advisory needs no disposition, so the defect would leave the campaign with no work item. Provenance would also become a second blocking signal under another name, against ANG-D3. A severity limit on transfers is rejected for the same reason, because refusing to transfer a `breaks` finding would let severity block.
 
-No code checks the reason a transfer gives. A pre-existing line that the criteria do require this change to fix can be transferred wrongly. The human who instructs the merge is the audit, because the change record's campaign table lists every transferred finding as Deferred, with its reason and its work item. The rule is reconsidered if a merged change is later found to have transferred a defect its own criteria covered.
+No code checks the reason a transfer gives. A pre-existing line that the criteria do require this change to fix can be transferred wrongly. The human who instructs the merge is the audit, because the change record's campaign table lists every transferred finding as Deferred, with its reason. The table does not print the work item, which the record's own JSON carries. The rule is reconsidered if a merged change is later found to have transferred a defect its own criteria covered.
 
 ### ANG-D6. Five angles enter the correctness mandate, worked in one call
 
@@ -152,7 +152,7 @@ A version 4 finding keeps `id`, `lens`, `type`, `ac`, `claim`, `evidence` and `d
 | --- | --- | --- | --- | --- |
 | `type` | Can anyone re-observe the evidence? | `mechanical` or `advisory`, unchanged | the lens, and the harvester demotes an unevidenced `mechanical` | blocking |
 | `severity` | What happens if the finding is left? | `breaks`, `misleads` or `polish` | the lens | ordering and the trend |
-| `location` | Where is the defect? | an object holding `path` and an optional `line` | the lens | provenance, the fix dispatch, the inline comment |
+| `location` | Where is the defect? | an object holding `path` and an optional `line` | the lens | provenance, the fix dispatch, the inline comment, the prose-fix exemption |
 | `provenance` | Did this change write it? | `introduced`, `pre-existing` or `undetermined` | the harvester | which dispositions settle it, and the trend |
 
 `path` is a non-blank string, relative to the repository root as git names the file. `line` is an integer of 1 or more, the line in that file at the reviewed head, and it is absent for a whole-file finding. `location` admits no other key. A finding has one location. A defect that spans files names the line a fixer changes first, and its evidence names the others.
@@ -193,14 +193,14 @@ Choose the level by the consequence you can name. How sure you are is what `type
 Every prompt carries this text beside the rubric.
 
 ```text
-`location` says where the defect is. `path` is relative to the repository root. `line` is the 1-based line in that file at the reviewed head. Name the line a fixer changes first. When a line this change added or modified produces the defect, or causes it somewhere else, name that line and put the other place in the evidence. Name a line this change did not touch only when the defect would still be there with the change reverted. For something that is missing, name the changed line it belongs beside. Leave `line` out only when the defect belongs to the file as a whole.
+`location` says where the defect is. `path` is relative to the repository root. `line` is the 1-based line in that file at the reviewed head. Name the line a fixer changes first. When a line this change added or modified produces the defect, or causes it somewhere else, name that line and cite the other place in the evidence as `path:line`. Name a line this change did not touch only when the defect would still be there with the change reverted. For something that is missing, name the changed line it belongs beside. Leave `line` out in two cases only. The defect belongs to the file as a whole, or this change deleted the file that causes it, and `path` then names the deleted file.
 ```
 
-The two sentences about changed and untouched lines carry the design. A caller that the change broke sits on a line the change never touched. Blame over that line would call the defect pre-existing, and ANG-D5 would then let a regression leave the campaign. The rule therefore locates such a finding at the changed line that causes it. The test a lens applies is whether the defect would exist with the change reverted. A lens can still name the caller. The last row of section 5.5's table covers the usual shape of that mistake, where the evidence cites the changed line.
+The two sentences about changed and untouched lines carry the design. A caller that the change broke sits on a line the change never touched. Blame over that line would call the defect pre-existing, and ANG-D5 would then let a regression leave the campaign. The rule therefore locates such a finding at the changed line that causes it. The test a lens applies is whether the defect would exist with the change reverted. A lens can still name the caller. The last row of section 5.5's table covers the usual shape of that mistake, where the evidence cites the changed line as `path:line`.
 
 ### 5.5 How the harvester sets provenance
 
-The harvester sets provenance from the repository, at the round's `head_sha`, against the round's `base_sha`. That base is the campaign's merge base with the target branch on every round. A delta round narrows what a lens judges through its `delta_base_sha`, and the harvester never blames against that commit, so a line the campaign's first round reviewed is still `introduced` in a later one. The first seven rows read the finding's location. The last row reads what the finding cites, because a finding is `pre-existing` only when every line it cites is old too.
+The harvester sets provenance from the repository, at the round's `head_sha`, against the round's `base_sha`. That base is the campaign's merge base with the target branch on every round. A delta round narrows what a lens judges through its `delta_base_sha`, and the harvester never blames against that commit, so a line the campaign's first round reviewed is still `introduced` in a later one. The first seven rows read the finding's location. The last row reads the `path:line` citations in the finding's claim and evidence, which is the spelling the location rule asks for. The harvester reads no other spelling, so a place cited another way leaves the location's provenance as it is.
 
 | Location | What the repository says | Provenance |
 | --- | --- | --- |
@@ -235,11 +235,7 @@ Each row below gives the counts as `breaks`, `misleads`, `polish`. A round shown
 | 2, 0, 0 | 0, 0, 0 | falling | falling | allowed |
 | 0, 0, 0 | 0, 0, 1 | rising | flat | allowed |
 
-The emitter records the trend on the checkpoint's entry in `round.json`:
-
-```json
-{"after_round": 2, "verdict": "continue-2-with-staffing-advice", "trend": {"rounds": [1, 2], "count": "falling", "severity": "rising", "earlier": {"breaks": 0, "misleads": 2, "polish": 10}, "later": {"breaks": 1, "misleads": 0, "polish": 0}}}
-```
+The emitter records the trend on the checkpoint's entry in `round.json`, under a `trend` key beside `after_round` and `verdict`. For the table's second row the value is `{"rounds": [1, 2], "count": "falling", "severity": "flat", "earlier": {"breaks": 1, "misleads": 0, "polish": 19}, "later": {"breaks": 5, "misleads": 0, "polish": 0}}`.
 
 The analyst needs the trend before it rules. When a checkpoint is due and no record is supplied, the emitter already refuses with `missing-checkpoint`. That refusal now carries the same `trend` object. The invoker hands it to the analyst, records the analyst's verdict and emits again. `harvest.md` states this order, and its description of the checkpoint record drops the trend. The refusal for a continue verdict over rising severity and falling count keeps its code, `bad-checkpoint`. The check moves from `load_checkpoints`, which sees only the records, to `check_checkpoints`, which also sees the verdicts.
 
@@ -249,7 +245,7 @@ The analyst needs the trend before it rules. When a checkpoint is due and no rec
 | --- | --- |
 | `review-verdict/verdict.schema.json` | version enumeration, three finding fields, one conditional, the `transferred` description |
 | `review-panel/contracts.json` | the correctness mandate, and `severity_examples` on all 16 lenses |
-| `review-panel/emit_prompts.py` | `validate_contracts`, `render_prompt`, `load_prior_verdicts`, `build_ledger`, `check_sweep_due`, `load_checkpoints`, `check_checkpoints` |
+| `review-panel/emit_prompts.py` | `validate_contracts`, `render_prompt`, `load_prior_verdicts`, `build_ledger`, `check_sweep_due`, `load_checkpoints`, `check_checkpoints`. `located_in_prose` also reads `location`. It decides the prose-fix exemption, under which a typed-code fix to a Markdown file the finding locates names no test |
 | `review-panel/assemble_verdict.py` | `collect` checks and trims each finding, a new provenance step reads git, the envelope's version, `--repo-root` |
 | `review-panel/emit_fix_dispatch.py` | `partition`, `_finding_block`, `render` |
 | The two `SKILL.md` bodies and `harvest.md` | `review-verdict/SKILL.md` states the three fields and the transfer rule. `review-panel/SKILL.md` changes its transfer sentence, its settled set for the sweep and its envelope version. The bodies measure 1,999 and 2,000 tokens against a cap of 2,000, so every added sentence replaces one. `harvest.md` has no cap, and it takes `--repo-root` and the checkpoint record |
@@ -278,7 +274,7 @@ The five what-if questions are answered as follows. Failure: each slice names it
 - **ANG-V1** A version 4 envelope validates when each finding carries a `severity` from the three levels, a `location` with a non-blank `path` and either no `line` or an integer `line` of 1 or more, and a `provenance` from the three values. It fails with a schema error naming the field when a finding lacks any of the three, holds a value outside a set, has a `location` with no `path`, has a `line` of 0 or a non-integer `line`, has a `location` with any other key, or carries a key that section 5.2 does not name. Check: suite, one case each, the last with a `verification_vote` key.
 - **ANG-V2** Every version 3 envelope that validated before this slice validates after it. Check: the `review-verdict` suite's version 3 cases pass unedited, and the `change-record` skill's campaign suite passes with no edit to it or to its fixtures.
 - **ANG-V3** An envelope whose `schema_version` is neither "3" nor "4" fails with a schema error at `/schema_version`. Check: suite, the values "2" and "5".
-- **ANG-V4** `round_status` decides completeness and terminal-clean for a version 4 envelope from `type` alone. A complete round whose one finding is mechanical, `polish` and `pre-existing` is not terminal-clean. A complete round whose findings are all advisory and `breaks` is terminal-clean. Check: suite, the two cases.
+- **ANG-V4** For a version 4 envelope, `round_status` reads neither severity nor provenance. A complete round whose one finding is mechanical, `polish` and `pre-existing` is not terminal-clean. A complete round whose findings are all advisory and `breaks` is terminal-clean. Check: suite, the two cases.
 - **ANG-V5** The `review-verdict` skill's body names `severity`, `location` and `provenance`, gives each its values and says who writes it, and stays within the skill-body cap. Check: a suite assertion on the Finding section, and `make content-lint` exits 0.
 
 ### Slice P: the prompts ask for severity and location
@@ -287,6 +283,7 @@ The five what-if questions are answered as follows. Failure: each slice names it
 - **ANG-P2** Each prompt carries its own lens's three severity examples and no other lens's. Check: suite, every prompt of one round per class.
 - **ANG-P3** A contracts file in which any lens has no `severity_examples`, lacks one of the three levels or holds a blank example is refused as `bad-lens-contract` before any prompt is written, naming the lens and the level. Check: suite, one case each.
 - **ANG-P4** Given this slice's prompt over each fixture, the correctness seat's report holds a finding that detects the seeded defect by its `location` and is labelled `breaks`, in at least two of three runs on every fixture. Check: nine runs, each report read as `dispatch_gate.py ingest` recovers it. A run whose detecting finding carries another severity, or that holds no detecting finding, is a miss. The nine captured outputs and a results file are kept under `evals/angles/`. When the criterion fails, the slice does not merge and the record goes to the owner.
+- **ANG-P5** On a typed-code round, a `fixed` disposition that names a Markdown file as its `artifact` and names no test is admitted when the cited finding's `location` has that file as its `path`, whatever the finding's claim and evidence say. It is still refused as `unsupported-fix` when neither the location nor the claim or evidence names the file. Check: suite, the two cases.
 
 ### Slice H: the harvester checks findings and records provenance
 
@@ -298,7 +295,7 @@ The five what-if questions are answered as follows. Failure: each slice names it
 - **ANG-H6** A finding in the envelope, and its location, hold only the fields the schema defines. A `provenance` value the lens wrote is replaced by the harvester's own, and any other key the lens added is left out. Check: suite, a report claiming `pre-existing` on a line the change wrote and carrying an extra `file` key.
 - **ANG-H7** Assembly of a round with at least one finding is refused as `unreadable-repository`, writing nothing, when `--repo-root` is absent, is not a git repository, or does not hold the round's base or head commit. A round whose every report is clean assembles without `--repo-root`. Check: suite, the three refusals and the clean round.
 - **ANG-H8** Emission of a round is refused as `bad-prior-verdict`, naming the version, when any prior verdict it is given has `schema_version` "3". Check: suite, one case, and one case with every prior at version 4 that emits.
-- **ANG-H9** A finding whose location section 5.5's table reads as `pre-existing` gets `undetermined` when its claim or evidence cites a `path:line` at the head that blame attributes to a commit that is not an ancestor of the round's `base_sha`, and stays `pre-existing` when every line it cites predates the base. Check: suite over ANG-H2's repository, a finding located on an untouched caller line whose evidence cites a line the change wrote, and the same finding citing only untouched lines.
+- **ANG-H9** A finding whose location section 5.5's table reads as `pre-existing` gets `undetermined` when its claim or evidence cites a `path:line` at the head that blame attributes to a commit that is not an ancestor of the round's `base_sha`, and stays `pre-existing` when every `path:line` it cites predates the base. Check: suite over ANG-H2's repository, a finding located on an untouched caller line whose evidence cites a line the change wrote, and the same finding citing only untouched lines.
 - **ANG-H10** A mechanical finding that carries evidence is mechanical in the assembled envelope, whatever provenance the harvester records for it. Check: suite, ANG-H2's untouched-line case reported as mechanical with evidence, which assembles as mechanical and `pre-existing` with no `downgraded_from`.
 
 ### Slice T: a pre-existing finding can leave the campaign
@@ -308,7 +305,7 @@ The five what-if questions are answered as follows. Failure: each slice names it
 - **ANG-T3** The fix dispatch states each finding's location and severity, and lists the blocking findings whose provenance is not `pre-existing` ordered `breaks`, `misleads`, `polish`, with ties in the verdict's order. Check: suite, a verdict whose findings arrive in the reverse order.
 - **ANG-T4** The fix dispatch lists the mechanical findings whose provenance is `pre-existing` under their own heading and nowhere else. That section says each is transferred to a work item unless the criteria require this change to fix it. A verdict whose only mechanical findings are pre-existing still emits a dispatch. Check: suite, a mixed verdict and a verdict with only pre-existing findings.
 - **ANG-T5** The `review-panel` skill body and the `review-verdict` skill body each state that a pre-existing finding is transferable whether or not it blocks, neither says a blocking finding cannot be transferred, and both stay within the skill-body cap. Check: a suite assertion on both bodies, and `make content-lint` exits 0.
-- **ANG-T6** A campaign whose latest round's mechanical findings are all settled, at least one as `transferred`, ends through the zero-seat sweep. A `--sweep` emission with a justified staffing record that seats no lens returns the zero-seat terminal record and writes no prompt. Check: suite, one case.
+- **ANG-T6** A campaign whose mechanical findings were all transferred ends terminal-clean through its sweep. A clean sweep envelope whose `prior_dispositions` transfer every mechanical finding of the earlier round is complete and terminal-clean under `round_status`, and it is not complete with one of those transfers left out. Check: `review-verdict` suite, the two cases, with the earlier round's envelope supplied.
 
 ### Slice C: the emitter derives the trend
 
@@ -319,7 +316,7 @@ The five what-if questions are answered as follows. Failure: each slice names it
 
 ### Slice G: prgroom places a finding from its location
 
-- **ANG-G1** A finding whose `location` names a line inside a diff hunk gets its inline comment on that line, whatever its claim and evidence say. A finding whose location has no line, or names a line outside every hunk, is placed by the first `path:line` its evidence or claim holds, as today, and lands in the body alone when that finds nothing. A version 3 finding, which has no `location`, is placed as today. Check: suite, one case each, including a finding whose prose names a different line from its location.
+- **ANG-G1** A finding whose `location` names a line inside a diff hunk gets its inline comment on that line, whatever its claim and evidence say. A finding whose location has no line, or names a line outside every hunk, is placed by today's prose search, which takes the first `path:line` in its evidence, and then in its claim, that lands inside a diff hunk. It lands in the body alone when none does. A version 3 finding, which has no `location`, is placed as today. Check: suite, one case each, including a finding whose prose names a different line from its location and one whose first citation lands outside every hunk.
 
 ## 7. Order, and what the owner vets
 
@@ -358,14 +355,14 @@ key = "verdict-schema-v4"
 noun = "feat"
 priority = "P2"
 title = "The verdict envelope carries severity, location and provenance at version 4"
-acceptance = "ANG-V1 to ANG-V5 of docs/specs/2026-12-12-review-panel-angles-severity.md hold: a version 4 envelope requires the three fields on every finding and admits no key the spec does not name, every version 3 envelope still validates, any other version is refused, round_status still reads type alone, and the review-verdict skill body states the fields within its cap."
+acceptance = "ANG-V1 to ANG-V5 of docs/specs/2026-12-12-review-panel-angles-severity.md hold: a version 4 envelope requires the three fields on every finding and admits no key the spec does not name, every version 3 envelope still validates, any other version is refused, round_status reads neither severity nor provenance, and the review-verdict skill body states the fields within its cap."
 description = "Slice V of the spec. Changes review-verdict's verdict.schema.json, its suite and its SKILL.md, whose body is at the 2,000-token cap, so added text replaces text. No dependency. Admission record: the spec's section 8."
 [[item]]
 key = "prompt-severity-location"
 noun = "feat"
 priority = "P2"
 title = "Every lens prompt asks for a severity and a location under one shared rubric"
-acceptance = "ANG-P1 to ANG-P4 of docs/specs/2026-12-12-review-panel-angles-severity.md hold: every prompt carries the same rubric and location rule and its own lens's three examples, a contracts file missing an example is refused, and in the recorded nine runs the correctness seat labels and locates each seeded defect as its key states in at least two of three runs per fixture."
+acceptance = "ANG-P1 to ANG-P5 of docs/specs/2026-12-12-review-panel-angles-severity.md hold: every prompt carries the same rubric and location rule and its own lens's three examples, a contracts file missing an example is refused, a prose fix is admitted when the finding's location names the Markdown file, and in the recorded nine runs the correctness seat labels and locates each seeded defect as its key states in at least two of three runs per fixture."
 description = "Slice P of the spec. Changes review-panel's emit_prompts.py and contracts.json. Depends on verdict-schema-v4 and on the fixtures correctness-angles adds. Reaches users in the same installer run as harvester-provenance. Admission record: the spec's section 8."
 [[item]]
 key = "harvester-provenance"
@@ -379,8 +376,8 @@ key = "transfer-pre-existing"
 noun = "feat"
 priority = "P2"
 title = "A pre-existing finding can leave a campaign as transferred, blocking or not"
-acceptance = "ANG-T1 to ANG-T6 of docs/specs/2026-12-12-review-panel-angles-severity.md hold: a transfer is admitted exactly for a finding recorded as pre-existing, a transferred mechanical finding no longer holds back the sweep, a campaign whose findings were all settled that way ends through the zero-seat sweep, the fix dispatch states location and severity and lists pre-existing findings in their own section, and both skill bodies state the rule within their caps."
-description = "Slice T of the spec. Changes review-panel's emit_prompts.py and emit_fix_dispatch.py and one sentence in each of the two skill bodies, both at the 2,000-token cap. Depends on harvester-provenance. Admission record: the spec's section 8."
+acceptance = "ANG-T1 to ANG-T6 of docs/specs/2026-12-12-review-panel-angles-severity.md hold: a transfer is admitted exactly for a finding recorded as pre-existing, a transferred mechanical finding no longer holds back the sweep, a clean sweep after a round settled that way is terminal-clean, the fix dispatch states location and severity and lists pre-existing findings in their own section, and both skill bodies state the rule within their caps."
+description = "Slice T of the spec. Changes review-panel's emit_prompts.py and emit_fix_dispatch.py and one sentence in each of the two skill bodies, both at the 2,000-token cap, and adds two cases to review-verdict's suite. Depends on harvester-provenance. Admission record: the spec's section 8."
 [[item]]
 key = "derived-trend"
 noun = "feat"
