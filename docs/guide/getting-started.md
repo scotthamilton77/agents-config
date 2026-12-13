@@ -81,11 +81,12 @@ moment a new one is written, so repeated installs don't accumulate an
 unbounded pile of near-identical siblings.
 
 The installer also puts this repo's CLIs on your PATH via `uv tool install`
-(receipt-tracked, pruned on retirement). They are `prgroom`, `grind`,
-`executor` and `grillui`; `CLI_PACKAGES` in
+(receipt-tracked, pruned on retirement). They are `prgroom`, `grind` and
+`executor`; `CLI_PACKAGES` in
 `packages/installer/src/installer/core/clis.py` is the authoritative list. Of
-those four, `prgroom` and `grillui` are the ones the installed skills
-actually reach for.
+those three, `prgroom` is the one the installed skills actually reach for.
+`grillui` installs separately from its own repository, `scotthamilton77/grillui`,
+as part of its plugin.
 `work`, the separate tracker CLI that five other skills reach for (see above),
 ships and installs independently of this list.
 

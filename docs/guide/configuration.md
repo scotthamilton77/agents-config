@@ -184,21 +184,23 @@ when either of you reaches for it, not a habit the configuration enforces.
 
 ## Optional: the CLIs on your PATH
 
-A normal install puts four CLIs from this repo on your PATH via `uv tool
-install` — `prgroom`, `grind`, `executor` and `grillui` — no separate step
+A normal install puts three CLIs from this repo on your PATH via `uv tool
+install` — `prgroom`, `grind` and `executor` — no separate step
 needed, with one exception: a CLI whose declared version carries the
 `+partial` label is refused rather than deployed, because that label marks
 source that has moved past its released version by changes not yet worth a
-reinstall. Two are reached for by installed skills: `grillui` by
-`grill-with-ui` and `grill-capture`, which run a grilling session
-in your browser and capture its result, and `prgroom` by `review-panel`, which
-posts every review verdict through it and first checks that the installed copy
-is not older than the repository's.
+reinstall. One is reached for by installed skills: `prgroom` by
+`review-panel`, which posts every review verdict through it and first checks
+that the installed copy is not older than the repository's.
 
 The other two are components of the rebuild rather than finished user tools:
 `grind` and `executor` are runtime pieces with no driver yet. They are installed
 because the repo's own development uses them, and they are harmless if you
 ignore them.
+
+`grillui`, the grilling-session backend, moved to its own repository,
+`scotthamilton77/grillui`, which installs it together with the skills that
+drive it.
 
 `work` is not among them: it ships from its own repository and is installed
 from there.

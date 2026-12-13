@@ -8,13 +8,10 @@
         typecheck-grind cov-grind audit-grind verify-entry-grind \
         ci-executor test-executor lint-executor format-check-executor \
         typecheck-executor cov-executor audit-executor verify-entry-executor \
-        ci-grillui test-grillui lint-grillui format-check-grillui \
-        typecheck-grillui cov-grillui audit-grillui verify-entry-grillui \
-        e2e-grillui eval-grillui \
         ci-agentprobe test-agentprobe lint-agentprobe format-check-agentprobe \
         typecheck-agentprobe cov-agentprobe audit-agentprobe verify-entry-agentprobe \
         gates-installer gates-prgroom gates-grind gates-executor \
-        gates-grillui gates-agentprobe gates-e2e-grillui gates-eval-grillui \
+        gates-agentprobe \
         install-git-hooks \
         spec-lint content-lint content-tests doc-lint version-guard \
         ponytail-lint
@@ -23,7 +20,6 @@ INSTALLER := packages/installer
 PRGROOM := packages/prgroom
 GRIND := packages/grind
 EXECUTOR := packages/executor
-GRILLUI := packages/grillui
 AGENTPROBE := packages/agentprobe
 
 # A stamped gate runs its work in a sub-make, records the outcome under the
@@ -40,7 +36,7 @@ stamped = @$(MAKE) --no-print-directory $(2); gate_status=$$?; \
 # remedy for that is to correct the prose, never to exempt the file. An exemption
 # silences the one class of drift that has no reviewer, which is the whole reason
 # the check exists.
-ci: ci-installer ci-prgroom ci-grind ci-executor ci-grillui \
+ci: ci-installer ci-prgroom ci-grind ci-executor \
     ci-agentprobe \
     lint-actions spec-lint content-lint content-tests doc-lint version-guard \
     ponytail-lint
@@ -242,54 +238,6 @@ audit-executor:
 # the executor venv where the entry point is installed is selected.
 verify-entry-executor:
 	uv --project $(EXECUTOR) run executor --help > /dev/null
-
-# ── grillui (mirrors the ci-grind block one-for-one; enforced via the
-# top-level `ci:` aggregate). ──
-ci-grillui:
-	$(call stamped,ci-grillui,gates-grillui)
-
-gates-grillui: lint-grillui format-check-grillui typecheck-grillui \
-            cov-grillui audit-grillui verify-entry-grillui
-
-test-grillui:
-	cd $(GRILLUI) && uv run pytest -q
-lint-grillui:
-	cd $(GRILLUI) && uv run ruff check
-format-check-grillui:
-	cd $(GRILLUI) && uv run ruff format --check
-typecheck-grillui:
-	cd $(GRILLUI) && uv run mypy --strict src evals
-cov-grillui:
-	cd $(GRILLUI) && uv run pytest --cov --cov-report=term-missing
-audit-grillui:
-	cd $(GRILLUI) && uv sync --frozen && uv run pip-audit
-# verify-entry-grillui asserts the console-script entry point resolves and the
-# CLI root parses (`grillui --help` exits 0). Run via `uv --project` so the
-# grillui venv where the entry point is installed is selected.
-verify-entry-grillui:
-	uv --project $(GRILLUI) run grillui --help > /dev/null
-# e2e-grillui runs a real backend and a headless browser through the
-# grill-master use cases on scripted seats. It is deliberately outside
-# `ci-grillui` and outside `ci`, on the same reasoning the browser probes carry:
-# the gate would have to carry a browser and its binaries. `cov-grillui` cannot
-# collect it either -- `testpaths` is `tests/unit`, and only naming a path
-# explicitly, as here, reaches anything else.
-e2e-grillui:
-	$(call stamped,e2e-grillui,gates-e2e-grillui)
-
-gates-e2e-grillui:
-	cd $(GRILLUI) && uv run --with playwright pytest tests/e2e -q
-
-# eval-grillui replays recorded turns against the models that actually sit in
-# the seats, so what the unit suite renders is checked against what those models
-# do with it. It spends real tokens and takes minutes, which is why it is run on
-# purpose and is a member of neither `ci` nor `ci-grillui`. Narrow a run with
-# `--case`, `--seat` and `-n` by invoking the module directly.
-eval-grillui:
-	$(call stamped,eval-grillui,gates-eval-grillui)
-
-gates-eval-grillui:
-	cd $(GRILLUI) && uv run python -m evals
 
 # ── agentprobe (mirrors the ci-grind block one-for-one; enforced via the
 # top-level `ci:` aggregate). The gate never drives a session: `agentprobe run`

@@ -74,8 +74,8 @@ def package_of(gate: str) -> str:
     """The package a gate name gates: everything after its phase prefix.
 
     Gate names are ``<phase>-<package>``, so ``ci-installer`` and
-    ``e2e-grillui`` both name the package that owns them and the stamp they
-    write.
+    ``mutants-prgroom`` both name the package that owns them and the stamp
+    they write.
     """
     _, _, package = gate.partition("-")
     return package

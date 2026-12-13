@@ -29,15 +29,12 @@ scoped workflow — read it before changing that package.
   runs, and `--dry-run` prints the command and the scrubbed environment without launching
   anything. Gated by `make ci`, and deliberately off the PATH-install list below. See
   `packages/agentprobe/AGENTS.md`.
-- `grillui/` — the grilling-session backend: serves the session UI, folds the
-  decision log into the context images, and drives the grilling tiers, per
-  `docs/specs/2026-08-18-grilling-ui-v1.md`. See `packages/grillui/AGENTS.md`.
 
 ## PATH installs
 
-`prgroom`, `grind`, `executor` and `grillui` are the packages
+`prgroom`, `grind` and `executor` are the packages
 installed onto PATH (`uv tool install`, receipt-tracked), landing as the
-`prgroom`, `grind`, `executor` and `grillui` commands;
+`prgroom`, `grind` and `executor` commands;
 `CLI_PACKAGES` in `packages/installer/src/installer/core/clis.py` holds that
 list. Retiring one is **not** automatic: uninstall authority is bounded by
 `CLI_PACKAGES | RETIRED_CLIS`, and `RETIRED_CLIS` is empty, so a package
@@ -60,6 +57,10 @@ and owns that distribution. Its binary keeps the `gitclean` name on PATH, so
 `gitclean` stays out of `RETIRED_CLIS`: retiring it would uninstall that
 replacement. `vizsuite/` lives in
 `scotthamilton77/vizsuite`, which holds its history, its design spec and its
-prototype corpus; only V1 is built, and V2 and V3 are not planned. `pdlc/` and
+prototype corpus; only V1 is built, and V2 and V3 are not planned. `grillui`
+lives in `scotthamilton77/grillui`, which ships the grilling backend with the
+skills that drive it; its binary keeps the `grillui` name on PATH, and the
+existing uv tool install stays in place until that repository's plugin
+installs its own. `pdlc/` and
 `holding-place/` are retired and live in the archive repository; the executor
 work that would have drawn on their design carries a pointer to them.
