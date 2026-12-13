@@ -15,7 +15,7 @@
 config-schema = 2
 
 [tracks]
-names = ["installer", "prgroom", "review-and-merge", "pipeline-discipline", "grind-runtime", "ops-meta", "grilling"]
+names = ["installer", "prgroom", "review-and-merge", "pipeline-discipline", "grind-runtime", "ops-meta"]
 organizing-only = ["pipeline-discipline", "ops-meta"]
 enforcement = "required"
 
