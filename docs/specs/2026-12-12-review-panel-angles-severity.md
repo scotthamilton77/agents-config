@@ -307,6 +307,7 @@ The five what-if questions are answered as follows. Failure: each slice names it
 - **ANG-T5** The `review-panel` skill body and the `review-verdict` skill body each state that a pre-existing finding is transferable whether or not it blocks, neither says a blocking finding cannot be transferred or can be deferred, and both stay within the skill-body cap. Check: a suite assertion on both bodies, and `make content-lint` exits 0.
 - **ANG-T6** A campaign whose mechanical findings were all transferred ends terminal-clean through its sweep. A clean sweep envelope whose `prior_dispositions` transfer every mechanical finding of the earlier round is complete and terminal-clean under `round_status`, and it is not complete with one of those transfers left out. Check: `review-verdict` suite, the two cases, with the earlier round's envelope supplied.
 - **ANG-T7** Emission of any round, a sweep included, refuses an `advisory-deferred` disposition on a mechanical finding as `undeferrable-blocking`, naming the finding, and writes nothing. The same disposition on an advisory finding is admitted. Check: suite, a mechanical finding deferred on a delta round and on a sweep that follows a later clean round, and the advisory case.
+- **ANG-T8** The fix dispatch offers no deferral for a blocking finding. Its text before the advisory section names `fixed` and `rebutted` as the dispositions that close one and does not mention deferring. Check: suite, the dispatch of a verdict that holds a mechanical finding and an advisory one.
 
 ### Slice C: the emitter derives the trend
 
@@ -377,7 +378,7 @@ key = "transfer-pre-existing"
 noun = "feat"
 priority = "P2"
 title = "A pre-existing finding can leave a campaign as transferred, blocking or not"
-acceptance = "ANG-T1 to ANG-T7 of docs/specs/2026-12-12-review-panel-angles-severity.md hold: a transfer is admitted exactly for a finding recorded as pre-existing, a deferral on a mechanical finding is refused, a transferred mechanical finding no longer holds back the sweep, a clean sweep after a round settled that way is terminal-clean, the fix dispatch states location and severity and lists pre-existing findings in their own section, and both skill bodies state the rule within their caps."
+acceptance = "ANG-T1 to ANG-T8 of docs/specs/2026-12-12-review-panel-angles-severity.md hold: a transfer is admitted exactly for a finding recorded as pre-existing, a deferral on a mechanical finding is refused, a transferred mechanical finding no longer holds back the sweep, a clean sweep after a round settled that way is terminal-clean, the fix dispatch states location and severity, lists pre-existing findings in their own section and offers no deferral for a blocking finding, and both skill bodies state the rule within their caps."
 description = "Slice T of the spec. Changes review-panel's emit_prompts.py and emit_fix_dispatch.py and the transfer and deferral sentences of the two skill bodies, both at the 2,000-token cap, and adds two cases to review-verdict's suite. Depends on harvester-provenance. Admission record: the spec's section 8."
 [[item]]
 key = "derived-trend"
