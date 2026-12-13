@@ -57,8 +57,7 @@ packages/                           # Real Python packages (standalone uv projec
 ├── installer/                      # The installer engine
 ├── prgroom/                        # PR-grooming CLI (carved, not finished)
 ├── grind/                          # Event-sourced runtime: event schema + FSM fold
-├── executor/                       # Verb→event→tracker pairing layer (no dispatch loop yet)
-└── grillui/                        # Grilling-session backend: serves the board, folds the log, drives the tiers
+└── executor/                       # Verb→event→tracker pairing layer (no dispatch loop yet)
 docs/
 ├── guide/                          # User guide — how to configure a project & run the SDLC
 ├── architecture/                   # Evergreen HLD artifacts (C4, sequence, state machines) per subsystem
