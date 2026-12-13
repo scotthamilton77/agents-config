@@ -1,0 +1,1726 @@
+{
+  "dispositions": [
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-1",
+      "rationale": "This is delivery process, which the repository's delivery contract, the tracker and the owner's review own. It is not a promise this change's code can keep, and no criterion for the change can observe it."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-2",
+      "rationale": "The fresh-context prompt is existing emitter behaviour that this document does not change. The existing emitter suite pins that no prompt carries the house rulebook, and what a dispatcher supplies beside the prompt is outside this change."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-3",
+      "rationale": "Variant of a case a criterion already observes. ANG-A1 observes the mandate where a reviewer meets it. The existing emitter suite asserts that each prompt holds its lens's mandate string from the contracts file, so a mandate assembled from emitter fragments fails that assertion."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-4",
+      "rationale": "Delta scope is existing emitter behaviour that this document does not change. The existing emitter suite pins that a surviving lens reads the delta since the head it last judged."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-5",
+      "rationale": "A round's calls are existing emitter and dispatch behaviour that this document does not change. The existing emitter suite asserts one prompt per staffed lens, and ANG-D6 and ANG-D7 record calls the panel does not add."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-6",
+      "rationale": "Variant of a case a criterion already observes. ANG-P1 observes one rubric, byte-identical in every prompt. How many copies the source keeps is a layout choice that changes nothing a prompt reader sees."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-7",
+      "rationale": "Variant of a case a criterion already observes. ANG-P4 observes the labelling on its fixtures, and another lens or another level is another input. The document promises no calibration beyond the fixtures, and a stochastic result establishes nothing beyond its stated scope."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-8",
+      "rationale": "Variant of a case a criterion already observes. One file describes how the schema is laid out. ANG-V1 to ANG-V3 observe the validation outcomes that layout exists for."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-9",
+      "rationale": "Variant of a case a criterion already observes. ANG-V1 fails a finding that carries a key section 5.2 does not name, so its check reads that section's list, and the list keeps `downgraded_from`. A downgraded finding at version 4 is another input to the same finding definition."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-10",
+      "rationale": "Variant of a case a criterion already observes. ANG-V2 observes compatibility across the whole existing suite and a captured eight-round campaign. A version 3 shape none of them holds is another input."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-11",
+      "rationale": "Variant of a case a criterion already observes. ANG-V3 observes the refusal for two other versions. A numeric 4 is hardening against a value nothing writes, since the harvester is the envelope's only writer."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-12",
+      "rationale": "Variant of a case a criterion already observes. ANG-V4 observes that severity and provenance do not decide blocking in `round_status`. ANG-C1's table also needs `is_clean_round` to call a round with one mechanical `polish` finding not clean, or no checkpoint is due. An advisory `misleads` finding is another combination of the same fields."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-13",
+      "rationale": "Variant of a case a criterion already observes. ANG-H2 observes the ancestry rule on a delta round, where a second boundary exists to confuse with the base. A full round has only the one boundary, so it is another input to the same blame."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-14",
+      "rationale": "Checked against the text. ANG-H4 observes the residual case: a location that neither ANG-H2 nor ANG-H3 places assembles as `undetermined`, with a directory as its path that blame cannot annotate. A submodule entry is another member of that class, which section 5.5's row names beside the directory."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-15",
+      "rationale": "Checked against the text. ANG-H9's obligation names the claim and the evidence, and its check exercises a citation in the evidence. A citation in the claim is another position for the same input."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-16",
+      "rationale": "The malformed-id refusal is existing harvester behaviour that this document does not change. Section 5.5 cites it as the model for the new refusals, and the existing harvester suite pins it."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-17",
+      "rationale": "Variant of a case a criterion already observes. ANG-H6's obligation already covers the location's keys, and its check exercises an unknown key on the finding. An unknown key inside the location is another position for the same input."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-18",
+      "rationale": "The demotion of an unevidenced mechanical finding is existing harvester behaviour that this document does not change, and the existing harvester suite pins it. ANG-H10 observes the other half under the new provenance step."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-19",
+      "rationale": "Variant of a case a criterion already observes. ANG-H2 observes a byte-identical second assembly and ANG-C1 a repeated emission with the same trend. A random identifier in a prompt is hardening against behaviour nothing in the emitter has."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-20",
+      "rationale": "Checked against the text and the code. ANG-V4 observes that the round holding a pre-existing mechanical finding is itself not terminal-clean, so the campaign needs a later envelope, and ANG-T6 observes that a staffed sweep's envelope carrying the transfers is. A zero-seat decision posts none: at head, emit_prompts.py returns its terminal record with nothing emitted, and change-record's merge refuses a campaign that names no terminal commit, which its publish suite pins as `not-terminal-clean`. This document changes neither, and it does not promise that the emitter refuses a zero-seat decision."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-21",
+      "rationale": "Refusing a merge without a terminal commit is existing change-record behaviour that this document does not change. Its publish suite pins the refusal as `not-terminal-clean`."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-22",
+      "rationale": "Variant of a case a criterion already observes. ANG-T3's obligation states the tie rule and its check sorts a verdict that arrives in the reverse order. Two findings at one level are another input to the same sort."
+    },
+    {
+      "covering_ac": "ANG-T8",
+      "disposition": "accepted",
+      "id": "obligation-reduction-23",
+      "rationale": "Checked against the text and the code, and upheld. At head, emit_fix_dispatch.py opens the blocking section with a sentence that offers `deferred as an advisory`. Section 5.7 promises that sentence stops offering a deferral, and no criterion read the dispatch for it: ANG-T5 reads the skill bodies and ANG-T7 the emitter's refusal. ANG-T8 is new and reads the dispatch's text before its advisory section.",
+      "revision": "sha256:a9c91ef81b198dd3c4c05939403639b75b6a181deb58def9d3a0c030ec40d03e"
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-24",
+      "rationale": "Variant of a case a criterion already observes. ANG-C1 runs six windows through both comparisons, and its rows produce rising, falling and flat results. Equal totals are another window for the count comparison."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-25",
+      "rationale": "Variant of a case a criterion already observes. ANG-C2 observes the refusal on one window and consumption on two others. A flat count with rising severity is another window."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-26",
+      "rationale": "Stale operating prose is what the review panel's documentation and consistency lenses read on each slice's pull request. ANG-V5 and ANG-T5 pin the sentences that state the new contract to an agent."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-27",
+      "rationale": "Stale operating prose is what the review panel's documentation and consistency lenses read on each slice's pull request. ANG-V5 and ANG-T5 pin the sentences that state the new contract to an agent."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-28",
+      "rationale": "Stale operating prose is what the review panel's documentation and consistency lenses read on each slice's pull request. ANG-V5 and ANG-T5 pin the sentences that state the new contract to an agent."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-29",
+      "rationale": "Variant of a case a criterion already observes. ANG-H1, ANG-H7, ANG-T1 and ANG-T7 each observe a refusal that writes nothing. Refusing before anything is written is how the emitter already treats every refusal, and the existing suite pins it."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-30",
+      "rationale": "This is delivery process, which the repository's delivery contract, the tracker and the owner's review own. It is not a promise this change's code can keep, and no criterion for the change can observe it."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-31",
+      "rationale": "This is delivery process, which the repository's delivery contract, the tracker and the owner's review own. It is not a promise this change's code can keep, and no criterion for the change can observe it."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-32",
+      "rationale": "This is delivery process, which the repository's delivery contract, the tracker and the owner's review own. It is not a promise this change's code can keep, and no criterion for the change can observe it."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-33",
+      "rationale": "This is delivery process, which the repository's delivery contract, the tracker and the owner's review own. It is not a promise this change's code can keep, and no criterion for the change can observe it."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-34",
+      "rationale": "This is delivery process, which the repository's delivery contract, the tracker and the owner's review own. It is not a promise this change's code can keep, and no criterion for the change can observe it."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-35",
+      "rationale": "Removal and reconsideration conditions belong to the admission record and to the decisions that state them, and charter decision D16 governs them. They ask a person to act on later evidence, which no criterion for building this change can observe."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-36",
+      "rationale": "Removal and reconsideration conditions belong to the admission record and to the decisions that state them, and charter decision D16 governs them. They ask a person to act on later evidence, which no criterion for building this change can observe."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-37",
+      "rationale": "Removal and reconsideration conditions belong to the admission record and to the decisions that state them, and charter decision D16 governs them. They ask a person to act on later evidence, which no criterion for building this change can observe."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-38",
+      "rationale": "Removal and reconsideration conditions belong to the admission record and to the decisions that state them, and charter decision D16 governs them. They ask a person to act on later evidence, which no criterion for building this change can observe."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-39",
+      "rationale": "Removal and reconsideration conditions belong to the admission record and to the decisions that state them, and charter decision D16 governs them. They ask a person to act on later evidence, which no criterion for building this change can observe."
+    },
+    {
+      "disposition": "rejected",
+      "id": "obligation-reduction-40",
+      "rationale": "Removal and reconsideration conditions belong to the admission record and to the decisions that state them, and charter decision D16 governs them. They ask a person to act on later evidence, which no criterion for building this change can observe."
+    },
+    {
+      "disposition": "rejected",
+      "id": "set-consistency-1",
+      "rationale": "Checked against the code. The objection's state cannot arise. At head, build_ledger in emit_prompts.py refuses any round as `ledger-gap` while a mechanical finding of any earlier round has no disposition, and it reads every prior verdict, so round 2 is never emitted over round 1's undispositioned finding. The existing emitter suite pins that refusal. ANG-T7 then refuses `advisory-deferred` on a mechanical finding, and ANG-T1 admits a transfer only for a pre-existing one. Every earlier mechanical finding is therefore fixed, rebutted or transferred before the sweep is asked for, and the gate reads the latest round alone, as ANG-T2 says and as check_sweep_due does."
+    }
+  ],
+  "lenses": [
+    {
+      "lens": "behavioural-outcome",
+      "report": "empty"
+    },
+    {
+      "lens": "obligation-reduction",
+      "report": "objections",
+      "workings": {
+        "criteria": [
+          "ANG-A1",
+          "ANG-A2",
+          "ANG-V1",
+          "ANG-V2",
+          "ANG-V3",
+          "ANG-V4",
+          "ANG-V5",
+          "ANG-P1",
+          "ANG-P2",
+          "ANG-P3",
+          "ANG-P4",
+          "ANG-P5",
+          "ANG-H1",
+          "ANG-H2",
+          "ANG-H3",
+          "ANG-H4",
+          "ANG-H5",
+          "ANG-H6",
+          "ANG-H7",
+          "ANG-H8",
+          "ANG-H9",
+          "ANG-H10",
+          "ANG-T1",
+          "ANG-T2",
+          "ANG-T3",
+          "ANG-T4",
+          "ANG-T5",
+          "ANG-T6",
+          "ANG-T7",
+          "ANG-C1",
+          "ANG-C2",
+          "ANG-C3",
+          "ANG-C4",
+          "ANG-G1"
+        ],
+        "obligations": [
+          {
+            "id": "O1",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [],
+                "id": "O1.1",
+                "statement": "The attack and adjacent record precede every slice claim."
+              }
+            ],
+            "source": "Introduction: \"Its criteria are attacked before any slice is claimed, and the attack record sits beside this file.\"",
+            "statement": "Attack the criteria before claiming a slice and keep the attack record beside the spec."
+          },
+          {
+            "id": "O2",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [],
+                "id": "O2.1",
+                "statement": "Reviewer invocation preserves fresh context and excludes house rules."
+              }
+            ],
+            "source": "Introduction: \"D5 and D7 (reviewers hold fresh context and carry no house rulebook)\"; ANG-D6: \"the fresh-context rule of D5 and D7 holds.\"",
+            "statement": "Preserve fresh reviewer context without a house rulebook."
+          },
+          {
+            "id": "O3",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-A1"
+                ],
+                "id": "O3.1",
+                "statement": "The emitted correctness mandate states the five angles in order and retains the finding's input-or-path and wrong-outcome requirement."
+              },
+              {
+                "discharged_by": [
+                  "ANG-A1"
+                ],
+                "id": "O3.2",
+                "statement": "The other lenses' prompts do not acquire the correctness angles."
+              },
+              {
+                "discharged_by": [],
+                "id": "O3.3",
+                "statement": "The mandate is stored as one string in contracts.json."
+              },
+              {
+                "discharged_by": [],
+                "id": "O3.4",
+                "statement": "Delta reviews retain their existing judgment scope; caller reading supplies evidence about that change."
+              }
+            ],
+            "source": "ANG-D6: \"The correctness lens's mandate names five angles\" and \"work them in turn inside its one call\"; section 5.1 supplies the wording and says \"The mandate is one string in contracts.json\" and \"the emitter's scope rule still limits what the lens judges to the change since it last looked.\"",
+            "statement": "Install the five-angle correctness mandate in its designated contract while preserving delta scope."
+          },
+          {
+            "id": "O4",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-A2"
+                ],
+                "id": "O4.1",
+                "statement": "On the specified three fixtures and recorded 18-run comparison, the angled arm detects strictly more seeded defects than the plain arm, with the prescribed evidence and run protocol."
+              }
+            ],
+            "source": "ANG-D6: \"Criterion ANG-A2 measures whether the angles earn it\"; section 6 defines the fixtures, detection rule, owner rulings, emitted-prompt commit, fresh processes, seat configuration and no retries; section 8: \"ANG-A2 is that comparison at adoption, and its fixtures stay in the tree so it can be run again.\"",
+            "statement": "Demonstrate the angled mandate's adoption benefit with retained, reproducible fixture evidence."
+          },
+          {
+            "id": "O5",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [],
+                "id": "O5.1",
+                "statement": "Each round retains its existing call count, with one correctness call and no added verifier call."
+              }
+            ],
+            "source": "ANG-D6: \"Five angles enter the correctness mandate, worked in one call\"; ANG-D7: \"No verifier call is added\"; section 8: \"No round gains a model call.\"",
+            "statement": "Keep the model-call budget unchanged and add no verification stage."
+          },
+          {
+            "id": "O6",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-P1"
+                ],
+                "id": "O6.1",
+                "statement": "Every prompt carries the specified shared rubric across lenses, classes and round kinds."
+              },
+              {
+                "discharged_by": [
+                  "ANG-P2"
+                ],
+                "id": "O6.2",
+                "statement": "Each prompt carries its own lens's three specified examples and no other lens's examples."
+              },
+              {
+                "discharged_by": [],
+                "id": "O6.3",
+                "statement": "The shared rubric has a single definition in the emitter."
+              }
+            ],
+            "source": "ANG-D1: \"Those words live once, in the emitter. Each lens's entry in contracts.json adds one example per level from its own domain\"; section 5.3 specifies the rubric, severity_examples object and 16 rows of examples.",
+            "statement": "Supply one shared severity rubric and local examples from each lens's contract."
+          },
+          {
+            "id": "O7",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-P4"
+                ],
+                "id": "O7.1",
+                "statement": "The correctness seat locates and labels the three seeded defects breaks in at least two of three runs per fixture."
+              },
+              {
+                "discharged_by": [],
+                "id": "O7.2",
+                "statement": "Severity classifications outside those correctness-fixture cases follow the consequence definitions, including other lenses and misleads and polish cases."
+              }
+            ],
+            "source": "ANG-D1: \"Every lens labels each finding breaks, misleads or polish, by the consequence of leaving it unfixed\"; section 5.3 defines those consequences.",
+            "statement": "Apply the shared severity scale according to the consequence of leaving a finding unfixed."
+          },
+          {
+            "id": "O8",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-P1"
+                ],
+                "id": "O8.1",
+                "statement": "All emitted prompt variants carry the specified location rule and show severity and location on a finding."
+              }
+            ],
+            "source": "Section 5.3: \"Every prompt carries the text below in its completion contract\"; section 5.4: \"Every prompt carries this text beside the rubric,\" followed by the location rule.",
+            "statement": "Teach every lens the structured location contract and show severity and location in its completion contract."
+          },
+          {
+            "id": "O9",
+            "kind": "failure",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-P3"
+                ],
+                "id": "O9.1",
+                "statement": "Missing severity_examples, a missing level or a blank example causes bad-lens-contract identifying the lens and level before prompts are written."
+              }
+            ],
+            "source": "Section 5.3: \"validate_contracts refuses a contracts file in which any lens lacks a non-blank example for any level.\"",
+            "statement": "Reject incomplete severity-example contracts before emitting prompts."
+          },
+          {
+            "id": "O10",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-V1"
+                ],
+                "id": "O10.1",
+                "statement": "Version 4 requires valid severity, location and provenance; location has only its specified keys; unknown finding keys, including verification_vote, are rejected with field-specific schema errors."
+              },
+              {
+                "discharged_by": [],
+                "id": "O10.2",
+                "statement": "The schema remains one file with version-dependent requirements."
+              },
+              {
+                "discharged_by": [],
+                "id": "O10.3",
+                "statement": "Version 4 retains the existing finding fields and unchanged prior-disposition shape."
+              }
+            ],
+            "source": "ANG-D8: \"verdict.schema.json stays one file\" and \"The prior-disposition shape does not change\"; section 5.2: \"A version 4 finding keeps id, lens, type, ac, claim, evidence and downgraded_from, and requires three more fields\"; ANG-D7: \"no vote field enters the envelope.\"",
+            "statement": "Extend the envelope schema with the three version 4 finding fields while preserving its existing structure."
+          },
+          {
+            "id": "O11",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-V2"
+                ],
+                "id": "O11.1",
+                "statement": "The unchanged version 3 suite cases and change-record campaign fixtures remain readable."
+              },
+              {
+                "discharged_by": [],
+                "id": "O11.2",
+                "statement": "Previously valid version 3 envelopes outside that retained corpus remain readable."
+              },
+              {
+                "discharged_by": [
+                  "ANG-V3"
+                ],
+                "id": "O11.3",
+                "statement": "Unsupported version strings \"2\" and \"5\" fail at /schema_version."
+              },
+              {
+                "discharged_by": [],
+                "id": "O11.4",
+                "statement": "Other unsupported schema_version values and types are rejected."
+              },
+              {
+                "discharged_by": [
+                  "ANG-H1"
+                ],
+                "id": "O11.5",
+                "statement": "The harvester emits version 4 envelopes."
+              },
+              {
+                "discharged_by": [
+                  "ANG-H8"
+                ],
+                "id": "O11.6",
+                "statement": "The emitter refuses version 3 prior verdicts as bad-prior-verdict and accepts version 4 priors."
+              }
+            ],
+            "source": "ANG-D8: \"a version 3 envelope stays readable\"; \"accepts schema_version \\\"3\\\" or \\\"4\\\"\"; \"The harvester writes version 4 only\"; \"The emitter refuses a version 3 verdict as a prior round.\"",
+            "statement": "Read existing version 3 envelopes, write version 4 only, reject unsupported versions and prevent mixed-version campaigns."
+          },
+          {
+            "id": "O12",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-V4"
+                ],
+                "id": "O12.1",
+                "statement": "round_status keeps a complete mechanical polish/pre-existing round non-terminal-clean and an all-advisory breaks round terminal-clean."
+              },
+              {
+                "discharged_by": [],
+                "id": "O12.2",
+                "statement": "The remaining severity/provenance combinations and the emitter's cleanliness decision depend on type alone."
+              }
+            ],
+            "source": "ANG-D3: \"Severity never blocks and never unblocks. Provenance never changes a finding's type\" and \"Neither is_clean_round in the emitter nor round_status in validate_verdict.py reads severity or provenance.\"",
+            "statement": "Keep type as the sole blocking signal."
+          },
+          {
+            "id": "O13",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H2"
+                ],
+                "id": "O13.1",
+                "statement": "The specified delta-round cases classify change-written, fix-written, untouched, first and last lines according to head-versus-base blame."
+              },
+              {
+                "discharged_by": [],
+                "id": "O13.2",
+                "statement": "The same rule holds on full rounds and for ancestry cases beyond the specified base/change/fix fixture."
+              }
+            ],
+            "source": "Section 5.5: \"The harvester sets provenance from the repository, at the round's head_sha, against the round's base_sha\" and \"never blames against\" delta_base_sha; its table distinguishes ancestors of the base from other commits.",
+            "statement": "Classify resolved line provenance using blame at the reviewed head and ancestry of the campaign base, independently of delta scope."
+          },
+          {
+            "id": "O14",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H3"
+                ],
+                "id": "O14.1",
+                "statement": "Apply the specified added, untouched, modified, renamed and deleted-file cases, including deleted locations with or without a line."
+              }
+            ],
+            "source": "Section 5.5 table: deleted files are introduced; path-only added files are introduced, untouched files pre-existing, and modified or renamed files undetermined.",
+            "statement": "Classify path-only and deleted-file findings according to the change."
+          },
+          {
+            "id": "O15",
+            "kind": "failure",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H4"
+                ],
+                "id": "O15.1",
+                "statement": "Missing paths, a line one past the file end and directory locations assemble as undetermined, retain their location and appear under unresolved_locations."
+              },
+              {
+                "discharged_by": [],
+                "id": "O15.2",
+                "statement": "Other unannotatable paths, explicitly including submodule entries, receive the same treatment."
+              }
+            ],
+            "source": "Section 5.5: \"A well-formed location that the repository cannot resolve is the table's any other row\"; the finding retains its location and is named under unresolved_locations; the table includes \"a directory or a submodule entry.\"",
+            "statement": "Record well-formed but unresolvable locations instead of refusing their assembly."
+          },
+          {
+            "id": "O16",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H9"
+                ],
+                "id": "O16.1",
+                "statement": "An untouched caller whose evidence cites a changed line becomes undetermined; the corresponding finding citing only untouched lines remains pre-existing."
+              },
+              {
+                "discharged_by": [],
+                "id": "O16.2",
+                "statement": "The override also applies to qualifying citations in the claim and other pre-existing-location cases beyond the tested evidence-only caller case."
+              }
+            ],
+            "source": "Section 5.5's last row reads path:line citations in \"the finding's claim and evidence\" and changes pre-existing to undetermined when a cited head line is attributed outside the base's ancestry.",
+            "statement": "Prevent an old primary location from establishing pre-existing provenance when another cited line was introduced by the change."
+          },
+          {
+            "id": "O17",
+            "kind": "failure",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H1"
+                ],
+                "id": "O17.1",
+                "statement": "The listed malformed severity and location classes cause bad-report identifying the lens and finding and produce no verdict; valid severity and location are retained."
+              },
+              {
+                "discharged_by": [],
+                "id": "O17.2",
+                "statement": "Malformed finding IDs continue to cause bad-report."
+              }
+            ],
+            "source": "Section 5.5 lists malformed severity and location conditions and says: \"It refuses assembly as bad-report, as a finding with a malformed id does today.\"",
+            "statement": "Refuse malformed findings as bad-report while preserving the existing malformed-ID refusal."
+          },
+          {
+            "id": "O18",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H6"
+                ],
+                "id": "O18.1",
+                "statement": "Replace a lens's false pre-existing provenance on an introduced line and remove an extra top-level finding key."
+              },
+              {
+                "discharged_by": [],
+                "id": "O18.2",
+                "statement": "Remove extra keys within location objects as well."
+              }
+            ],
+            "source": "ANG-D2: \"A provenance value a lens writes is discarded\"; section 5.5: \"The harvester also writes only the fields the schema defines.\"",
+            "statement": "Discard lens-written provenance and trim all fields not defined by the schema."
+          },
+          {
+            "id": "O19",
+            "kind": "failure",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H7"
+                ],
+                "id": "O19.1",
+                "statement": "Missing --repo-root, a non-repository root or unavailable base/head commits cause unreadable-repository with no output; an entirely clean round assembles without --repo-root."
+              }
+            ],
+            "source": "ANG-D2: \"assemble_verdict.py needs --repo-root whenever a report carries a finding\"; section 6 names \"an unreadable repository\" as missing-dependency behavior.",
+            "statement": "Require a readable repository for findings but not for a clean round."
+          },
+          {
+            "id": "O20",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H5"
+                ],
+                "id": "O20.1",
+                "statement": "An absolute in-repository path is recorded relatively and its provenance follows the normalized path."
+              }
+            ],
+            "source": "Section 5.5: \"An absolute path under the repository root is recorded relative to it.\"",
+            "statement": "Normalize absolute locations under the repository root before recording and classifying them."
+          },
+          {
+            "id": "O21",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H10"
+                ],
+                "id": "O21.1",
+                "statement": "An evidenced mechanical finding on the tested untouched line remains mechanical and pre-existing without downgraded_from."
+              },
+              {
+                "discharged_by": [],
+                "id": "O21.2",
+                "statement": "Unevidenced mechanical findings retain the existing downgrade to advisory."
+              }
+            ],
+            "source": "Section 5.2's type row: \"the lens, and the harvester demotes an unevidenced mechanical\"; ANG-D3: \"Provenance never changes a finding's type.\"",
+            "statement": "Preserve the evidence-based mechanical/advisory contract during assembly."
+          },
+          {
+            "id": "O22",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H2"
+                ],
+                "id": "O22.1",
+                "statement": "A second assembly of the specified ANG-H2 inputs writes a byte-identical envelope."
+              },
+              {
+                "discharged_by": [
+                  "ANG-C1"
+                ],
+                "id": "O22.2",
+                "statement": "A second emission over the specified ANG-C1 verdicts records the same trend."
+              },
+              {
+                "discharged_by": [],
+                "id": "O22.3",
+                "statement": "Other assembly inputs and emitted artifacts beyond the recorded trend are deterministic."
+              }
+            ],
+            "source": "Section 6: \"the emitter and the harvester are functions of their inputs.\"",
+            "statement": "Make emission and assembly deterministic functions of their inputs."
+          },
+          {
+            "id": "O23",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-T1"
+                ],
+                "id": "O23.1",
+                "statement": "Admit mechanical and advisory pre-existing transfers from earlier claim verdicts; refuse introduced, undetermined or unknown findings and transfers missing evidence or a work item."
+              },
+              {
+                "discharged_by": [
+                  "ANG-T7"
+                ],
+                "id": "O23.2",
+                "statement": "Refuse mechanical advisory-deferred dispositions on delta and sweep paths while admitting advisory deferrals."
+              }
+            ],
+            "source": "ANG-D5: \"A finding is transferable exactly when its recorded provenance is pre-existing, whether it is mechanical or advisory\"; \"A transfer still carries evidence and work_item\"; \"the emitter refuses advisory-deferred on a mechanical finding.\"",
+            "statement": "Permit transfers exactly for recorded pre-existing findings and forbid mechanical deferrals."
+          },
+          {
+            "id": "O24",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-T2"
+                ],
+                "id": "O24.1",
+                "statement": "The sweep gate accepts fixed, rebutted and transferred mechanical settlements, refuses an unsettled mechanical finding and ignores advisory findings."
+              },
+              {
+                "discharged_by": [
+                  "ANG-T6"
+                ],
+                "id": "O24.2",
+                "statement": "A clean supplied sweep envelope with every required transfer is complete and terminal-clean; omitting a required transfer makes it incomplete."
+              },
+              {
+                "discharged_by": [],
+                "id": "O24.3",
+                "statement": "The actual campaign exit requires a staffed sweep and cannot use a zero-seat sweep."
+              },
+              {
+                "discharged_by": [],
+                "id": "O24.4",
+                "statement": "The change-record merge path continues refusing a campaign without a terminal commit."
+              }
+            ],
+            "source": "ANG-D5: \"A transferred mechanical finding counts as settled\"; \"A campaign whose remaining findings were all transferred ends through a staffed sweep\"; \"its merge refuses a campaign that names no terminal commit\"; \"A zero-seat sweep posts no envelope, so it is no exit.\"",
+            "statement": "Keep pre-existing mechanical findings blocking until settled and close all-transferred campaigns through the prescribed sweep and merge gates."
+          },
+          {
+            "id": "O25",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-T3"
+                ],
+                "id": "O25.1",
+                "statement": "The tested dispatch states location and severity and orders non-pre-existing blocking findings breaks, misleads, polish."
+              },
+              {
+                "discharged_by": [],
+                "id": "O25.2",
+                "statement": "Equal-severity findings retain their verdict order."
+              },
+              {
+                "discharged_by": [
+                  "ANG-T4"
+                ],
+                "id": "O25.3",
+                "statement": "Pre-existing mechanical findings appear only in their own section with the specified transfer instruction, and an all-pre-existing verdict still emits a dispatch."
+              },
+              {
+                "discharged_by": [],
+                "id": "O25.4",
+                "statement": "The dispatch opening no longer offers deferral for blocking findings."
+              }
+            ],
+            "source": "ANG-D5's table specifies severity ordering and the pre-existing section; section 5.7 assigns partition, _finding_block and render and says the opening sentence \"stops offering a deferral for a blocking finding.\"",
+            "statement": "Render actionable dispatches with structured locations, severity ordering and a separate pre-existing section."
+          },
+          {
+            "id": "O26",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-P5"
+                ],
+                "id": "O26.1",
+                "statement": "A Markdown artifact named by location qualifies without a named test; claim/evidence fallback remains accepted; no matching reference remains unsupported-fix."
+              }
+            ],
+            "source": "Section 5.7: \"located_in_prose also reads location. It decides the prose-fix exemption, under which the fix of a typed-code mechanical finding located in a Markdown file names no test.\"",
+            "statement": "Extend the prose-fix exemption to structured locations while retaining its prose fallback."
+          },
+          {
+            "id": "O27",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-C1"
+                ],
+                "id": "O27.1",
+                "statement": "Derive and record the six tabulated windows, the added pre-existing/advisory exclusion cases and a halted-round window, including the specified trend shape and empty-baseline rule."
+              },
+              {
+                "discharged_by": [],
+                "id": "O27.2",
+                "statement": "Apply the derivation to remaining window shapes, including equal count totals and other unrepresented count/severity combinations."
+              }
+            ],
+            "source": "ANG-D4 and section 5.6 specify the N-1/N window, exclusion of advisory and pre-existing findings, per-level counts, worst-level comparison, empty-baseline exception, halted-round treatment and round.json trend object.",
+            "statement": "Derive and record checkpoint trends from the immediately preceding two verdicts using countable mechanical findings and worst severity."
+          },
+          {
+            "id": "O28",
+            "kind": "failure",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-C2"
+                ],
+                "id": "O28.1",
+                "statement": "Refuse the first table row with the continue verdict and consume that verdict for the two other rows exercised by ANG-C2."
+              },
+              {
+                "discharged_by": [],
+                "id": "O28.2",
+                "statement": "Consume the continue verdict for remaining permitted derived trends, including flat-count windows."
+              }
+            ],
+            "source": "ANG-D4: \"The rule that severity rising while count falls forbids the continue verdict ... runs on the derived values\"; section 5.6 specifies bad-checkpoint.",
+            "statement": "Refuse continuation exactly when derived severity rises while derived count falls."
+          },
+          {
+            "id": "O29",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-C3"
+                ],
+                "id": "O29.1",
+                "statement": "Consume a record without trend and ignore an asserted falling trend when the derived trend requires refusal."
+              }
+            ],
+            "source": "ANG-D4: \"A checkpoint record no longer carries a trend member, and the emitter does not read one.\"",
+            "statement": "Stop depending on an analyst-asserted trend."
+          },
+          {
+            "id": "O30",
+            "kind": "failure",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-C4"
+                ],
+                "id": "O30.1",
+                "statement": "A due checkpoint without a record causes missing-checkpoint carrying the same trend object as a later successful emission records."
+              }
+            ],
+            "source": "Section 5.6: \"That refusal now carries the same trend object. The invoker hands it to the analyst, records the analyst's verdict and emits again.\"",
+            "statement": "Give the analyst the derived trend through the missing-checkpoint refusal."
+          },
+          {
+            "id": "O31",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-V5"
+                ],
+                "id": "O31.1",
+                "statement": "The review-verdict Finding section names all three fields, their values and their writers."
+              },
+              {
+                "discharged_by": [
+                  "ANG-T5"
+                ],
+                "id": "O31.2",
+                "statement": "Both skill bodies state that pre-existing findings are transferable regardless of blocking type and do not offer mechanical deferral."
+              },
+              {
+                "discharged_by": [
+                  "ANG-V5",
+                  "ANG-T5"
+                ],
+                "id": "O31.3",
+                "statement": "Both skill bodies stay within their token caps."
+              },
+              {
+                "discharged_by": [],
+                "id": "O31.4",
+                "statement": "The review-panel body updates its mechanical disposition list, sweep settled set and envelope version."
+              },
+              {
+                "discharged_by": [],
+                "id": "O31.5",
+                "statement": "The schema's transferred description states the new meaning of transfer evidence."
+              },
+              {
+                "discharged_by": [],
+                "id": "O31.6",
+                "statement": "harvest.md documents --repo-root, the derived-trend checkpoint sequence and a supplied checkpoint record without trend."
+              }
+            ],
+            "source": "Sections 5.6 and 5.7 list the required changes to both SKILL.md bodies, harvest.md and the schema's transferred description; ANG-D5 says transfer evidence explains why the criteria do not require this change to fix the defect.",
+            "statement": "Update the schema and operational documentation to describe the new fields, transfer semantics and workflow within skill-body caps."
+          },
+          {
+            "id": "O32",
+            "kind": "result",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-G1"
+                ],
+                "id": "O32.1",
+                "statement": "An in-hunk location wins over conflicting prose; absent or unusable location falls back to eligible evidence then claim citations, otherwise body-only; version 3 retains existing placement."
+              }
+            ],
+            "source": "Section 5.7: \"place_anchor reads location first and keeps its prose search as the fallback.\"",
+            "statement": "Anchor inline comments from structured locations first while retaining existing prose placement."
+          },
+          {
+            "id": "O33",
+            "kind": "failure",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-H1",
+                  "ANG-P3",
+                  "ANG-H7",
+                  "ANG-T1",
+                  "ANG-T7"
+                ],
+                "id": "O33.1",
+                "statement": "Malformed reports write no verdict; malformed example contracts write no prompts; unreadable-repository, invalid-transfer and mechanical-deferral refusals write nothing."
+              },
+              {
+                "discharged_by": [],
+                "id": "O33.2",
+                "statement": "Other refusal paths and output artifacts also remain unwritten, including partial round metadata on checkpoint and prior-verdict refusals."
+              }
+            ],
+            "source": "Section 6: \"Failure: each slice names its refusals, and a refusal writes nothing.\"",
+            "statement": "Refusals leave no written output."
+          },
+          {
+            "id": "O34",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [
+                  "ANG-A2",
+                  "ANG-P4"
+                ],
+                "id": "O34.1",
+                "statement": "The owner rules on placed findings against fixture keys in the recorded model-run results."
+              },
+              {
+                "discharged_by": [],
+                "id": "O34.2",
+                "statement": "The owner performs the remaining section 7 artifact reviews and real-output checks."
+              }
+            ],
+            "source": "Section 7's \"The owner vets\" column specifies the mandate, comparison rulings, schema, emitted prompt, examples, a real posted verdict, real blame comparisons, dispatch, transfer sentences and a campaign trend.",
+            "statement": "Obtain the owner's specified review of slice evidence and representative real outputs."
+          },
+          {
+            "id": "O35",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [],
+                "id": "O35.1",
+                "statement": "Bump the prgroom release and reinstall the CLI before the next review round."
+              },
+              {
+                "discharged_by": [],
+                "id": "O35.2",
+                "statement": "Deliver P and H together in one installer run."
+              },
+              {
+                "discharged_by": [],
+                "id": "O35.3",
+                "statement": "Install between campaigns, or restart an interrupted campaign as a new round-1 claim without its old ledger."
+              }
+            ],
+            "source": "Section 7: \"The slice bumps prgroom's release, which obliges the owner to reinstall the CLI before the next review round\" and \"P and H should reach users in one installer run\"; ANG-D8 specifies installation between campaigns and restarting an in-flight campaign at round 1 without its ledger; section 9 repeats the paired installation requirement.",
+            "statement": "Deliver the changes through the specified release and installation procedure."
+          },
+          {
+            "id": "O36",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [],
+                "id": "O36.1",
+                "statement": "Each of the seven slices has its own pull request."
+              }
+            ],
+            "source": "Section 6: \"Seven slices, each one pull request.\"",
+            "statement": "Deliver the work as seven separate slice pull requests."
+          },
+          {
+            "id": "O37",
+            "kind": "guarantee",
+            "parts": [
+              {
+                "discharged_by": [],
+                "id": "O37.1",
+                "statement": "Remove the angled mandate when a measured comparison shows no more confirmed correctness findings than the plain mandate."
+              },
+              {
+                "discharged_by": [],
+                "id": "O37.2",
+                "statement": "Remove the fields if the S8 harvester supplies severity and location from its own analysis."
+              },
+              {
+                "discharged_by": [],
+                "id": "O37.3",
+                "statement": "Reconsider the severity scale if ANG-P4 fails."
+              },
+              {
+                "discharged_by": [],
+                "id": "O37.4",
+                "statement": "Reconsider the transfer rule after discovering a merged change transferred a defect its own criteria covered."
+              },
+              {
+                "discharged_by": [],
+                "id": "O37.5",
+                "statement": "Reopen verification when more than one mechanical finding in three is rebutted across ten consecutive typed-code campaigns."
+              },
+              {
+                "discharged_by": [],
+                "id": "O37.6",
+                "statement": "Add a quotation check when a campaign records a provenance dispute caused by a wrong cited line."
+              }
+            ],
+            "source": "Section 8's Remove if conditions; ANG-D1's failed-calibration reconsideration; ANG-D5's wrongly transferred covered-defect trigger; ANG-D7's ten-campaign rebuttal threshold; section 5.5's disputed-wrong-line quotation-check trigger.",
+            "statement": "Act on the document's explicit removal and reconsideration triggers."
+          }
+        ]
+      }
+    },
+    {
+      "lens": "set-consistency",
+      "report": "objections"
+    },
+    {
+      "lens": "what-if",
+      "report": "empty"
+    }
+  ],
+  "objections": [
+    {
+      "ground": {
+        "reason": "The introduction requires criteria to be attacked before any slice is claimed and the attack record to sit beside the spec. No criterion checks either condition.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-1",
+      "lens": "obligation-reduction",
+      "objection": "A slice can satisfy every check and be claimed without the required criteria attack or adjacent record.",
+      "obligation": "O1.1",
+      "scenario": {
+        "expect": "Every criterion passes, but the slice is claimed without an attack record.",
+        "given": "The implementation passes all specified checks, and no criteria attack has been recorded.",
+        "when": "The author claims a slice."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "The introduction preserves D5 and D7: reviewers hold fresh context and carry no house rulebook. Checking angle wording does not check reviewer context or other instructions.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-2",
+      "lens": "obligation-reduction",
+      "objection": "The criteria permit reviewers to inherit session context or repository house rules.",
+      "obligation": "O2.1",
+      "scenario": {
+        "expect": "All criteria pass while reviewers receive inherited context and house rules.",
+        "given": "The emitted prompts contain every required passage, but dispatch also supplies the parent session and CLAUDE.md.",
+        "when": "A review round runs."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.1 places the mandate in one string in contracts.json. ANG-A1 observes emitted prompts, which do not establish that storage arrangement.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-3",
+      "lens": "obligation-reduction",
+      "objection": "Correct prompt output can conceal a mandate implemented outside the designated contract string.",
+      "obligation": "O3.3",
+      "scenario": {
+        "expect": "All checks pass, although the mandate is assembled from hard-coded emitter fragments.",
+        "given": "The emitter produces the required mandate, while contracts.json contains no single mandate string.",
+        "when": "ANG-A1 and the other checks run."
+      },
+      "target_ac": "ANG-A1"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.1 preserves the delta scope rule: the lens judges only the change since it last looked. None of the checks observes that scope restriction.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-4",
+      "lens": "obligation-reduction",
+      "objection": "A delta review can judge unrelated, previously reviewed code while retaining all required prompt passages.",
+      "obligation": "O3.4",
+      "scenario": {
+        "expect": "All criteria pass, but a delta prompt authorizes findings outside its delta scope.",
+        "given": "The five angles, rubric and location rule are correct, but the emitter omits the delta scope restriction.",
+        "when": "A delta round is emitted."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 8 promises that no round gains a model call; ANG-D6 and ANG-D7 specify one correctness call and no verifier call. No criterion counts calls.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-5",
+      "lens": "obligation-reduction",
+      "objection": "The implementation can add angle or verifier calls without failing any check.",
+      "obligation": "O5.1",
+      "scenario": {
+        "expect": "Every check passes while findings rounds make an additional verifier call.",
+        "given": "The implementation preserves the required prompts, reports and envelope shape but adds a verifier invocation.",
+        "when": "A findings round executes."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D1 says the shared rubric lives once in the emitter. ANG-P1 observes identical emitted text, which does not establish a single definition.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-6",
+      "lens": "obligation-reduction",
+      "objection": "Duplicated rubric definitions can pass the prompt equality checks.",
+      "obligation": "O6.3",
+      "scenario": {
+        "expect": "All criteria pass even though each lens has a separate copy of the rubric.",
+        "given": "All rubric copies currently contain identical text.",
+        "when": "The prompt suites compare emitted rubrics."
+      },
+      "target_ac": "ANG-P1"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D1 requires every lens to classify findings by consequence. ANG-P4 observes only correctness findings labelled breaks on three seeded defects.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-7",
+      "lens": "obligation-reduction",
+      "objection": "The recorded calibration can pass while other lenses or the misleads and polish levels are applied incorrectly.",
+      "obligation": "O7.2",
+      "scenario": {
+        "expect": "All checks pass, but a security exposure is labelled polish by the security lens.",
+        "given": "The correctness seat meets every fixture threshold and every prompt contains the right rubric.",
+        "when": "The security lens reports a finding outside those fixtures."
+      },
+      "target_ac": "ANG-P4"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D8 explicitly keeps verdict.schema.json as one file. Validation results do not establish that structural constraint.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-8",
+      "lens": "obligation-reduction",
+      "objection": "Separate version-specific schemas can satisfy the validation checks.",
+      "obligation": "O10.2",
+      "scenario": {
+        "expect": "All checks pass while validation dispatches to separate version 3 and version 4 schema files.",
+        "given": "Both schema files reproduce all tested validation outcomes.",
+        "when": "The schema suites run."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Sections 5.2 and ANG-D8 preserve existing finding fields and the prior-disposition shape. The stated checks do not exercise all those existing shapes in version 4.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-9",
+      "lens": "obligation-reduction",
+      "objection": "Version 4 can reject an existing optional finding field or disposition shape that the supplied cases do not exercise.",
+      "obligation": "O10.3",
+      "scenario": {
+        "expect": "Every check passes, but a version 4 finding carrying the existing downgraded_from field is rejected.",
+        "given": "Version 3 validation remains unchanged and the version 4 assembling cases omit downgraded_from.",
+        "when": "A downgraded finding is validated in a version 4 envelope."
+      },
+      "target_ac": "ANG-V1"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D8 promises continued readability of version 3 envelopes. ANG-V2 checks the existing suites and captured fixtures, rather than every previously valid envelope.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-10",
+      "lens": "obligation-reduction",
+      "objection": "Backward compatibility can hold for the retained corpus while failing for another previously valid version 3 envelope.",
+      "obligation": "O11.2",
+      "scenario": {
+        "expect": "All checks pass, but the historical envelope is rejected.",
+        "given": "The validator accepts every unchanged suite case and captured fixture but rejects a previously valid version 3 shape absent from that corpus.",
+        "when": "That historical envelope is read."
+      },
+      "target_ac": "ANG-V2"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D8 restricts schema_version to strings \"3\" and \"4\". ANG-V3 tests only the unsupported strings \"2\" and \"5\".",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-11",
+      "lens": "obligation-reduction",
+      "objection": "The version check can reject the two tested strings while admitting another unsupported value or type.",
+      "obligation": "O11.4",
+      "scenario": {
+        "expect": "All checks pass, but an envelope with numeric schema_version 4 is accepted.",
+        "given": "The validator rejects \"2\" and \"5\" but coerces numeric versions to strings.",
+        "when": "An envelope with schema_version 4 rather than \"4\" is validated."
+      },
+      "target_ac": "ANG-V3"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D3 requires both is_clean_round and round_status to ignore severity and provenance. ANG-V4 checks two combinations through round_status, not the emitter's cleanliness decision or the remaining combinations.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-12",
+      "lens": "obligation-reduction",
+      "objection": "The emitter can use severity or provenance as a blocking signal despite the two status cases passing.",
+      "obligation": "O12.2",
+      "scenario": {
+        "expect": "All criteria pass, but the emitter treats an advisory misleads finding as blocking.",
+        "given": "round_status passes both ANG-V4 cases, while is_clean_round incorrectly blocks advisory misleads findings.",
+        "when": "The emitter processes a round containing only such a finding."
+      },
+      "target_ac": "ANG-V4"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.5 requires head-versus-base ancestry classification on full and delta rounds. ANG-H2 specifies a delta-round repository case and does not exercise full-round handling or attribution to an ancestor earlier than the base.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-13",
+      "lens": "obligation-reduction",
+      "objection": "Line provenance can be correct in the tested delta cases and wrong in other promised cases.",
+      "obligation": "O13.2",
+      "scenario": {
+        "expect": "All checks pass, but the full-round finding is recorded as pre-existing.",
+        "given": "Delta rounds use the required ancestry calculation, while full rounds incorrectly label every resolved line pre-existing.",
+        "when": "A full round reports a line introduced after the base."
+      },
+      "target_ac": "ANG-H2"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.5 expressly includes a submodule entry among paths blame cannot annotate. ANG-H4 checks a missing path, an excessive line number and a directory, but no submodule entry.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-14",
+      "lens": "obligation-reduction",
+      "objection": "A well-formed location at a submodule can abort assembly instead of being recorded as unresolved.",
+      "obligation": "O15.2",
+      "scenario": {
+        "expect": "All checks pass, but assembly fails instead of recording undetermined provenance and unresolved_locations.",
+        "given": "The three ANG-H4 cases work, while a git-blame failure on a submodule is not handled.",
+        "when": "A finding names a line at a submodule path."
+      },
+      "target_ac": "ANG-H4"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.5 reads citations in both claim and evidence. ANG-H9's changed-line scenario places the citation in evidence only.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-15",
+      "lens": "obligation-reduction",
+      "objection": "A claim-only citation to a changed line can leave a regression classified as pre-existing.",
+      "obligation": "O16.2",
+      "scenario": {
+        "expect": "All checks pass, but provenance remains pre-existing and the finding becomes transferable.",
+        "given": "The finding is located on an untouched caller, and only its claim cites the changed causal line; the implementation scans evidence alone.",
+        "when": "The harvester assembles the finding."
+      },
+      "target_ac": "ANG-H9"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.5 preserves bad-report handling for malformed finding IDs. ANG-H1's listed refusal scenarios concern severity and location, not IDs.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-16",
+      "lens": "obligation-reduction",
+      "objection": "Malformed IDs can lose their existing bad-report refusal.",
+      "obligation": "O17.2",
+      "scenario": {
+        "expect": "All specified cases pass, but the malformed ID reaches envelope validation or is accepted instead of producing bad-report.",
+        "given": "The harvester validates severity and location correctly but no longer checks finding IDs.",
+        "when": "A report with a malformed finding ID is assembled."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.5 says the harvester writes only schema-defined fields, including location fields. ANG-H6 supplies an extra top-level file key, not an extra location key.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-17",
+      "lens": "obligation-reduction",
+      "objection": "Unknown location keys can escape trimming and invalidate an otherwise sound report.",
+      "obligation": "O18.2",
+      "scenario": {
+        "expect": "All checks pass, but assembly fails as invalid-envelope because column was retained.",
+        "given": "The harvester trims unknown finding keys but copies location objects unchanged.",
+        "when": "A lens supplies a valid location with an additional column key."
+      },
+      "target_ac": "ANG-H6"
+    },
+    {
+      "ground": {
+        "reason": "The type contract in section 5.2 retains the harvester's downgrade of unevidenced mechanical findings. ANG-H10 observes only an evidenced pre-existing mechanical finding.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-18",
+      "lens": "obligation-reduction",
+      "objection": "An unevidenced mechanical finding can remain blocking.",
+      "obligation": "O21.2",
+      "scenario": {
+        "expect": "All checks pass, but the finding remains mechanical rather than being downgraded.",
+        "given": "The harvester preserves evidenced mechanical findings but has lost its evidence downgrade.",
+        "when": "A lens reports a mechanical finding without evidence."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 6 states that the emitter and harvester are functions of their inputs. ANG-H2 repeats one assembly case; ANG-C1 repeats the trend, rather than all emitter outputs.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-19",
+      "lens": "obligation-reduction",
+      "objection": "Other assemblies or emitted artifacts can change on identical inputs.",
+      "obligation": "O22.3",
+      "scenario": {
+        "expect": "All checks pass and the recorded trends match, but the emitted prompt bytes differ.",
+        "given": "The tested assembly is deterministic, while the emitter inserts a random identifier into a prompt.",
+        "when": "The same round is emitted twice with identical inputs."
+      },
+      "target_ac": "ANG-C1"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D5 requires an all-transferred campaign to exit through a staffed sweep and says a zero-seat sweep is no exit. ANG-T6 validates supplied envelopes, without exercising zero-seat execution.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-20",
+      "lens": "obligation-reduction",
+      "objection": "A campaign can be closed without the required frontier read.",
+      "obligation": "O24.3",
+      "scenario": {
+        "expect": "All checks pass, but the campaign exits without a staffed sweep.",
+        "given": "All mechanical findings have been transferred, and the invoker incorrectly accepts a zero-seat sweep as completion.",
+        "when": "The campaign is closed."
+      },
+      "target_ac": "ANG-T6"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D5 relies on change-record merge refusing a campaign without a terminal commit. The unchanged campaign suite in ANG-V2 is not a specified check of that refusal.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-21",
+      "lens": "obligation-reduction",
+      "objection": "The preserved merge gate can be absent while the specified criteria pass.",
+      "obligation": "O24.4",
+      "scenario": {
+        "expect": "All checks pass, but merge proceeds with no terminal commit recorded.",
+        "given": "The supplied campaign fixtures pass, while the merge path no longer requires a terminal commit.",
+        "when": "A campaign lacking a terminal commit is merged."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "ANG-T3 promises verdict-order ties, but its stated scenario supplies reverse severity order without explicitly exercising equal-severity findings.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-22",
+      "lens": "obligation-reduction",
+      "objection": "Equal-severity findings can be reordered in the dispatch.",
+      "obligation": "O25.2",
+      "scenario": {
+        "expect": "All checks pass, but the two findings appear in identifier order rather than verdict order.",
+        "given": "Severity ordering is correct, but the sorter uses finding ID as a secondary key.",
+        "when": "A dispatch is rendered with two breaks findings whose IDs reverse their verdict order."
+      },
+      "target_ac": "ANG-T3"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.7 requires the dispatch's opening sentence to stop offering deferral for blocking findings. ANG-T5 checks skill bodies, while ANG-T7 checks the emitter's refusal; neither checks this dispatch sentence.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-23",
+      "lens": "obligation-reduction",
+      "objection": "The dispatch can continue instructing authors to defer blocking findings.",
+      "obligation": "O25.4",
+      "scenario": {
+        "expect": "All checks pass, but the dispatch still offers advisory-deferred for a mechanical finding.",
+        "given": "The emitter rejects that disposition and both skill bodies are correct, but the dispatch opening is unchanged.",
+        "when": "A fix dispatch is rendered."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.6 defines rising, falling and flat comparisons for all windows. ANG-C1's six table rows never exercise equal count totals.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-24",
+      "lens": "obligation-reduction",
+      "objection": "Count equality can be derived incorrectly while every recorded trend case passes.",
+      "obligation": "O27.2",
+      "scenario": {
+        "expect": "All checks pass, but count is recorded as falling instead of flat.",
+        "given": "The implementation handles every table row but treats equal nonzero totals as falling.",
+        "when": "A checkpoint compares one misleads finding with one breaks finding."
+      },
+      "target_ac": "ANG-C1"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D4 permits continuation unless severity rises while count falls. ANG-C2 checks the forbidden table row and two other rows; no table row has flat count.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-25",
+      "lens": "obligation-reduction",
+      "objection": "Continuation can be refused for a correctly derived flat-count window.",
+      "obligation": "O28.2",
+      "scenario": {
+        "expect": "All checks pass, but the continue verdict is refused despite flat count.",
+        "given": "Trend derivation is correct, but the checkpoint gate also refuses flat count with rising severity.",
+        "when": "A continue verdict is submitted for a one-misleads to one-breaks window."
+      },
+      "target_ac": "ANG-C2"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.7 requires review-panel/SKILL.md to update its mechanical dispositions, settled set for the sweep and envelope version. ANG-T5 checks transfer wording and caps only.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-26",
+      "lens": "obligation-reduction",
+      "objection": "The skill body can retain obsolete sweep or version instructions.",
+      "obligation": "O31.4",
+      "scenario": {
+        "expect": "All checks pass, but the skill still tells its reader to emit version 3 or omits transferred from the sweep's settled set.",
+        "given": "The field and transfer sentences pass their assertions and both bodies remain within their caps.",
+        "when": "The deployed review-panel skill is read."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D8 requires the schema's transferred description to explain the new meaning of evidence. No criterion checks that description.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-27",
+      "lens": "obligation-reduction",
+      "objection": "The schema can retain the obsolete explanation of transfer evidence.",
+      "obligation": "O31.5",
+      "scenario": {
+        "expect": "All checks pass, but the schema describes evidence as establishing provenance rather than explaining why this change need not fix the defect.",
+        "given": "Transfer validation and skill-body transfer statements are correct, but the schema description is unchanged.",
+        "when": "An author consults the schema."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Sections 5.6 and 5.7 require harvest.md to document --repo-root and the refusal-to-analyst-to-re-emission checkpoint sequence, dropping trend from the supplied record. No criterion reads harvest.md.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-28",
+      "lens": "obligation-reduction",
+      "objection": "The operational instructions can remain incompatible with the implemented interfaces.",
+      "obligation": "O31.6",
+      "scenario": {
+        "expect": "All checks pass, but harvest.md omits --repo-root and still asks the analyst to assert a trend.",
+        "given": "The scripts behave correctly while harvest.md is unchanged.",
+        "when": "An invoker follows the harvest instructions."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 6 states that a refusal writes nothing. Several checks establish only a refusal code, no verdict, or no prompts; they do not cover partial output on every refusal path.",
+        "rule": "sufficiency"
+      },
+      "id": "obligation-reduction-29",
+      "lens": "obligation-reduction",
+      "objection": "A refused emission can leave partial round artifacts.",
+      "obligation": "O33.2",
+      "scenario": {
+        "expect": "All checks pass, but round.json remains after the refusal.",
+        "given": "The emitter computes and writes round.json before checking for a missing checkpoint.",
+        "when": "ANG-C4 invokes emission without the required checkpoint record."
+      },
+      "target_ac": "ANG-C4"
+    },
+    {
+      "ground": {
+        "reason": "Section 7 assigns owner vetting of schema, prompts, a real posted comment, real blame comparisons, dispatch, skill sentences and a campaign trend. The criteria do not establish those owner reviews.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-30",
+      "lens": "obligation-reduction",
+      "objection": "Passing automated checks can substitute for the required owner vetting.",
+      "obligation": "O34.2",
+      "scenario": {
+        "expect": "All checks pass, but no owner has compared a real assembled envelope with git blame.",
+        "given": "All suites and recorded model runs pass, while the section 7 owner reviews are skipped.",
+        "when": "The slices are accepted."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Sections 7 through 9 require a prgroom release bump and owner reinstall before the next review round. ANG-G1 checks placement behavior only.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-31",
+      "lens": "obligation-reduction",
+      "objection": "The anchoring change can pass its suite without being released and installed.",
+      "obligation": "O35.1",
+      "scenario": {
+        "expect": "All checks pass, but the next review uses the old installed CLI.",
+        "given": "The repository contains the correct anchoring implementation without a release bump or reinstall.",
+        "when": "The next review round runs."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 7 says P and H should reach users in one installer run, and the work breakdown states the same delivery requirement. No criterion checks installer composition.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-32",
+      "lens": "obligation-reduction",
+      "objection": "Prompt and harvester changes can be delivered separately.",
+      "obligation": "O35.2",
+      "scenario": {
+        "expect": "Every criterion passes, but users receive P without H.",
+        "given": "Both slices pass their checks in the source tree, while the installer packages only P.",
+        "when": "The owner installs the update."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D8 specifies installation between campaigns and restarting an in-flight campaign as a new round-1 claim without its old ledger. ANG-H8 establishes prior-version refusal, not this rollout procedure.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-33",
+      "lens": "obligation-reduction",
+      "objection": "The update can be installed mid-campaign without the specified restart procedure.",
+      "obligation": "O35.3",
+      "scenario": {
+        "expect": "All checks pass, but an in-flight campaign is left interrupted instead of being restarted as a new claim.",
+        "given": "Version 3 prior verdicts are correctly refused, but installation occurs during an active campaign and no restart instructions are followed.",
+        "when": "Version 4 is deployed."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 6 specifies seven slices, each one pull request. No criterion checks the delivery boundaries.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-34",
+      "lens": "obligation-reduction",
+      "objection": "All slices can be delivered in a single pull request.",
+      "obligation": "O36.1",
+      "scenario": {
+        "expect": "All checks pass, but the seven-slice delivery commitment is not met.",
+        "given": "One pull request contains every implementation change and all required evidence.",
+        "when": "That pull request is accepted."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 8 requires removal of the angled mandate when a measured comparison shows no benefit. ANG-A2 establishes adoption results, not the response to a later comparison.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-35",
+      "lens": "obligation-reduction",
+      "objection": "The mandate can remain after its removal condition is met.",
+      "obligation": "O37.1",
+      "scenario": {
+        "expect": "The adoption checks remain satisfied, but the mandate stays installed after the later comparison finds no benefit.",
+        "given": "ANG-A2 passed at adoption, and a subsequent measured comparison finds no more confirmed findings under the angled mandate.",
+        "when": "The later results are recorded."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 8 requires removal of the fields if the S8 harvester supplies severity and location from its own analysis. No criterion checks that conditional removal.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-36",
+      "lens": "obligation-reduction",
+      "objection": "The fields can remain after the alternative supplier is deployed.",
+      "obligation": "O37.2",
+      "scenario": {
+        "expect": "The current criteria still pass, but the specified fields are retained after their removal trigger.",
+        "given": "The S8 harvester now supplies severity and location from its own analysis.",
+        "when": "That harvester is adopted."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D1 commits to reconsidering the scale if ANG-P4 fails. ANG-P4's check determines a result; it does not establish that reconsideration occurs.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-37",
+      "lens": "obligation-reduction",
+      "objection": "A later failed calibration can be recorded without reconsidering the scale.",
+      "obligation": "O37.3",
+      "scenario": {
+        "expect": "The accepted implementation retains its passing adoption evidence, but no scale reconsideration follows the later failure.",
+        "given": "ANG-P4 passed at adoption and fails on a later execution.",
+        "when": "The failed results are reviewed."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D5 requires reconsideration when a merged change is found to have transferred a defect its criteria covered. No criterion observes that response.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-38",
+      "lens": "obligation-reduction",
+      "objection": "The transfer rule can remain unreviewed after its stated trigger.",
+      "obligation": "O37.4",
+      "scenario": {
+        "expect": "All acceptance checks remain satisfied, but the transfer rule is not reconsidered.",
+        "given": "A merged change is found to have transferred a pre-existing defect that its own criteria required fixing.",
+        "when": "That mistaken transfer is confirmed."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "ANG-D7 reopens verification when more than one mechanical finding in three is rebutted across ten consecutive typed-code campaigns. No criterion measures or acts on that threshold.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-39",
+      "lens": "obligation-reduction",
+      "objection": "The verification decision can remain closed after the specified evidence accumulates.",
+      "obligation": "O37.5",
+      "scenario": {
+        "expect": "All acceptance checks pass, but the verification question is not reopened.",
+        "given": "Stored verdicts across ten consecutive typed-code campaigns exceed the stated rebuttal threshold.",
+        "when": "The tenth campaign completes."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Section 5.5 says a quotation check is added when a campaign records provenance disputed because the cited line was wrong. No criterion covers that conditional addition.",
+        "rule": "coverage"
+      },
+      "id": "obligation-reduction-40",
+      "lens": "obligation-reduction",
+      "objection": "The quotation check can remain absent after its explicit trigger.",
+      "obligation": "O37.6",
+      "scenario": {
+        "expect": "All current checks pass, but no quotation check is added.",
+        "given": "An author disputes recorded provenance and establishes that the finding cited the wrong line.",
+        "when": "The dispute is recorded in a campaign."
+      },
+      "target_ac": "none"
+    },
+    {
+      "ground": {
+        "reason": "Two criteria cannot both hold in one campaign state: ANG-T2 gates the sweep on the mechanical findings of the latest round alone, while decision ANG-D5 — which ANG-T2 and ANG-T6 exist to implement — requires that the campaign cannot end until the ledger settles a pre-existing mechanical finding. A pre-existing defect sits on lines the change did not touch, so on a delta round (whose scope rule limits the lens to the change since it last looked) no later lens re-raises it; the ledger only suppresses re-raising of settled findings, so an undispositioned pre-existing blocking finding from an early round is invisible to every later round. When the latest round is clean, ANG-T2's condition is vacuously met and the sweep is due, ending the campaign with a blocking finding that ANG-D5 says must hold it open. ANG-T6 does not close the gap either: it requires the sweep envelope to carry transfers for 'the earlier round', and with a clean latest round there is no criterion saying that round is round 1.",
+        "rule": "consistency"
+      },
+      "id": "set-consistency-1",
+      "lens": "set-consistency",
+      "objection": "The criteria admit a campaign that ends through the sweep while a pre-existing mechanical finding the ledger never settled is still outstanding, which ANG-D5 forbids; alternatively, if check_sweep_due is read to scan every round's findings, ANG-T2's own wording ('every mechanical finding of the latest round') is not the criterion the suite tests, so the two readings gate the sweep on different inputs.",
+      "obligation": "ANG-D5: a pre-existing mechanical finding still leaves its round not clean, and the campaign cannot end until the ledger settles it.",
+      "scenario": {
+        "expect": "under ANG-T2 the sweep is emitted and the campaign ends terminal-clean; under ANG-D5 the campaign must not end, because a blocking pre-existing finding has no disposition — the two criteria demand opposite verdicts on the same campaign state",
+        "given": "round 1 reports a mechanical, pre-existing finding (provenance recorded by the harvester); the author records no disposition for it; rounds 2 and 3 are delta rounds whose scope excludes the untouched line, so no lens re-raises it, and both come back clean",
+        "when": "the emitter evaluates whether a --sweep round is due after round 3"
+      },
+      "target_ac": "ANG-T2"
+    }
+  ],
+  "schema_version": "1",
+  "spec_path": "2026-12-12-review-panel-angles-severity.md",
+  "spec_revision": "sha256:0f87ae77a23f81ea0ae17b9da088d7ff58ecbb4d878b8c19d7005a439a279b18"
+}
