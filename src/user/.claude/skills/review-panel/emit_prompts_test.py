@@ -56,6 +56,22 @@ TYPED_CODE_FRONTIER = [
 PROSE_FRONTIER = [
     lens["lens"] for lens in CLASSES["prose"]["lenses"] if lens["tier"] == "frontier"
 ]
+ANGLES = (
+    "Line by line. Read each changed line inside its enclosing function and ask what input, state, "
+    "timing or platform makes it wrong.",
+    "Removed behaviour. For each line the change deletes, replaces or moves, name what it "
+    "guaranteed and find where the new code still guarantees it. A default whose value changed "
+    "counts.",
+    "Callers and callees. For each function, type or constant the change alters, find where the "
+    "rest of the repository uses it and check that each use still holds: a new precondition, a "
+    "changed return shape, a new error, a changed order.",
+    "Language and runtime pitfalls. Check the changed lines for the known traps of their language "
+    "and runtime, such as a falsy zero, a shared mutable default, a captured loop variable, "
+    "time-zone arithmetic or float equality.",
+    "Wrappers. Where the change adds or alters something that wraps, proxies or delegates to "
+    "another thing, check that every operation reaches the wrapped thing and that every operation "
+    "its callers use is forwarded unchanged.",
+)
 DIGEST = "sha256:" + "a" * 64
 CONTINUE = "continue-2-with-staffing-advice"
 ESCALATE = "terminate-escalate-human"
@@ -345,8 +361,8 @@ class TestPromptContent:
         """A lens that can always produce output always will, so every mandate ends with the
         observable a finding must cite. ac-testability already names one in its own body."""
         endings = {
-            "correctness": "A finding names the input or path and the wrong outcome it produces "
-                           "there.",
+            "correctness": "A finding still names the input or path and the wrong outcome it "
+                           "produces there.",
             "security": "A hardening suggestion with no attack path is not a finding.",
             "test-adequacy": "a test that could be added but pins no enumerated behaviour is not "
                              "a finding.",
@@ -405,6 +421,30 @@ class TestPromptContent:
         mandate = prompt.split("## How to review")[0]
         assert "the reviewed artifact's own acceptance criteria, read from the change" in mandate
         assert "the standard you judge against and never your subject" in mandate
+
+    @pytest.mark.parametrize("artifact_class", sorted(CLASSES))
+    def test_ang_a1_only_the_correctness_mandate_carries_the_five_angles(
+        self, repo, acs_file, tmp_path, capsys, artifact_class
+    ):
+        """The correctness mandate works five angles in order and ends by restating what a finding
+        names. No other lens of any class is told to hunt along them."""
+        flat = class_round(tmp_path, repo, acs_file, artifact_class, "round-one")
+        code, result = run(flat, capsys)
+        assert code == 0, result
+        emitted = prompts(out_dir_of(flat))
+        assert sorted(emitted) == sorted(lens["lens"] for lens in CLASSES[artifact_class]["lenses"])
+        assert ("correctness" in emitted) == (artifact_class == "typed-code")
+        for name, text in emitted.items():
+            if name == "correctness":
+                mandate = text.split("## Mandate\n\n")[1].split("\n\nCriteria in view:")[0]
+                assert mandate.splitlines()[1:] == [
+                    *(f"{number}. {angle}" for number, angle in enumerate(ANGLES, 1)),
+                    "The angles say where to look. A finding still names the input or path and the "
+                    "wrong outcome it produces there.",
+                ]
+                continue
+            for sentence in (one for angle in ANGLES for one in angle.split(". ")):
+                assert sentence not in text, name
 
     def test_b8_mandate_source_reaches_the_prompt_heading(self, repo, acs_file, tmp_path, capsys):
         """A profile whose mandates come from an existing discipline says so where the lens
