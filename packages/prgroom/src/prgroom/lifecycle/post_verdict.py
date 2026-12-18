@@ -99,8 +99,8 @@ NO_CRITERIA: Mapping[str, str] = MappingProxyType({})
 # lines the change deleted, and no finding about the new head is about those.
 _RIGHT = "RIGHT"
 
-# A location as findings write one: a path, then a line or an inclusive line
-# range. Nothing else is recognized — a bare path names no line, and
+# A location as a finding's prose writes one: a path, then a line or an inclusive
+# line range. Nothing else is recognized — a bare path names no line, and
 # `path:symbol` names a symbol whose line only the repository knows.
 #
 # The diff decides what a path is; this only finds candidates, and must not
@@ -113,8 +113,8 @@ _RIGHT = "RIGHT"
 #
 # A path containing a space or a colon is not findable this way, because nothing
 # distinguishes the path's own space from the space that ends it, or its own
-# colon from the colon before the line; such a finding lands in the body alone.
-# Making one findable would need the finding to quote the path.
+# colon from the colon before the line. Only a finding's location field can place
+# a comment in such a file.
 _ANCHOR = re.compile(r"(?P<path>[^\s:]+):(?P<lines>\d{1,9}(?:-\d{1,9})?)(?![\w-])")
 
 # The header of one unified-diff hunk. Its right-hand count is the number of
@@ -262,6 +262,12 @@ def load_verdict(path: Path, criteria: Mapping[str, str] = NO_CRITERIA) -> Verdi
         if not any(finding.get(stated, "").strip() for stated in ("evidence", "claim")):
             detail = f"{path}: findings[{index}] carries neither evidence nor claim"
             raise _malformed(detail)
+        if "location" in finding:
+            where = f"findings[{index}]"
+            location = _required(finding, "location", path, want=dict, where=where)
+            _required(location, "path", path, want=str, where=f"{where}.location")
+            if "line" in location:
+                _required(location, "line", path, want=int, where=f"{where}.location")
     verdict = Verdict(
         text=text, head_sha=head_sha.lower(), findings=tuple(findings), criteria=criteria
     )
@@ -385,11 +391,16 @@ def diff_spans(http: HttpTransport, token: str, ref: PRRef) -> dict[str, list[tu
 def place_anchor(
     finding: Mapping[str, Any], spans: Mapping[str, list[tuple[int, int]]]
 ) -> Anchor | None:
-    """The first location in ``finding`` that lands inside the diff, if any does.
+    """Where in the diff ``finding`` gets its comment, if anywhere.
+
+    The finding's ``location`` field decides when it names a line inside a hunk,
+    whatever the prose says. Its path is the file's whole path from the repository
+    root, so it is matched exactly. Otherwise the first location in the prose that
+    lands inside the diff decides.
 
     Evidence is read before the claim because that is where a finding states where
-    it looked. A named path resolves when it is a trailing run of path segments of
-    exactly one changed file, so a finding may name a file the short way it reads
+    it looked. A path in prose resolves when it is a trailing run of path segments
+    of exactly one changed file, so a finding may name a file the short way it reads
     in prose; two candidates are an ambiguity that anchors nothing, because a
     comment on the wrong file is worse than a comment only in the body.
 
@@ -397,6 +408,12 @@ def place_anchor(
     lines the diff does not carry, which GitHub rejects — and rejecting one comment
     rejects the review it arrived in.
     """
+    location = finding.get("location", {})
+    line = location.get("line")
+    if line is not None and any(
+        low <= line <= high for low, high in spans.get(location["path"], [])
+    ):
+        return Anchor(path=location["path"], start=line, end=line)
     for stated in ("evidence", "claim"):
         text = finding.get(stated)
         if not isinstance(text, str):
@@ -816,7 +833,8 @@ def _required(
         detail = f"{prefix} is missing"
         raise _malformed(detail)
     value = payload[key]
-    if not isinstance(value, want):
+    # A bool is an int to Python, and no field read here holds one.
+    if not isinstance(value, want) or isinstance(value, bool):
         detail = f"{prefix} is {type(value).__name__}, not {want.__name__}"
         raise _malformed(detail)
     if isinstance(value, str) and not value.strip():

@@ -393,6 +393,112 @@ def test_a_finding_carrying_neither_field_anchors_nothing() -> None:
     assert place_anchor(finding("f1"), SPANS) is None
 
 
+# A finding's location field against the prose beside it. The first group places at
+# the location; every other case must come out wherever the prose search puts it.
+ELSEWHERE = f"{TEST_APPROVE}:74 shows it"
+LOCATION_CASES = [
+    pytest.param(
+        {"location": {"path": APP_PY, "line": 3}, "evidence": ELSEWHERE, "claim": ELSEWHERE},
+        Anchor(APP_PY, 3, 3),
+        id="a-line-the-prose-disagrees-with",
+    ),
+    pytest.param(
+        {"location": {"path": APP_PY, "line": 3}, "claim": "names no place"},
+        Anchor(APP_PY, 3, 3),
+        id="a-line-the-prose-does-not-mention",
+    ),
+    pytest.param(
+        {"location": {"path": APP_PY, "line": 50}, "evidence": ELSEWHERE},
+        Anchor(APP_PY, 50, 50),
+        id="the-first-line-of-a-hunk",
+    ),
+    pytest.param(
+        {"location": {"path": APP_PY, "line": 6}, "evidence": ELSEWHERE},
+        Anchor(APP_PY, 6, 6),
+        id="the-last-line-of-a-hunk",
+    ),
+    pytest.param(
+        {"location": {"path": APP_PY}, "evidence": ELSEWHERE},
+        Anchor(TEST_APPROVE, 74, 74),
+        id="a-location-with-no-line",
+    ),
+    pytest.param(
+        {"location": {"path": APP_PY, "line": 7}, "evidence": ELSEWHERE},
+        Anchor(TEST_APPROVE, 74, 74),
+        id="a-line-one-past-a-hunk",
+    ),
+    pytest.param(
+        {"location": {"path": APP_PY, "line": 49}, "evidence": ELSEWHERE},
+        Anchor(TEST_APPROVE, 74, 74),
+        id="a-line-one-before-a-hunk",
+    ),
+    pytest.param(
+        {"location": {"path": "src/untouched.py", "line": 3}, "evidence": ELSEWHERE},
+        Anchor(TEST_APPROVE, 74, 74),
+        id="a-file-the-diff-does-not-touch",
+    ),
+    pytest.param(
+        {
+            "location": {"path": APP_PY, "line": 900},
+            "evidence": f"{APP_PY}:900 breaks, and {APP_PY}:55 causes it",
+            "claim": ELSEWHERE,
+        },
+        Anchor(APP_PY, 55, 55),
+        id="a-first-citation-outside-every-hunk",
+    ),
+    pytest.param(
+        {
+            "location": {"path": APP_PY, "line": 900},
+            "evidence": f"{APP_PY}:900 breaks",
+            "claim": ELSEWHERE,
+        },
+        Anchor(TEST_APPROVE, 74, 74),
+        id="evidence-outside-every-hunk-and-a-placeable-claim",
+    ),
+    pytest.param(
+        {"location": {"path": APP_PY, "line": 900}, "evidence": f"{APP_PY}:901 breaks"},
+        None,
+        id="nothing-inside-a-hunk",
+    ),
+    pytest.param(
+        {"evidence": ELSEWHERE},
+        Anchor(TEST_APPROVE, 74, 74),
+        id="a-version-3-finding-with-no-location",
+    ),
+]
+
+
+@pytest.mark.parametrize(("fields", "expected"), LOCATION_CASES)
+def test_ang_g1_the_location_places_the_finding_and_the_prose_is_the_fallback(
+    fields: dict[str, Any], expected: Anchor | None
+) -> None:
+    assert place_anchor(finding("f1", **fields), SPANS) == expected
+
+
+def test_ang_g1_a_location_path_is_the_whole_path_and_never_a_tail_of_one() -> None:
+    # The field holds a path from the repository root. Reading it as prose writes
+    # paths would put a finding about the root's own notes.md on another file.
+    item = finding("f1", location={"path": "notes.md", "line": 1}, claim="names no place")
+    assert place_anchor(item, {NOTES_A: [(1, 5)]}) is None
+
+
+def test_ang_g1_the_comment_is_posted_on_the_locations_line() -> None:
+    item = finding("f1", location={"path": APP_PY, "line": 3}, evidence=ELSEWHERE)
+    _, http = post(verdict_of(item))
+    ((comment,),) = [posted["comments"] for posted in http.posted_reviews()]
+    assert (comment["path"], comment["line"]) == (APP_PY, 3)
+    assert "start_line" not in comment
+
+
+def test_ang_g1_a_finding_nothing_places_is_in_the_body_alone() -> None:
+    item = finding("f1", location={"path": APP_PY, "line": 900}, claim="names no place")
+    message, http = post(verdict_of(item))
+    (posted,) = http.posted_reviews()
+    assert "comments" not in posted
+    assert "f1 (mechanical, correctness): names no place" in posted["body"]
+    assert "no line in the diff for finding 'f1'" in message
+
+
 HUNK_HEADERS = [
     pytest.param("@@ -1,4 +10,3 @@\n context\n", [(10, 12)], id="both-counts-present"),
     pytest.param("@@ -1 +10 @@\n-a\n+b\n", [(10, 10)], id="both-counts-omitted"),
