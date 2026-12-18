@@ -229,7 +229,7 @@ def swap(text: str, old: str, new: str) -> str:
 
 
 def naming_in_summary(record: dict[str, Any], sentence: str) -> dict[str, Any]:
-    """Swap the summary's last sentence for ``sentence``, which keeps the summary at five sentences."""
+    """Swap the summary's last sentence for ``sentence``."""
     record["summary"] = swap(record["summary"], OPEN_POINT, sentence)
     return record
 
@@ -699,49 +699,18 @@ class TestCrL5DiscoveredRows:
         assert_passes(record, tmp_path)
 
 
-SENTENCES = [
-    "The gate let a fourth claim through.",
-    "It now refuses that claim.",
-    "Each refusal is recorded!",
-    "Does the round halt?",
-    "It does, and it says why.",
-    "One check stays open.",
-]
-
-
 class TestCrL6SummaryLength:
-    @pytest.mark.parametrize("count", [2, 6])
-    def test_cr_l6_a_summary_outside_three_to_five_sentences_fails(self, count: int, tmp_path: Path):
+    @pytest.mark.parametrize("count", [1, 9])
+    def test_a_summary_of_any_number_of_sentences_passes(self, count: int, tmp_path: Path):
         record = example()
-        record["summary"] = " ".join(SENTENCES[:count])
-        assert_breaks(record, "summary-length", "/summary", tmp_path, f"has {count} sentences")
-
-    @pytest.mark.parametrize("count", [3, 5])
-    def test_cr_l6_a_summary_of_three_to_five_sentences_passes(self, count: int, tmp_path: Path):
-        record = example()
-        record["summary"] = " ".join(SENTENCES[:count])
+        record["summary"] = prose(count, count * 5)
         assert_passes(record, tmp_path)
 
-    def test_cr_l6_a_full_stop_inside_a_number_ends_no_sentence(self, tmp_path: Path):
+    @pytest.mark.parametrize("text", ["", "  "])
+    def test_an_empty_summary_fails_as_unfilled(self, text: str, tmp_path: Path):
         record = example()
-        record["summary"] = "The gate uses version 3.4. It now refuses retries."
-        assert_breaks(record, "summary-length", "/summary", tmp_path, "has 2 sentences")
-
-    @pytest.mark.parametrize(
-        ("text", "count"),
-        [
-            ("The gate uses version 3.4. It now refuses retries.", 2),
-            ("The file is harvest.md. It names contracts.json.", 2),
-            ("It refuses a retry, e.g. on a third provider. It halts, i.e. the round ends.", 2),
-            ("The refusal reads `halt. stop. no retry.` and is recorded.", 1),
-            ("The round halts (as the doctrine says.) Then it stops.", 2),
-            ("Does the round halt? It does! Then it stops...", 3),
-            ("One check stays open", 1),
-            ("", 0),
-        ],
-    )
-    def test_cr_l6_sentences_are_counted_exactly(self, text: str, count: int):
-        assert change_record.count_sentences(text) == count
+        record["summary"] = text
+        assert_breaks(record, "unfilled", "/summary", tmp_path, "empty")
 
 
 # One field of each kind that the author writes as text and no editor may
@@ -1681,32 +1650,28 @@ class TestCrL12CommitBody:
     def test_the_helper_writes_the_sentences_and_words_it_is_asked_for(self):
         for sentences, words in [(1, 1), (2, 30), (3, 31), (5, 151)]:
             text = prose(sentences, words)
-            assert change_record.count_sentences(text) == sentences
-            assert change_record.count_words(text) == len(text.split()) == words
+            assert text.count(".") == sentences
+            assert len(text.split()) == words
 
-    @pytest.mark.parametrize("count", [2, 3])
-    def test_cr_l12_a_why_of_two_or_three_sentences_passes(self, count: int, tmp_path: Path):
+    @pytest.mark.parametrize("count", [1, 6])
+    def test_a_why_of_any_number_of_sentences_passes(self, count: int, tmp_path: Path):
         assert_passes(with_body(why=(count, 30)), tmp_path)
 
-    @pytest.mark.parametrize("count", [1, 4])
-    def test_cr_l12_a_why_outside_two_to_three_sentences_fails(self, count: int, tmp_path: Path):
-        assert_breaks(with_body(why=(count, 30)), "commit-body", "/commit/why", tmp_path, f"{count} sentence")
-
-    @pytest.mark.parametrize("count", [3, 4])
-    def test_cr_l12_a_change_of_three_or_four_sentences_passes(self, count: int, tmp_path: Path):
+    @pytest.mark.parametrize("count", [1, 8])
+    def test_a_change_of_any_number_of_sentences_passes(self, count: int, tmp_path: Path):
         assert_passes(with_body(change=(count, 30)), tmp_path)
 
-    @pytest.mark.parametrize("count", [2, 5])
-    def test_cr_l12_a_change_outside_three_to_four_sentences_fails(self, count: int, tmp_path: Path):
-        assert_breaks(with_body(change=(count, 30)), "commit-body", "/commit/change", tmp_path, f"{count} sentences")
+    @pytest.mark.parametrize("words", [20, 400])
+    def test_a_body_of_any_number_of_words_passes(self, words: int, tmp_path: Path):
+        third = words // 3
+        assert_passes(with_body(why=(2, third), change=(3, third), verification=(1, words - 2 * third)), tmp_path)
 
-    @pytest.mark.parametrize("words", [80, 150])
-    def test_cr_l12_a_body_of_80_to_150_words_passes(self, words: int, tmp_path: Path):
-        assert_passes(with_body(verification=(1, words - 60)), tmp_path)
-
-    @pytest.mark.parametrize("words", [79, 151])
-    def test_cr_l12_a_body_outside_80_to_150_words_fails(self, words: int, tmp_path: Path):
-        assert_breaks(with_body(verification=(1, words - 60)), "commit-body", "/commit", tmp_path, f"{words} words")
+    @pytest.mark.parametrize("text", ["", "  "])
+    @pytest.mark.parametrize("section", BODY_SECTIONS)
+    def test_an_empty_section_fails_naming_it(self, section: str, text: str, tmp_path: Path):
+        record = with_body()
+        record["commit"][section] = text
+        assert_breaks(record, "commit-body", f"/commit/{section}", tmp_path, "empty")
 
     @pytest.mark.parametrize("text", ["", "  "])
     def test_cr_l12_an_empty_verification_fails(self, text: str, tmp_path: Path):
@@ -1769,25 +1734,16 @@ class TestCrL13Replies:
         assert {"terminal-clean", "round <number>"} <= set(CAMPAIGN_STATUS)
         assert len(set(CAMPAIGN_STATUS)) == len(CAMPAIGN_STATUS)
 
-    @pytest.mark.parametrize("words", [40, 90])
-    def test_cr_l13_a_reply_of_40_to_90_words_passes(self, words: int, tmp_path: Path):
-        assert_passes(with_reply(prose(2, 20), prose(2, words - 20)), tmp_path)
-
-    @pytest.mark.parametrize("words", [39, 91])
-    def test_cr_l13_a_reply_outside_40_to_90_words_fails(self, words: int, tmp_path: Path):
-        record = with_reply(prose(2, 20), prose(2, words - 20))
-        assert_breaks(record, "reply", "/replies/0", tmp_path, f"{words} words")
+    @pytest.mark.parametrize("words", [10, 300])
+    def test_a_reply_of_any_number_of_words_passes(self, words: int, tmp_path: Path):
+        assert_passes(with_reply(prose(1, 5), prose(1, words - 5)), tmp_path)
 
     @pytest.mark.parametrize("change", ["", "  "])
     def test_cr_l13_an_empty_change_line_fails(self, change: str, tmp_path: Path):
         assert_breaks(with_reply(change, prose(2, 45)), "reply", "/replies/0/change", tmp_path, "empty")
 
-    def test_cr_l13_a_change_line_of_three_sentences_fails(self, tmp_path: Path):
-        record = with_reply(prose(3, 30), prose(1, 20))
-        assert_breaks(record, "reply", "/replies/0/change", tmp_path, "3 sentences")
-
-    @pytest.mark.parametrize("count", [1, 2])
-    def test_cr_l13_a_change_line_of_one_or_two_sentences_passes(self, count: int, tmp_path: Path):
+    @pytest.mark.parametrize("count", [1, 5])
+    def test_a_change_line_of_any_number_of_sentences_passes(self, count: int, tmp_path: Path):
         assert_passes(with_reply(prose(count, 30), prose(1, 20)), tmp_path)
 
     def test_cr_l13_a_deferred_reply_that_names_a_tracker_item_passes_when_the_finding_carries_none(
@@ -2165,13 +2121,58 @@ class TestLintRules:
 
     def test_findings_of_every_rule_come_in_path_order(self, tmp_path: Path):
         record = example()
-        record["summary"] = SENTENCES[0]
+        record["summary"] = "Note that the gate let a fourth claim through."
         record["heads_up"].append("The gate still refuses what D16 asks for.")
         record["discovered"]["rows"] = []
         _, result = lint(record, tmp_path)
         assert [(error["code"], error["path"]) for error in result["errors"]] == [
-            ("unstated-empty", "/discovered/rows"), ("bare-id", APPENDED_HEADS_UP), ("summary-length", "/summary"),
+            ("unstated-empty", "/discovered/rows"), ("bare-id", APPENDED_HEADS_UP), ("commentary", "/summary"),
         ]
+
+
+# A count of sentences or of words: a number, or a range of two, followed by
+# the unit. A hyphen may join them, as in "400-word", and one describing word
+# may sit between them, as in "three complete sentences". A floor of "at least
+# one" is the rule that a text is not empty, so it is no count. A phrase such
+# as "one idea per sentence" names no number of sentences, so a unit that
+# follows "per" is no count either.
+NUMBER_WORD = (
+    r"(?:\d+|single|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
+    r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)"
+)
+COUNT = re.compile(
+    rf"(?<!at least )\b{NUMBER_WORD}(?:\s+(?:to|or)\s+{NUMBER_WORD})?(?:[\s-]+(?!per\b)[a-z]+)?[\s-]+(?:sentences?|words?)\b", re.IGNORECASE
+)
+
+
+class TestNoCountOfSentencesOrWords:
+    @pytest.mark.parametrize(
+        ("text", "counts"),
+        [
+            ("It takes three to five sentences.", True),
+            ("Why is two or three sentences.", True),
+            ("A one-pager of at most 400 words.", True),
+            ("Anything that lowers confidence, one sentence each.", True),
+            ("The one-pager is a 400-word body.", True),
+            ("It takes no more than three complete sentences.", True),
+            ("One idea per sentence.", False),
+            ("Each note gives one step of reasoning per sentence.", False),
+            ("The first line names it in a sentence.", False),
+            ("It holds at least one word that is not an id.", False),
+            ("The subject takes at most 100 characters.", False),
+        ],
+    )
+    def test_the_reader_tells_a_count_from_a_phrase_about_sentences(self, text: str, counts: bool):
+        assert bool(COUNT.search(text)) == counts
+
+    def test_the_skill_text_and_the_schema_state_no_count_of_sentences_or_words(self):
+        texts = [SKILL / "SKILL.md", *sorted(path for path in REFERENCES.rglob("*") if path.is_file())]
+        found = [
+            f"{path.relative_to(SKILL)}: {match.group()}"
+            for path in texts
+            for match in COUNT.finditer(path.read_text(encoding="utf-8"))
+        ]
+        assert found == []
 
 
 class TestCrL9WhatShips:

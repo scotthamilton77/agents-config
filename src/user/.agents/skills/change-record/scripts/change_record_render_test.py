@@ -78,10 +78,6 @@ DECISIONS = (
 )
 COMMENT_URL = "https://github.com/example/repo/pull/843#issuecomment-1"
 
-# The most words that the part of a body above its horizontal rule shows a reader.
-# The number is written out here, so a bound that moves in the script fails a case.
-ONE_PAGER_WORDS = 400
-
 FEAT_HEADINGS = [
     "## Heads-up",
     "## Where this fits",
@@ -122,8 +118,8 @@ COMMIT_MARKUP = {
 }
 
 # Each kind of markup, with the commit field a case puts it in and what it does
-# to that field's text. Every edit keeps the body's sentence and word counts in
-# range, so the markup is the only reason left to refuse the record.
+# to that field's text. Every edit leaves the record valid in every other way,
+# so the markup is the only reason left to refuse it.
 MARKUP_CASES = {
     "table": ("change", lambda text: text.rsplit(". ", 1)[0] + ".\n\n| Slot | Effort |\n| --- | --- |\n| mid | low |"),
     "details": ("why", lambda text: text.rstrip(".") + " <details><summary>All</summary>mid at low</details>."),
@@ -316,19 +312,6 @@ def artifacts(record_path: Path) -> dict[str, bytes]:
     return rendered
 
 
-# The script's own counter of the words a one-pager shows. The suite counts with it, so the two cannot disagree.
-visible_words = change_record.visible_words
-
-
-def showing(words: int) -> dict[str, Any]:
-    """Return the example with one more heads-up row, sized so that its body shows exactly ``words`` words."""
-    record = example()
-    short = words - len(visible_words(change_record.render_body(record)))
-    assert short > 0
-    record["heads_up"].append(" ".join(["Padding"] * short))
-    return record
-
-
 def assert_commit_message_form(record: dict[str, Any], message: str, labelled: bool = True) -> None:
     """Assert that ``message`` opens with the record's work item and ends with exactly the three trailers.
 
@@ -437,11 +420,9 @@ class TestCrL17TemplatesDriveTheRender:
         assert edited != template.read_text(encoding="utf-8")
         template.write_text(edited, encoding="utf-8")
 
-        # The edit puts a word after each heading, so an edited body may run past
-        # the one-pager's bound and draw the warning. Nothing else may be on stderr.
         proc = run("render", artifact, write(record, tmp_path), *flags, script=skill / "scripts" / "change_record.py")
         assert proc.returncode == 0, proc.stderr.decode("utf-8")
-        assert proc.stderr == b"" or (proc.stderr.startswith(b"warning: ") and proc.stderr.count(b"\n") == 1)
+        assert proc.stderr == b""
         followed = proc.stdout.decode("utf-8")
         assert followed != shipped
         assert followed == self.edit(shipped, name)
@@ -515,13 +496,6 @@ class TestCrR1Body:
         assert fold == "\n| Item the spec mints | What it is |\n| --- | --- |\n" + "".join(
             f"| {item['id']} | {item['what']} |\n" for item in minted
         )
-
-    @pytest.mark.parametrize("record_path", EXAMPLES, ids=lambda path: path.stem)
-    def test_cr_r1_a_fixture_body_shows_at_most_400_words_above_its_rule(self, record_path: Path):
-        body = golden_path(record_path, "pr-body").read_text(encoding="utf-8")
-        assert "\n---\n" in body, "the body has no horizontal rule to end its one-pager"
-        shown = len(visible_words(body))
-        assert shown <= ONE_PAGER_WORDS, f"{record_path.stem} shows {shown} words above its rule"
 
     @pytest.mark.parametrize("record_path", MADE_UP, ids=lambda path: path.stem)
     def test_a_fixture_that_is_made_up_says_so_where_a_reader_looks_first(self, record_path: Path):
@@ -617,40 +591,6 @@ class TestCrR1Body:
         )
         assert table in change_record.render_body(record)
 
-    def test_a_fold_tag_quoted_in_a_code_span_hides_no_words(self):
-        body = "A `<details>` tag opens a fold, and `</details>` closes it.\n\n---\n\nBelow.\n"
-        assert len(visible_words(body)) == 10
-
-    def test_the_word_count_is_of_what_a_reader_sees_without_opening_a_fold(self):
-        body = (
-            "The gate halts.\n"
-            "\n"
-            "## Risk\n"
-            "| What fails | Who |\n"
-            "| --- | --- |\n"
-            "| A pin reads low\\|high. | Round 12 |\n"
-            "<details><summary>Blast radius</summary>\n"
-            "\n"
-            "Every word here waits behind the fold.\n"
-            "</details>\n"
-            "- **Pins.** One more (#7).\n"
-            "\n"
-            "---\n"
-            "\n"
-            "## Verification\n"
-            "Nothing below the rule is counted.\n"
-        )
-        # The fold goes whole, label and all. The cells of the table stay, and its pipes are no words.
-        assert visible_words(body) == [
-            "The", "gate", "halts.",
-            "Risk",
-            "What", "fails", "Who",
-            "A", "pin", "reads", "low\\|high.", "Round", "12",
-            "**Pins.**", "One", "more", "(#7).",
-        ]
-        # A body with no fold and no rule is counted whole.
-        assert visible_words("- One.\n- Two | three.\n") == ["One.", "Two", "three."]
-
     def test_the_body_holds_every_static_line_of_its_template_in_order(self, tmp_path: Path):
         # The example holds every group but the items a spec mints, and its type carries every section.
         record = example()
@@ -671,53 +611,16 @@ class TestCrR1Body:
         assert "${" not in body
 
 
-class TestOnePagerBound:
-    def test_render_body_warns_on_stderr_with_the_count_and_the_bound_and_still_writes_the_body(
-        self, tmp_path: Path
-    ):
-        record = showing(ONE_PAGER_WORDS + 1)
+class TestBodyLength:
+    def test_render_body_writes_a_body_of_any_length_with_nothing_on_stderr(self, tmp_path: Path):
+        record = example()
+        record["heads_up"].append(" ".join(["Padding"] * 1000))
         body = change_record.render_body(record)
-        assert len(visible_words(body)) == 401
-        proc = run("render", "body", write(record, tmp_path))
-        assert proc.returncode == 0
-        assert proc.stdout.decode("utf-8") == body
-        warning = proc.stderr.decode("utf-8")
-        assert warning.count("\n") == 1
-        assert warning.startswith("warning: ")
-        assert "401 words" in warning
-        assert "at most 400" in warning
-
-        output = tmp_path / "body.md"
-        to_file = run("render", "body", write(record, tmp_path), "--output", output)
-        assert to_file.returncode == 0
-        assert to_file.stderr == proc.stderr
-        assert output.read_text(encoding="utf-8") == body
-
-    def test_render_body_says_nothing_about_a_body_that_shows_exactly_400_words(self, tmp_path: Path):
-        record = showing(ONE_PAGER_WORDS)
-        body = change_record.render_body(record)
-        assert len(visible_words(body)) == 400
+        # The row sits above the horizontal rule, so a reader sees all thousand of its words.
+        assert body.index("Padding") < body.index("\n---\n")
         proc = run("render", "body", write(record, tmp_path))
         assert (proc.returncode, proc.stderr) == (0, b"")
         assert proc.stdout.decode("utf-8") == body
-
-    def test_the_warning_counts_what_a_fold_hides_out(self, tmp_path: Path):
-        # The design notes sit in a fold, so no length of them draws the warning.
-        record = showing(ONE_PAGER_WORDS)
-        record["design_notes"] += "\n\n" + " ".join(["Folded"] * 500)
-        proc = run("render", "body", write(record, tmp_path))
-        assert (proc.returncode, proc.stderr) == (0, b"")
-
-    @pytest.mark.parametrize("artifact", ["commit", "reply"])
-    def test_only_the_body_is_held_to_the_bound(self, artifact: str, tmp_path: Path):
-        record = showing(ONE_PAGER_WORDS + 1)
-        flags = reply_flags(record["replies"][0]) if artifact == "reply" else []
-        proc = run("render", artifact, write(record, tmp_path), *flags)
-        assert (proc.returncode, proc.stderr) == (0, b"")
-
-    def test_the_suite_and_the_script_count_with_one_function_and_one_bound(self):
-        assert visible_words is change_record.visible_words
-        assert change_record.ONE_PAGER_WORDS == ONE_PAGER_WORDS == 400
 
 
 class TestBodyDetails:
