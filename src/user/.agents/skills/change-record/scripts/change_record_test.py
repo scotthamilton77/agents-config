@@ -2131,15 +2131,17 @@ class TestLintRules:
 
 
 # A count of sentences or of words: a number, or a range of two, followed by
-# the unit. A floor of "at least one" is the rule that a text is not empty, so
-# it is no count. A phrase such as "one idea per sentence" names no number of
-# sentences, so the unit must follow the number straight away.
+# the unit. A hyphen may join them, as in "400-word", and one describing word
+# may sit between them, as in "three complete sentences". A floor of "at least
+# one" is the rule that a text is not empty, so it is no count. A phrase such
+# as "one idea per sentence" names no number of sentences, so a unit that
+# follows "per" is no count either.
 NUMBER_WORD = (
     r"(?:\d+|single|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
     r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)"
 )
 COUNT = re.compile(
-    rf"(?<!at least )\b{NUMBER_WORD}(?:\s+(?:to|or)\s+{NUMBER_WORD})?\s+(?:sentences?|words?)\b", re.IGNORECASE
+    rf"(?<!at least )\b{NUMBER_WORD}(?:\s+(?:to|or)\s+{NUMBER_WORD})?(?:[\s-]+(?!per\b)[a-z]+)?[\s-]+(?:sentences?|words?)\b", re.IGNORECASE
 )
 
 
@@ -2151,6 +2153,8 @@ class TestNoCountOfSentencesOrWords:
             ("Why is two or three sentences.", True),
             ("A one-pager of at most 400 words.", True),
             ("Anything that lowers confidence, one sentence each.", True),
+            ("The one-pager is a 400-word body.", True),
+            ("It takes no more than three complete sentences.", True),
             ("One idea per sentence.", False),
             ("Each note gives one step of reasoning per sentence.", False),
             ("The first line names it in a sentence.", False),
