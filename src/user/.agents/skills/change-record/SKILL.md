@@ -58,9 +58,9 @@ An editor on a cheaper model may reword the record's wording. The author decides
 
 ## The three artifacts
 
-Each artifact has a template under `references/`: `pr-body.md`, `commit-message.txt` and `review-reply.txt`. `render` fills those files, so a template is the exact form of its artifact. `references/artifacts.md` gives the rules for what each artifact says, and how to read a template. Read it before filling a record, because `lint` holds the record to most of those rules.
+Each artifact has a template under `references/`: `pr-body.md`, `commit-message.txt` and `review-reply.txt`. `render` fills those files, so a template is the exact form of its artifact. `references/artifacts.md` gives the goal of each section, the rules for what each artifact says, and how to read a template. Read it before filling a record, because `lint` holds the record to most of those rules.
 
-The body is for a human and carries no JSON. Everything above its horizontal rule is a one-pager of at most 400 words, counting only what a reader sees without opening a fold. `render body` warns when a body shows more. Everything below is evidence a reader opens on purpose. What each commit type carries:
+The body is for a human and carries no JSON. Everything above its horizontal rule is what every reader reads. Everything below is evidence a reader opens on purpose. What each commit type carries:
 
 | Type | Sections |
 | --- | --- |
@@ -74,7 +74,7 @@ All seven apply to the summary, Heads-up, Risk and Changes. The first four also 
 
 1. A stranger can read it. Every work item, criterion, decision, section and pull request number carries a gloss on first use. Every house term is defined where it first appears or replaced with a common word.
 2. Problem, then change, then what remains. No history of how the text got here.
-3. One clause per sentence.
+3. One idea per sentence.
 4. Say the number, then what it means.
 5. Verbs do the work.
 6. No commentary about the document. Nothing says "this section describes" or "note that".

@@ -27,20 +27,7 @@ A caveat stays in its original section. Ask once for a separate Heads-up row whe
 
 ## Preserve meaning and hard limits
 
-Meaning, protected values and these length limits take priority over a stylistic split. When splitting exceeds a cap, use one predicate covering several cases. The limits are fixed. Count the words or sentences of a faithful version before reporting that it cannot fit. When it cannot, leave that section unchanged and ask which named claim the author will move.
-
-| Section | Limit |
-| --- | --- |
-| `/summary` | Three to five sentences. |
-| `/pr/title`, `/work_item/gloss` | One line each. |
-| `/commit/subject` | One line, at most 100 characters. |
-| `/commit/why` | Two or three sentences. |
-| `/commit/change` | Three or four sentences. |
-| `/commit/why`, `/commit/change`, `/commit/verification` together | 80 to 150 words. |
-| Each reply's `change` | One or two sentences. |
-| Each reply's `change` and `verification` together | 40 to 90 words. |
-
-A sentence ends at a full stop, question mark or exclamation mark followed by a space or the end of the text. A replacement fits these limits before it is returned.
+Meaning and protected values take priority over a stylistic split.
 
 The author rejects a replacement for any of these four failures.
 

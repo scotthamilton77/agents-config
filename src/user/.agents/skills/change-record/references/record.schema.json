@@ -81,7 +81,7 @@
     },
     "heads_up": {
       "type": "array",
-      "description": "Anything that should lower a reader's confidence, one sentence each. A list with nothing to say holds the single entry \"None.\". An entry that opens with a generator's name and a colon was written by that generator and is not rewritable.",
+      "description": "Anything that should lower a reader's confidence. Each entry states one concern and stands alone. A list with nothing to say holds the single entry \"None.\". An entry that opens with a generator's name and a colon was written by that generator and is not rewritable.",
       "items": {
         "type": "string",
         "x-rewritable": true
@@ -363,7 +363,7 @@
           "claim_id": {"type": "string", "description": "The completion claim the finding belongs to. A reply answers a campaign finding only when it gives the finding's claim, artifact class and id."},
           "artifact_class": {"type": "string", "description": "The kind of artifact the finding's round reviewed."},
           "outcome": {"enum": ["Fixed", "Superseded", "Rejected", "Deferred"]},
-          "change": {"type": "string", "x-rewritable": true, "description": "What is different now, in one or two sentences."},
+          "change": {"type": "string", "x-rewritable": true, "description": "What is different now."},
           "verification": {"type": "string", "x-rewritable": true, "description": "The check and what it showed."},
           "commit": {"type": "string", "description": "The commit that made the change."},
           "request_url": {"type": "string", "description": "The reviewer comment that asked for a reply to a rejection."}

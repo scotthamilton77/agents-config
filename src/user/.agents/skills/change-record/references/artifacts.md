@@ -2,6 +2,25 @@
 
 `render` fills one template per artifact from the record. The templates sit beside this file: `pr-body.md`, `commit-message.txt` and `review-reply.txt`. A template is the exact form of its artifact, so read it for the order and the wording of every heading and label. This file gives the rules for what the author writes into each.
 
+## One rule for length
+
+Write what this reader needs for this decision, then stop. When a section needs more room than its reader will give it, something in it belongs in another section.
+
+## The goal of each section
+
+| Prose | Who reads it, and when | What it must let them do | It is done when |
+| --- | --- | --- | --- |
+| **PR title and commit subject** | Someone scanning a list of pull requests or a one-line log. | Tell this change from its neighbours. | It states what is true after the merge, on one line. |
+| **Summary** | The owner, who did not see the session, deciding how deeply to review. | Grasp the problem, what is true now, and what remains. | The reader could explain the change to someone else. |
+| **Heads-up** | The same reader, deciding where to look hardest. | See each thing that should lower their confidence. | Each row states one concern and stands alone. |
+| **Risk row** | The same reader, weighing whether to merge. | See what could go wrong, who is exposed, how we know it did not, and what to do if it did. | A reader can scan across the row without rereading a cell. |
+| **Changes** | A reader about to open the diff. | Know what each group of files is for before reading it. | Every changed area has a line, and no line argues why. |
+| **Design notes** | A reader who opened the fold because they doubt a decision or want to learn from it. | Follow the reasoning for one decision at a time. | Each note gives the decision, the plausible alternative, and what breaks under it, with one step of reasoning per sentence. |
+| **Verification** | A reader checking a claim. | See each gate, its exit status and where it ran, then what was not run and why. | Nothing in it tells the story of how the gates came to pass. |
+| **Discovered-work reason** | A reader triaging the backlog. | Know why the item is not in this pull request. | The reason is stated once. |
+| **Commit message: Why, Change, Verification** | Someone reading the log alone a year from now, with no pull request beside it. | Decide whether this is the commit they are looking for. | Why gives the problem that forced the change, Change gives what behaves differently now, and Verification gives what proved it. |
+| **Review reply** | The reviewer who raised the finding, reading on the thread alone. | Confirm the response without asking a follow-up. | It says what changed and how to check it, and it leaves out the investigation. |
+
 ## Reading a template
 
 - `${a.b}` stands for the record field at that path.
@@ -38,8 +57,8 @@ The sections a body carries follow the record's `pr.type`.
 
 The type decides, and what the record holds does not. A `docs` record that holds `criteria`, `blast_radius` or `where_this_fits` renders with no Criteria section, no blast-radius fold and no Where this fits section. Its work item is still named in the commit message, which every body carries in a fold. `lint` accepts such a record, so look at the type before filling those groups.
 
-- **Summary.** It has no heading. It gives the problem, then what is true now, then what remains, in three to five sentences.
-- **Heads-up.** Anything that should lower a reader's confidence, one sentence each. Write `None.` when there is nothing.
+- **Summary.** It has no heading. It gives the problem, then what is true now, then what remains.
+- **Heads-up.** Anything that should lower a reader's confidence. Write `None.` when there is nothing.
 - **Where this fits.** The author writes one line, saying which slice of its parent item this pull request is. The rest comes from the tracker and from GitHub.
 - **Blast radius.** A fold under the risk table. It shows each diagram the record holds. It then shows the items a spec mints as a table, when the record holds them. An item that is not minted yet has an empty id.
 - **Discovered work.** A row is filed and names its tracker item, or is not filed, or is in flight and names the other pull request. An in-flight row says what this pull request told the other one. Write a single `None.` row when nothing was found.
@@ -60,7 +79,7 @@ The type decides, and what the record holds does not. A `docs` record that holds
 
 - The subject is `<type>(<component>): <what is true after this merges> [<short id>]`, at most 100 characters. The component is the thing a reader would search for. A tracker id is never the component. The short id is the work item's id without its project prefix.
 - The work item appears twice. The first body line names it in a sentence for the human. The `Work-item` trailer names it for git, which reads trailers only from the last paragraph.
-- Why is two or three sentences and Change is three or four. Why, Change and Verification total 80 to 150 words. A trivial change omits all three and keeps the work-item line and the trailers.
+- A trivial change omits Why, Change and Verification, and keeps the work-item line and the trailers.
 - The trailers are `Work-item`, `Co-authored-by` and one session trailer whose key the authoring tool defines. Nothing else is a trailer.
 - The message carries no table, `<details>` fold, fenced block or HTML comment. `render` refuses a field that holds one. One quoted in a code span is a literal, so it passes.
 - `render` wraps Why, Change and Verification at 72 columns. It never wraps the subject, the work-item line or a trailer. It never splits a code span, and a span longer than a line takes a line of its own.
@@ -68,7 +87,7 @@ The type decides, and what the record holds does not. A `docs` record that holds
 
 ## The review reply: `review-reply.txt`
 
-- One reply goes on each finding that changed code or prose. It is 40 to 90 words, and its Change line is one or two sentences ending with the commit when there is one. Its entry names the finding by `claim_id`, `artifact_class` and `finding_id` together.
+- One reply goes on each finding that changed code or prose. Its entry names the finding by `claim_id`, `artifact_class` and `finding_id` together.
 - The outcome is Fixed, Superseded, Rejected or Deferred. Superseded means the finding's target no longer exists because the design was restated, and the reply shows it is gone. A deferral names the item that inherits the finding.
 - A rejection gets a reply only when a reviewer asks on the thread. That reply gives the evidence against the finding.
 - Campaign status is stated once, in the body's Verification section, and never in a reply.
