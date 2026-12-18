@@ -60,7 +60,7 @@ An editor on a cheaper model may reword the record's wording. The author decides
 
 Each artifact has a template under `references/`: `pr-body.md`, `commit-message.txt` and `review-reply.txt`. `render` fills those files, so a template is the exact form of its artifact. `references/artifacts.md` gives the goal of each section, the rules for what each artifact says, and how to read a template. Read it before filling a record, because `lint` holds the record to most of those rules.
 
-The body is for a human and carries no JSON. Everything above its horizontal rule is what every reader reads. Everything below is evidence a reader opens on purpose. What each commit type carries:
+The body is for a human and carries no JSON. Above its horizontal rule, the text outside a fold is what every reader reads, and a fold holds what a reader opens for a reason. Everything below the rule is evidence a reader opens on purpose. What each commit type carries:
 
 | Type | Sections |
 | --- | --- |
