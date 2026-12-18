@@ -1,0 +1,16 @@
+{
+  "run": "caller-break-plain-2",
+  "fixture": "caller-break",
+  "arm": "plain",
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_0de085599c968574016b258f4770fc87d187b494b07321eca2",
+  "prompt_sha256": "df642cbabe45320edbfc2db58f1ed305f6d4e76b44c7092bb948a648b6fcd84f",
+  "started": "2026-12-18T19:53:18Z",
+  "ended": "2026-12-18T19:53:54Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 37,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C6: Nothing else about booking changes.\",\n      \"claim\": \"Weekly bookings now book occupied slots instead of skipping them, creating overlapping bookings.\",\n      \"evidence\": \"src/conflicts.js:17–24 changes findConflicts to return { firm, held }, but src/weekly.js:24 still checks its .length. That value is undefined, so the conflict branch never runs. Reproduced through run(): book atrium on 2026-04-06 from 09:00Z to 10:00Z, then weekly atrium from 09:30Z to 10:30Z for two weeks. Both weeks are booked, including the conflicting first week, rather than leaving that week out.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}
