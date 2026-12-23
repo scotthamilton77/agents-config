@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +51,8 @@ def mechanical(finding_id: str, lens: str = "correctness", **overrides: Any) -> 
         "id": finding_id, "lens": lens, "type": "mechanical", "ac": "C1",
         "claim": f"{finding_id}: the reader drops the trailing record",
         "evidence": f"tests/test_reader.py::test_{finding_id.lower()} fails at head",
+        "severity": "breaks", "location": {"path": "src/reader.py", "line": 12},
+        "provenance": "introduced",
     }
     finding.update(overrides)
     return finding
@@ -59,6 +62,8 @@ def advisory(finding_id: str, lens: str = "security", **overrides: Any) -> dict:
     finding = {
         "id": finding_id, "lens": lens, "type": "advisory", "ac": "C2",
         "claim": f"{finding_id}: the temp path is world-readable",
+        "severity": "misleads", "location": {"path": "src/temp.py", "line": 3},
+        "provenance": "introduced",
     }
     finding.update(overrides)
     return finding
@@ -66,7 +71,7 @@ def advisory(finding_id: str, lens: str = "security", **overrides: Any) -> dict:
 
 def verdict_document(findings: list[dict], **overrides: Any) -> dict:
     document = {
-        "schema_version": "3",
+        "schema_version": "4",
         "artifact_class": "typed-code",
         "round": 2,
         "base_sha": SHA_A,
@@ -277,6 +282,93 @@ class TestCompleteness:
         text = out.read_text(encoding="utf-8")
         assert "- Evidence: \n" not in text
         assert "Downgraded from mechanical" in text
+
+
+def sections(text: str) -> dict[str, str]:
+    """The dispatch's sections by heading, with the text above the first under an empty one."""
+    head, *rest = re.split(r"^## ", text, flags=re.MULTILINE)
+    return {"": head, **dict(part.split("\n", 1) for part in rest)}
+
+
+def ids_in(section: str) -> list[str]:
+    return re.findall(r"^### (\S+)", section, flags=re.MULTILINE)
+
+
+class TestSeverityLocationAndProvenance:
+    BLOCKING = "Blocking findings ({})"
+    OLDER = "Blocking findings that predate this change ({})"
+
+    def dispatch(self, tmp_path, capsys, *findings: dict, **overrides: Any) -> str:
+        out = tmp_path / "fix.md"
+        verdict = write_verdict(tmp_path, verdict_document(list(findings), **overrides))
+        code, answer = run(argv(verdict, out), capsys)
+        assert code == 0, answer
+        assert answer["mechanical"] == sum(f["type"] == "mechanical" for f in findings)
+        return out.read_text(encoding="utf-8")
+
+    def test_ang_t3_blocking_findings_run_from_the_worst_severity_down(self, tmp_path, capsys):
+        """The verdict lists them mildest first. Two that tie keep the order it gave them."""
+        text = self.dispatch(
+            tmp_path, capsys,
+            mechanical("F1", severity="polish", location={"path": "docs/guide.md"}),
+            mechanical("F2", severity="misleads", provenance="undetermined",
+                       location={"path": "src/writer.py", "line": 7}),
+            mechanical("F4", severity="breaks"),
+            mechanical("F3", severity="breaks"),
+        )
+        blocking = sections(text)[self.BLOCKING.format(4)]
+        assert ids_in(blocking) == ["F4", "F3", "F2", "F1"]
+        blocks = {block.split()[0]: block for block in blocking.split("### ")[1:]}
+        assert "- Severity: polish\n- Location: docs/guide.md\n" in blocks["F1"]
+        assert "- Severity: misleads\n- Location: src/writer.py:7\n" in blocks["F2"]
+        assert "- Severity: breaks\n- Location: src/reader.py:12\n" in blocks["F3"]
+
+    def test_ang_t3_an_advisory_states_its_severity_and_location_too(self, tmp_path, capsys):
+        text = self.dispatch(tmp_path, capsys, mechanical("F1"), advisory("F9"))
+        assert "- Severity: misleads\n- Location: src/temp.py:3\n" in text
+
+    def test_ang_t4_a_pre_existing_blocking_finding_has_its_own_section(self, tmp_path, capsys):
+        """A pre-existing advisory stays with the advisories, because it blocks nothing."""
+        text = self.dispatch(
+            tmp_path, capsys,
+            mechanical("F1", provenance="pre-existing"), mechanical("F2"),
+            advisory("F9", provenance="pre-existing"),
+        )
+        assert text.count("### F1 ") == 1
+        parts = sections(text)
+        assert ids_in(parts[self.BLOCKING.format(1)]) == ["F2"]
+        assert ids_in(parts[self.OLDER.format(1)]) == ["F1"]
+        assert ids_in(parts["Advisories (1) — not blocking"]) == ["F9"]
+        stated = " ".join(parts[self.OLDER.format(1)].split())
+        assert ("Transfer each one to a work item, unless the criteria require this change to "
+                "fix it.") in stated
+        assert "`transferred`" in stated and "`work_item`" in stated and "`evidence`" in stated
+
+    def test_ang_t4_a_verdict_with_only_pre_existing_findings_still_dispatches(
+        self, tmp_path, capsys
+    ):
+        text = self.dispatch(tmp_path, capsys, mechanical("F1", provenance="pre-existing"))
+        parts = sections(text)
+        assert ids_in(parts[self.OLDER.format(1)]) == ["F1"]
+        assert parts[self.BLOCKING.format(0)].strip() == "None this round."
+
+    @pytest.mark.parametrize("provenance", ["introduced", "pre-existing"])
+    def test_ang_t8_no_deferral_is_offered_for_a_blocking_finding(self, tmp_path, capsys,
+                                                                  provenance):
+        text = self.dispatch(
+            tmp_path, capsys, mechanical("F1", provenance=provenance), advisory("F9"))
+        above, _, _ = text.partition("## Advisories")
+        assert "`fixed`" in above and "`rebutted`" in above
+        assert "defer" not in above.lower()
+
+    def test_a_version_3_verdict_still_dispatches(self, tmp_path, capsys):
+        """A version 3 envelope stays readable, and its findings carry none of the fields, so
+        each is this change's own and the dispatch states no severity or location for it."""
+        bare = [{key: value for key, value in mechanical(name).items()
+                 if key not in ("severity", "location", "provenance")} for name in ("F2", "F1")]
+        text = self.dispatch(tmp_path, capsys, *bare, schema_version="3")
+        assert ids_in(sections(text)[self.BLOCKING.format(2)]) == ["F2", "F1"]
+        assert "- Severity:" not in text and "- Location:" not in text
 
 
 class TestSurface:

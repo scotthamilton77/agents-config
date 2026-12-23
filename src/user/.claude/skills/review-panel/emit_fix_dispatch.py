@@ -41,10 +41,13 @@ def _load_emitter() -> Any:
     return module
 
 
+_EMITTER = _load_emitter()
 # The triviality boundary has one home, the prompt emitter's constant: the round that
 # measures growth and the dispatch that warns about it must mean the same number, or a
 # fix sized to the dispatch still triggers a full rescope nobody was told about.
-TRIVIALITY_BOUNDARY: int = _load_emitter().TRIVIALITY_BOUNDARY
+TRIVIALITY_BOUNDARY: int = _EMITTER.TRIVIALITY_BOUNDARY
+# The severity levels, worst first, are the ones the prompts ask every lens for.
+SEVERITIES: tuple[str, ...] = _EMITTER.SEVERITIES
 
 
 class Refusal(Exception):
@@ -97,12 +100,22 @@ def read_verdict(path: str | None, schema: Path | None) -> dict[str, Any]:
     return document
 
 
-def partition(verdict: dict[str, Any]) -> tuple[list[dict], list[dict]]:
-    """Blocking findings and advisories, in the order the verdict states them."""
+def partition(verdict: dict[str, Any]) -> tuple[list[dict], list[dict], list[dict]]:
+    """Split the findings into this change's blocking ones, the older blocking ones, and advisories.
+
+    Both blocking lists run from the worst severity to the mildest. Ties, and the advisories,
+    keep the verdict's order. A version 3 finding carries neither a severity nor a provenance,
+    so it counts as this change's own and keeps its place.
+    """
     findings = [item for item in verdict.get("findings", []) if isinstance(item, dict)]
-    mechanical = [item for item in findings if item.get("type") == "mechanical"]
+    mechanical = sorted(
+        (item for item in findings if item.get("type") == "mechanical"),
+        key=lambda item: SEVERITIES.index(item.get("severity", SEVERITIES[0])),
+    )
+    blocking = [item for item in mechanical if item.get("provenance") != "pre-existing"]
+    older = [item for item in mechanical if item.get("provenance") == "pre-existing"]
     advisory = [item for item in findings if item.get("type") != "mechanical"]
-    return mechanical, advisory
+    return blocking, older, advisory
 
 
 def check_dispatchable(verdict: dict[str, Any], mechanical: list[dict]) -> None:
@@ -131,12 +144,14 @@ def check_dispatchable(verdict: dict[str, Any], mechanical: list[dict]) -> None:
 def _finding_block(finding: dict[str, Any]) -> str:
     """One finding, stated in full. A dispatch that maps to nothing is incomplete."""
     evidence = finding.get("evidence")
-    lines = [
-        f"### {finding.get('id')} — {finding.get('lens')}",
-        "",
-        f"- Criterion: {finding.get('ac')}",
-        f"- Claim: {finding.get('claim')}",
-    ]
+    location = finding.get("location")
+    lines = [f"### {finding.get('id')} — {finding.get('lens')}", ""]
+    if finding.get("severity"):
+        lines.append(f"- Severity: {finding['severity']}")
+    if location:
+        line = f":{location['line']}" if "line" in location else ""
+        lines.append(f"- Location: {location['path']}{line}")
+    lines += [f"- Criterion: {finding.get('ac')}", f"- Claim: {finding.get('claim')}"]
     if isinstance(evidence, str) and evidence.strip():
         lines.append(f"- Evidence: {evidence}")
     if finding.get("downgraded_from") == "mechanical":
@@ -184,7 +199,9 @@ CLAUSES = (
 )
 
 
-def render(verdict: dict[str, Any], mechanical: list[dict], advisory: list[dict]) -> str:
+def render(
+    verdict: dict[str, Any], blocking: list[dict], older: list[dict], advisory: list[dict]
+) -> str:
     parts = [
         f"# Fix dispatch — round {verdict.get('round')}, claim {verdict.get('claim_id')}",
         "",
@@ -194,12 +211,27 @@ def render(verdict: dict[str, Any], mechanical: list[dict], advisory: list[dict]
         "",
         "Every blocking finding of this round is named below in full, because a dispatch that "
         'maps to nothing — "clean up the affected section" — is incomplete by contract. Each one '
-        "closes with a disposition: fixed, rebutted with evidence, or deferred as an advisory.",
+        "closes with a disposition: `fixed`, or `rebutted` with evidence. A finding that predates "
+        "this change has a third, which its own section states.",
         "",
-        f"## Blocking findings ({len(mechanical)})",
+        f"## Blocking findings ({len(blocking)})",
+        "",
+        "\n\n".join(_finding_block(finding) for finding in blocking) or "None this round.",
+        "",
+        f"## Blocking findings that predate this change ({len(older)})",
         "",
     ]
-    parts.append("\n\n".join(_finding_block(finding) for finding in mechanical))
+    if older:
+        parts.append(
+            "This change did not write these defects, and each still blocks until it is settled. "
+            "Transfer each one to a work item, unless the criteria require this change to fix it. "
+            "A transfer closes as `transferred`, with `work_item` naming the item that now carries "
+            "the defect and `evidence` saying why the criteria do not require the fix here."
+        )
+        parts.append("")
+        parts.append("\n\n".join(_finding_block(finding) for finding in older))
+    else:
+        parts.append("None this round.")
     parts += ["", f"## Advisories ({len(advisory)}) — not blocking", ""]
     if advisory:
         parts.append(
@@ -220,17 +252,17 @@ def render(verdict: dict[str, Any], mechanical: list[dict], advisory: list[dict]
 def emit(args: argparse.Namespace) -> dict[str, Any]:
     schema = find_schema(args.schema)
     verdict = read_verdict(args.verdict, schema)
-    mechanical, advisory = partition(verdict)
-    check_dispatchable(verdict, mechanical)
+    blocking, older, advisory = partition(verdict)
+    check_dispatchable(verdict, blocking + older)
     if not args.out:
         raise Refusal("bad-verdict", "no --out was supplied; the dispatch is written to a file")
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(verdict, mechanical, advisory), encoding="utf-8")
+    out.write_text(render(verdict, blocking, older, advisory), encoding="utf-8")
     return {
         "emitted": True,
         "out": str(out),
-        "mechanical": len(mechanical),
+        "mechanical": len(blocking) + len(older),
         "advisory": len(advisory),
     }
 

@@ -232,7 +232,8 @@ def verdict_doc(repo: Repo, round_no: int, head: str, lenses: list[str],
     return doc
 
 
-def verdict_round1(repo: Repo) -> dict:
+def verdict_round1(repo: Repo, f1: str = "introduced", f2: str = "introduced") -> dict:
+    """Round 1 raised the blocking f1 and the advisory f2, each with the provenance given."""
     return {
         "schema_version": "4", "artifact_class": "typed-code", "round": 1,
         "base_sha": repo.base, "head_sha": repo.head, "claim_id": "claim-7",
@@ -255,10 +256,10 @@ def verdict_round1(repo: Repo) -> dict:
             {"id": "f1", "lens": "correctness", "type": "mechanical", "ac": "C1",
              "claim": "the reader drops the trailing record",
              "evidence": "tests/test_reader.py::test_trailing fails", "severity": "breaks",
-             "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"},
+             "location": {"path": "a.txt", "line": 1}, "provenance": f1},
             {"id": "f2", "lens": "security", "type": "advisory", "ac": "C1",
              "claim": "the temp path is world-readable", "severity": "misleads",
-             "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"},
+             "location": {"path": "a.txt", "line": 1}, "provenance": f2},
         ],
     }
 
@@ -267,13 +268,15 @@ SETTLED = [
     {"round": 1, "id": "f1", "disposition": "fixed", "evidence": "regression test added"},
     {"round": 1, "id": "f2", "disposition": "advisory-deferred"},
 ]
+TRANSFER = {"disposition": "transferred", "work_item": "proj-4412",
+            "evidence": "no criterion covers what this file did before the change"}
 
 
 def round2(tmp_path, repo: Repo, acs: Path, dispositions: list[dict],
-           **overrides: Any) -> tuple[list[str], Path]:
+           verdict: dict | None = None, **overrides: Any) -> tuple[list[str], Path]:
     """A fix round: round 1's verdict judged the old head, the fixes moved it."""
     head = repo.write_lines(4, "fix.txt")
-    prior = write_json(tmp_path / "verdict-1.json", verdict_round1(repo))
+    prior = write_json(tmp_path / "verdict-1.json", verdict or verdict_round1(repo))
     ledger = write_json(tmp_path / "dispositions.json", dispositions)
     out_dir = tmp_path / "round-2"
     flat = argv(repo, acs, out_dir, **{"--round": "2", "--head-sha": head, **overrides})
@@ -1566,31 +1569,55 @@ class TestSweep:
     @pytest.mark.parametrize("settled", [
         {"disposition": "rebutted", "evidence": "the sentinel-terminated buffer cannot drop it"},
         {"disposition": "fixed", "evidence": "test_trailing fails without the fix, passes with"},
-    ])
-    def test_b4_a_ledger_settled_round_is_the_zero_blocking_round(self, repo, acs_file, tmp_path,
-                                                                  capsys, settled):
-        """A finding rebutted or fixed in the ledger blocks nothing further, so the round that
-        raised it is the zero-blocking round the sweep closes — and the sweep is the whole-artifact
-        re-read of that settlement."""
+        TRANSFER,
+    ], ids=lambda settled: settled["disposition"])
+    def test_b4_ang_t2_a_ledger_settled_round_is_the_zero_blocking_round(
+        self, repo, acs_file, tmp_path, capsys, settled
+    ):
+        """A finding rebutted, fixed or transferred in the ledger blocks nothing further, so the
+        round that raised it is the zero-blocking round the sweep closes — and the sweep is the
+        whole-artifact re-read of that settlement. The deferred advisory beside it holds
+        nothing."""
         flat, out_dir = self._settled_campaign(tmp_path, repo, acs_file, [
             {"round": 1, "id": "f1", **settled},
             {"round": 1, "id": "f2", "disposition": "advisory-deferred"},
-        ])
+        ], verdict=verdict_round1(repo, f1="pre-existing"))
         code, result = run(flat, capsys)
         assert code == 0 and result["emitted"] is True
         assert sorted(prompts(out_dir)) == sorted(TYPED_CODE_FRONTIER)
         assert meta_of(out_dir)["sweep"] is True
 
-    def test_b4_a_deferred_blocking_finding_does_not_open_the_sweep(self, repo, acs_file,
-                                                                    tmp_path, capsys):
-        """Deferral settles a finding for later rounds without answering it; only a rebuttal or a
-        fix makes a blocking finding stop blocking the exit door."""
-        flat, _ = self._settled_campaign(tmp_path, repo, acs_file, [
-            {"round": 1, "id": "f1", "disposition": "advisory-deferred"},
-            {"round": 1, "id": "f2", "disposition": "advisory-deferred"},
-        ])
+    def test_ang_t2_an_undispositioned_blocking_finding_holds_the_sweep(self, repo, acs_file,
+                                                                        tmp_path, capsys):
+        """Transferring one finding answers for that one alone, so a second the ledger never
+        mentions still holds the exit door."""
+        old = {**mechanical("f1"), "provenance": "pre-existing"}
+        flat, out_dir = self._settled_campaign(
+            tmp_path, repo, acs_file, [{"round": 1, "id": "f1", **TRANSFER}],
+            verdict=verdict_doc(repo, 1, repo.head, TYPED_CODE_LENSES,
+                                [old, {**old, "id": "f3"}]))
         code, result = run(flat, capsys)
         assert code == 2 and result["errors"][0]["code"] == "sweep-not-due"
+        assert not out_dir.exists()
+
+    @pytest.mark.parametrize("clean_round_between", [False, True])
+    def test_ang_t7_a_deferred_blocking_finding_refuses_the_sweep(
+        self, repo, acs_file, tmp_path, capsys, clean_round_between
+    ):
+        """A deferral answers nothing, and a later clean round does not launder it: the sweep
+        would otherwise end the campaign on a blocking finding nobody settled."""
+        flat, out_dir = self._settled_campaign(tmp_path, repo, acs_file, [
+            {"round": 1, "id": "f1", "disposition": "advisory-deferred"},
+            {"round": 1, "id": "f2", "disposition": "advisory-deferred"},
+        ], **({"--round": "3"} if clean_round_between else {}))
+        if clean_round_between:
+            flat += ["--prior-verdict", str(write_json(
+                tmp_path / "verdict-2.json",
+                verdict_doc(repo, 2, repo.head, TYPED_CODE_LENSES, [])))]
+        code, result = run(flat, capsys)
+        assert code == 2 and result["errors"][0]["code"] == "undeferrable-blocking"
+        assert "f1" in result["errors"][0]["message"]
+        assert not out_dir.exists()
 
     def test_b4_an_unsupported_rebuttal_still_refuses_at_the_ledger(self, repo, acs_file,
                                                                     tmp_path, capsys):
@@ -1675,7 +1702,6 @@ class TestSweep:
         a bare assertion is not covered by a second finding the gate would refuse for anyway."""
         flat, out_dir = self._settled_campaign(tmp_path, repo, acs_file, [
             {"round": 1, "id": "f1", "disposition": "rebutted", "evidence": "  "},
-            {"round": 1, "id": "f3", "disposition": "advisory-deferred"},
         ], verdict=verdict_doc(repo, 1, repo.head, TYPED_CODE_LENSES,
                                [mechanical("f1"), mechanical("f3", "security")]))
         code, result = run(flat, capsys)
@@ -1719,44 +1745,81 @@ class TestDispositions:
         return round2(tmp_path, repo, acs_file, [
             {"round": 1, "id": "f1", "disposition": "fixed", "evidence": "regression test added"},
             {"round": 1, "id": "f2", **entry},
-        ])
+        ], verdict=verdict_round1(repo, f2="pre-existing"))
 
-    def test_b6_a_transfer_carries_its_provenance_and_its_new_owner(self, repo, acs_file,
-                                                                    tmp_path, capsys):
-        """A defect ruled out of scope stays accounted for: the evidence shows it predates the
-        change and the work item now carries it. Either half alone lets it leave unowned."""
-        flat, out_dir = self._transfer_round(tmp_path, repo, acs_file, {
-            "disposition": "transferred",
-            "evidence": "present at the merge base in util/tempfile.py",
-            "work_item": "proj-4412",
-        })
-        code, _ = run(flat, capsys)
-        assert code == 0
-        entry = meta_of(out_dir)["prior_dispositions"][1]
-        assert entry["disposition"] == "transferred" and entry["work_item"] == "proj-4412"
+    @pytest.mark.parametrize("finding_type, moved", [("mechanical", "f1"), ("advisory", "f2")])
+    def test_ang_t1_a_pre_existing_finding_transfers_whatever_its_type(
+        self, repo, acs_file, tmp_path, capsys, finding_type, moved
+    ):
+        """The recorded provenance shows the defect predates the change, so blocking or not it
+        may leave, and the ledger carries the reason and the work item that now owns it."""
+        verdict = verdict_round1(repo, **{moved: "pre-existing"})
+        assert {f["id"]: f["type"] for f in verdict["findings"]}[moved] == finding_type
+        flat, out_dir = round2(tmp_path, repo, acs_file, [
+            {**entry, **TRANSFER} if entry["id"] == moved else entry for entry in SETTLED
+        ], verdict=verdict)
+        code, result = run(flat, capsys)
+        assert code == 0, result
+        entry = {item["id"]: item for item in meta_of(out_dir)["prior_dispositions"]}[moved]
+        assert {key: entry[key] for key in TRANSFER} == TRANSFER
         assert "proj-4412" in prompts(out_dir)["correctness"]
 
+    @pytest.mark.parametrize("provenance", ["introduced", "undetermined"])
+    @pytest.mark.parametrize("moved", ["f1", "f2"])
+    def test_ang_t1_a_finding_not_recorded_as_pre_existing_does_not_transfer(
+        self, repo, acs_file, tmp_path, capsys, moved, provenance
+    ):
+        """The transfer rests on what the verdict recorded, never on the fixer's own reading."""
+        flat, out_dir = round2(tmp_path, repo, acs_file, [
+            {**entry, **TRANSFER} if entry["id"] == moved else entry for entry in SETTLED
+        ], verdict=verdict_round1(repo, **{"f1": "pre-existing", "f2": "pre-existing",
+                                           moved: provenance}))
+        code, result = run(flat, capsys)
+        assert code == 2 and result["errors"][0]["code"] == "untransferable-provenance"
+        assert f"finding {moved} from round 1" in result["errors"][0]["message"]
+        assert not out_dir.exists()
+
+    def test_ang_t1_a_finding_no_earlier_verdict_holds_does_not_transfer(
+        self, repo, acs_file, tmp_path, capsys
+    ):
+        flat, out_dir = round2(
+            tmp_path, repo, acs_file, [*SETTLED, {"round": 1, "id": "f9", **TRANSFER}],
+            verdict=verdict_round1(repo, "pre-existing", "pre-existing"))
+        code, result = run(flat, capsys)
+        assert code == 2 and result["errors"][0]["code"] == "untransferable-provenance"
+        assert "finding f9 from round 1" in result["errors"][0]["message"]
+        assert not out_dir.exists()
+
     @pytest.mark.parametrize("entry", [
-        {"disposition": "transferred", "evidence": "present at the merge base"},
+        {"disposition": "transferred", "evidence": "no criterion covers it"},
         {"disposition": "transferred", "work_item": "proj-4412"},
         {"disposition": "transferred", "evidence": "  ", "work_item": "proj-4412"},
-        {"disposition": "transferred", "evidence": "present at the merge base", "work_item": " "},
+        {"disposition": "transferred", "evidence": "no criterion covers it", "work_item": " "},
     ])
-    def test_b6_an_unsupported_transfer_is_refused(self, repo, acs_file, tmp_path, capsys, entry):
+    def test_b6_ang_t1_an_unsupported_transfer_is_refused(self, repo, acs_file, tmp_path, capsys,
+                                                          entry):
+        """The finding is pre-existing, so the half the entry lacks is its only fault."""
         flat, _ = self._transfer_round(tmp_path, repo, acs_file, entry)
         code, result = run(flat, capsys)
         assert code == 2 and result["errors"][0]["code"] == "unsupported-transfer"
 
-    def test_b6_a_blocking_finding_is_not_transferable(self, repo, acs_file, tmp_path, capsys):
-        """However old the defect is, a finding that blocks this change is fixed or rebutted
-        inside the campaign."""
-        flat, _ = round2(tmp_path, repo, acs_file, [
-            {"round": 1, "id": "f1", "disposition": "transferred",
-             "evidence": "present at the merge base", "work_item": "proj-4412"},
-            {"round": 1, "id": "f2", "disposition": "advisory-deferred"},
+    @pytest.mark.parametrize("deferred, admitted", [("f1", False), ("f2", True)])
+    def test_ang_t7_only_an_advisory_is_deferred(self, repo, acs_file, tmp_path, capsys, deferred,
+                                                 admitted):
+        """f1 blocks and f2 does not. A deferral that counted as f1's answer would let the
+        campaign end on it once a later round came back clean."""
+        flat, out_dir = round2(tmp_path, repo, acs_file, [
+            {"round": 1, "id": name, "disposition": "advisory-deferred"} if name == deferred else
+            {"round": 1, "id": name, "disposition": "fixed", "evidence": "regression test added"}
+            for name in ("f1", "f2")
         ])
         code, result = run(flat, capsys)
-        assert code == 2 and result["errors"][0]["code"] == "untransferable-blocking"
+        if admitted:
+            assert code == 0 and result["emitted"] is True
+            return
+        assert code == 2 and result["errors"][0]["code"] == "undeferrable-blocking"
+        assert "finding f1 from round 1" in result["errors"][0]["message"]
+        assert not out_dir.exists()
 
     @staticmethod
     def _prose_located_round(tmp_path, repo, acs_file, entry, where="evidence",
@@ -2188,6 +2251,20 @@ class TestSurface:
         front = SKILL_PATH.read_text(encoding="utf-8").split("---", 2)[1]
         for key in ("name:", "description:", "admission:", "prevents:", "cost:", "remove_when:"):
             assert key in front
+
+    @pytest.mark.parametrize("path", [SKILL_PATH, REVIEW_VERDICT_SCHEMA.parent / "SKILL.md"],
+                             ids=lambda path: path.parent.name)
+    def test_ang_t5_both_bodies_state_the_transfer_and_deferral_rule(self, path):
+        """Each body says a pre-existing finding transfers whether or not it blocks, and each
+        clause that names the deferral or the transfer keeps to that rule."""
+        body = " ".join(path.read_text(encoding="utf-8").split("---", 2)[2].split())
+        clauses = re.split(r"(?<=[.;]) ", body)
+        moves = [clause for clause in clauses if "`transferred` moves" in clause]
+        assert len(moves) == 1, moves
+        assert "`pre-existing`" in moves[0] and "blocking or not" in moves[0]
+        assert not re.search(r"not transferable|non-blocking (finding|defect)", body)
+        deferrals = [clause for clause in clauses if re.search(r"\bdefer", clause)]
+        assert deferrals and all("an advisory only" in clause for clause in deferrals), deferrals
 
     def test_the_triviality_boundary_is_one_named_constant(self):
         """The fix-dispatch side reads this same constant, so the boundary has one home."""

@@ -857,10 +857,10 @@ def check_sweep_due(
 ) -> list[str]:
     """Check the campaign is at its exit door, and return the seats the sweep subtracts from.
 
-    A round blocks nothing once the ledger answers every mechanical finding it raised, as
-    `rebutted` or `fixed`; a deferral files a finding away without answering it, and an
-    undispositioned one is unanswered outright, so neither opens the door. The evidence behind
-    a disposition is the ledger's audit, not this gate's.
+    A round blocks nothing once the ledger settles every mechanical finding it raised, as
+    `fixed`, `rebutted` or `transferred`. Any disposition counts as an answer here, because the
+    ledger's own audit refuses every other one under a code that names the fault. This gate
+    could only say that the sweep is not due.
     """
     if round_no < 2 or not verdicts:
         raise Refusal(
@@ -869,11 +869,7 @@ def check_sweep_due(
             "delta rounds; there is no such round yet",
         )
     last = verdicts[-1]
-    answered = {
-        (entry.get("round"), entry.get("id"))
-        for entry in dispositions
-        if entry.get("disposition") in ("rebutted", "fixed")
-    }
+    answered = {(entry.get("round"), entry.get("id")) for entry in dispositions}
     unanswered = [
         finding
         for finding in last.get("findings", [])
@@ -885,8 +881,8 @@ def check_sweep_due(
         raise Refusal(
             "sweep-not-due",
             f"round {last.get('round')} still carries blocking findings the ledger has not "
-            "settled as rebutted or fixed; the sweep runs after a zero-blocking round, not "
-            "instead of fixing one",
+            "settled as fixed, rebutted or transferred; the sweep runs after a zero-blocking "
+            "round, not instead of settling one",
         )
     seats = frontier_seats(roster)
     if not seats:
@@ -946,8 +942,8 @@ def load_dispositions(path: str | None) -> list[dict]:
             raise Refusal(
                 "unsupported-transfer",
                 f"finding {finding_id} from round {round_no} is transferred out of the campaign "
-                "without both halves of the claim: evidence showing the defect predates the "
-                "change, and the work item now accountable for it",
+                "without both halves of the claim: evidence of why the criteria do not require "
+                "this change to fix it, and the work item now accountable for it",
             )
     return value
 
@@ -977,9 +973,9 @@ def build_ledger(
     """Pair every prior mechanical finding with its supplied disposition, or refuse.
 
     Every entry arrives already checked against everything it can be judged on alone; what is
-    left here needs the finding cited, its type or its class. Dispositions supplied for
-    non-mechanical findings (a deferred advisory) also join the ledger: the round is protected
-    from re-raising them too.
+    left here needs the finding cited: its type, its provenance or its class. Dispositions
+    supplied for non-mechanical findings (a deferred advisory) also join the ledger: the round
+    is protected from re-raising them too.
     """
     lens_of = {(f.get("round"), f.get("id")): f.get("lens") for f in prior_findings}
     finding_of = {(f.get("round"), f.get("id")): f for f in prior_findings}
@@ -994,12 +990,20 @@ def build_ledger(
         work_item = str(entry.get("work_item") or "")
         disposition = entry.get("disposition")
         mechanical = type_of.get(key) == "mechanical"
-        if disposition == "transferred" and mechanical:
+        provenance = finding_of.get(key, {}).get("provenance")
+        if disposition == "transferred" and provenance != "pre-existing":
             raise Refusal(
-                "untransferable-blocking",
-                f"finding {key[1]} from round {key[0]} blocks this change, and a blocking "
-                "finding is not transferable however old the defect is; fix it or rebut it "
-                "inside this campaign",
+                "untransferable-provenance",
+                f"finding {key[1]} from round {key[0]} is transferred, and no earlier verdict "
+                "records it as pre-existing; only a defect older than this change leaves the "
+                "campaign for a work item",
+            )
+        if disposition == "advisory-deferred" and mechanical:
+            raise Refusal(
+                "undeferrable-blocking",
+                f"finding {key[1]} from round {key[0]} blocks this change, and a deferral "
+                "settles nothing; fix it, rebut it, or transfer it if its recorded provenance "
+                "is pre-existing",
             )
         if disposition == "fixed" and mechanical and artifact_class == "typed-code":
             in_prose = located_in_prose(entry, finding_of.get(key, {}))
