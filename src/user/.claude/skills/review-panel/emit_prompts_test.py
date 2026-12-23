@@ -1915,41 +1915,49 @@ def checkpoint_record(after: int = 2, **overrides: Any) -> dict:
         "after_round": after, "origin": "returned", "verdict": CONTINUE,
         "evidence": "findings fell 4 to 2 with severity flat; both fixes carried mutation "
                     "evidence and no lens re-litigated a settled item",
-        "trend": {"severity": "flat", "count": "falling"},
         "staffing_advice": "de-staff the security lens: three rounds silent, then style attacks",
     }
     record.update(overrides)
     return record
 
 
+def round_after(tmp_path, repo: Repo, acs: Path, rounds: list[list[dict]], *, checkpoints=(),
+                cited: int | None = 2, dispositions=None, halted: int | None = None):
+    """The emission that follows `rounds`, each given as the findings its verdict holds."""
+    head = repo.write_lines(4, "fix.txt")
+    halt = {"verdict": "halted", "halt": {
+        "reason": "transport-failure", "abandoned_lenses": [],
+        "failures": [{"lens": "security", "transport": transport, "error": "401 Unauthorized"}
+                     for transport in ("openrouter", "codex")]}}
+    ledger = write_json(tmp_path / "dispositions.json", dispositions or [
+        {"round": number, "id": finding["id"], "disposition": "fixed",
+         "evidence": "regression test added"}
+        for number, findings in enumerate(rounds, 1) for finding in findings
+        if finding["type"] == "mechanical"
+    ])
+    number = len(rounds) + 1
+    staffing = write_json(tmp_path / f"staffing-{number}.json", staffing_record(
+        TYPED_CODE_LENSES,
+        **({"checkpoint_cited": {"after_round": cited}} if cited is not None else {})))
+    out_dir = tmp_path / f"round-{number}"
+    flat = argv(repo, acs, out_dir, **{
+        "--round": str(number), "--head-sha": head, "--staffing": str(staffing)})
+    flat += ["--disposition", str(ledger)]
+    for index, findings in enumerate(rounds, 1):
+        flat += ["--prior-verdict", str(write_json(
+            tmp_path / f"verdict-{index}.json",
+            verdict_doc(repo, index, repo.head, TYPED_CODE_LENSES, findings,
+                        **(halt if index == halted else {}))))]
+    for index, record in enumerate(checkpoints):
+        flat += ["--checkpoint", str(write_json(tmp_path / f"checkpoint-{index}.json", record))]
+    return flat, out_dir
+
+
 class TestCheckpoints:
-    def _round3(self, tmp_path, repo, acs_file, *, checkpoints=(), cited=2, dispositions=None,
-                **overrides):
+    def _round3(self, tmp_path, repo, acs_file, **options):
         """Two consecutive non-clean rounds: a checkpoint is due after round 2."""
-        head = repo.write_lines(4, "fix.txt")
-        priors = [
-            write_json(tmp_path / "verdict-1.json",
-                       verdict_doc(repo, 1, repo.head, TYPED_CODE_LENSES, [mechanical("f1")])),
-            write_json(tmp_path / "verdict-2.json",
-                       verdict_doc(repo, 2, repo.head, TYPED_CODE_LENSES, [mechanical("f3")])),
-        ]
-        ledger = write_json(tmp_path / "dispositions.json", dispositions or [
-            {"round": 1, "id": "f1", "disposition": "fixed", "evidence": "regression test added"},
-            {"round": 2, "id": "f3", "disposition": "fixed", "evidence": "regression test added"},
-        ])
-        staffing = write_json(tmp_path / "staffing-3.json", staffing_record(
-            TYPED_CODE_LENSES,
-            **({"checkpoint_cited": {"after_round": cited}} if cited is not None else {})))
-        out_dir = tmp_path / "round-3"
-        flat = argv(repo, acs_file, out_dir, **{
-            "--round": "3", "--head-sha": head, "--staffing": str(staffing), **overrides})
-        flat += ["--disposition", str(ledger)]
-        for prior in priors:
-            flat += ["--prior-verdict", str(prior)]
-        for index, record in enumerate(checkpoints):
-            flat += ["--checkpoint",
-                     str(write_json(tmp_path / f"checkpoint-{index}.json", record))]
-        return flat, out_dir
+        return round_after(tmp_path, repo, acs_file, [[mechanical("f1")], [mechanical("f3")]],
+                           **options)
 
     def test_b7_a_due_checkpoint_must_be_supplied(self, repo, acs_file, tmp_path, capsys):
         """Two consecutive non-clean rounds buy a reading of the campaign before a third."""
@@ -1964,7 +1972,8 @@ class TestCheckpoints:
                                      checkpoints=[checkpoint_record()])
         code, result = run(flat, capsys)
         assert code == 0 and result["emitted"] is True
-        assert meta_of(out_dir)["checkpoints"] == [{"after_round": 2, "verdict": CONTINUE}]
+        [entry] = meta_of(out_dir)["checkpoints"]
+        assert (entry["after_round"], entry["verdict"]) == (2, CONTINUE)
 
     @pytest.mark.parametrize("verdict", [BOUNCE, ESCALATE])
     def test_b7_a_terminating_checkpoint_ends_the_campaign(self, repo, acs_file, tmp_path,
@@ -1999,24 +2008,9 @@ class TestCheckpoints:
         assert code == 2 and result["errors"][0]["code"] == "campaign-terminated"
         assert "cites no campaign evidence" in result["errors"][0]["message"]
 
-    def test_b7_severity_rising_while_count_falls_forbids_continuation(self, repo, acs_file,
-                                                                       tmp_path, capsys):
-        """The observed campaigns fell in count while severity rose; that shape is the deepest
-        defect surfacing last, and it terminates."""
-        flat, _ = self._round3(tmp_path, repo, acs_file, checkpoints=[checkpoint_record(
-            trend={"severity": "rising", "count": "falling"})])
-        code, result = run(flat, capsys)
-        assert code == 2 and result["errors"][0]["code"] == "bad-checkpoint"
-        flat, _ = self._round3(tmp_path, repo, acs_file, checkpoints=[checkpoint_record(
-            trend={"severity": "rising", "count": "falling"}, verdict=BOUNCE)])
-        code, result = run(flat, capsys)
-        assert code == 2 and result["errors"][0]["code"] == "campaign-terminated"
-
     @pytest.mark.parametrize("overrides", [
         {"origin": "analyst"},
         {"verdict": "continue-forever"},
-        {"trend": None},
-        {"trend": {"severity": "up", "count": "falling"}},
         {"after_round": "2"},
     ])
     def test_b7_a_malformed_checkpoint_is_refused(self, repo, acs_file, tmp_path, capsys,
@@ -2109,6 +2103,156 @@ class TestCheckpoints:
             verdict_doc(repo, 3, repo.head, TYPED_CODE_LENSES, [mechanical("f3")]),
             verdict_doc(repo, 4, repo.head, TYPED_CODE_LENSES, [mechanical("f4")]),
         ]) == [2, 4]
+
+
+def findings_at(counts: tuple[int, int, int]) -> list[dict]:
+    """A round that is not clean, holding `counts` findings at breaks, misleads and polish. A
+    round that counts none blocks on a defect older than the change instead."""
+    return [
+        {**mechanical(f"{level}-{number}"), "severity": level}
+        for level, count in zip(("breaks", "misleads", "polish"), counts, strict=True)
+        for number in range(count)
+    ] or [{**mechanical("old"), "provenance": "pre-existing"}]
+
+
+def trend_of(earlier: tuple[int, int, int], later: tuple[int, int, int], count: str,
+             severity: str, rounds: tuple[int, int] = (1, 2)) -> dict:
+    levels = ("breaks", "misleads", "polish")
+    return {"rounds": list(rounds), "count": count, "severity": severity,
+            "earlier": dict(zip(levels, earlier, strict=True)),
+            "later": dict(zip(levels, later, strict=True))}
+
+
+# The window whose shape forbids the continue verdict: one deep defect after twelve shallow ones.
+DEEPEST_LAST = ((0, 2, 10), (1, 0, 0))
+
+
+class TestDerivedTrend:
+    def _refusal(self, flat, capsys) -> dict:
+        code, result = run(flat, capsys)
+        assert code == 2, result
+        return result["errors"][0]
+
+    def _recorded(self, flat, out_dir, capsys) -> list[dict]:
+        code, result = run(flat, capsys)
+        assert code == 0, result
+        return meta_of(out_dir)["checkpoints"]
+
+    @pytest.mark.parametrize("earlier,later,count,severity", [
+        (*DEEPEST_LAST, "falling", "rising"),
+        ((1, 0, 19), (5, 0, 0), "falling", "flat"),
+        ((0, 1, 10), (0, 2, 0), "falling", "flat"),
+        ((0, 3, 0), (1, 3, 4), "rising", "rising"),
+        ((2, 0, 0), (0, 0, 0), "falling", "falling"),
+        ((0, 0, 0), (0, 0, 1), "rising", "flat"),
+    ])
+    def test_ang_c1_the_trend_is_derived_from_the_two_rounds_of_the_window(
+        self, repo, acs_file, tmp_path, capsys, earlier, later, count, severity
+    ):
+        """The refusal is where the first window's trend shows, because no verdict over that
+        window lets a round record be written."""
+        rounds = [findings_at(earlier), findings_at(later)]
+        expected = trend_of(earlier, later, count, severity)
+        flat, _ = round_after(tmp_path, repo, acs_file, rounds)
+        assert self._refusal(flat, capsys)["trend"] == expected
+        if (earlier, later) == DEEPEST_LAST:
+            return
+        flat, out_dir = round_after(tmp_path, repo, acs_file, rounds,
+                                    checkpoints=[checkpoint_record()])
+        entry = {"after_round": 2, "verdict": CONTINUE, "trend": expected}
+        assert self._recorded(flat, out_dir, capsys) == [entry]
+        assert self._recorded(flat, out_dir, capsys) == [entry]
+
+    @pytest.mark.parametrize("uncounted", [
+        {**mechanical("old"), "provenance": "pre-existing"},
+        advisory("deep"),
+    ], ids=["pre-existing", "advisory"])
+    def test_ang_c1_an_old_or_an_advisory_finding_leaves_the_trend_unchanged(
+        self, repo, acs_file, tmp_path, capsys, uncounted
+    ):
+        """Either would turn both directions if it counted: each is a `breaks` finding added to a
+        round of one `polish`."""
+        flat, out_dir = round_after(
+            tmp_path, repo, acs_file, [findings_at((0, 0, 2)), [*findings_at((0, 0, 1)), uncounted]],
+            checkpoints=[checkpoint_record()])
+        [entry] = self._recorded(flat, out_dir, capsys)
+        assert entry["trend"] == trend_of((0, 0, 2), (0, 0, 1), "falling", "flat")
+
+    @pytest.mark.parametrize("halted,rounds,expected", [
+        (1, [[], findings_at((1, 0, 0))], trend_of((0, 0, 0), (1, 0, 0), "rising", "flat")),
+        (2, [findings_at((0, 2, 0)), findings_at((0, 0, 1))],
+         trend_of((0, 2, 0), (0, 0, 1), "falling", "falling")),
+    ], ids=["earlier-halted-empty", "later-halted-with-a-finding"])
+    def test_ang_c1_a_halted_round_counts_the_findings_it_reported(
+        self, repo, acs_file, tmp_path, capsys, halted, rounds, expected
+    ):
+        flat, out_dir = round_after(tmp_path, repo, acs_file, rounds, halted=halted,
+                                    checkpoints=[checkpoint_record()])
+        [entry] = self._recorded(flat, out_dir, capsys)
+        assert entry["trend"] == expected
+
+    def test_ang_c1_each_checkpoint_reads_its_own_two_rounds(self, repo, acs_file, tmp_path,
+                                                             capsys):
+        counts = [(3, 0, 0), (1, 0, 0), (0, 0, 1), (0, 0, 2)]
+        flat, out_dir = round_after(
+            tmp_path, repo, acs_file, [findings_at(each) for each in counts], cited=4,
+            checkpoints=[checkpoint_record(2), checkpoint_record(4)])
+        assert [entry["trend"] for entry in self._recorded(flat, out_dir, capsys)] == [
+            trend_of(counts[0], counts[1], "falling", "flat"),
+            trend_of(counts[2], counts[3], "rising", "flat", rounds=(3, 4)),
+        ]
+
+    def test_ang_c2_only_severity_rising_while_count_falls_forbids_continuation(
+        self, repo, acs_file, tmp_path, capsys
+    ):
+        """That shape is the deepest defect surfacing last. The same record continues over any
+        other window, and a terminating one is consumed over this one."""
+        record = checkpoint_record()
+        rounds = [findings_at(counts) for counts in DEEPEST_LAST]
+        flat, out_dir = round_after(tmp_path, repo, acs_file, rounds, checkpoints=[record])
+        error = self._refusal(flat, capsys)
+        assert error["code"] == "bad-checkpoint" and "severity rises" in error["message"]
+        assert not out_dir.exists()
+        flat, _ = round_after(tmp_path, repo, acs_file, rounds,
+                              checkpoints=[checkpoint_record(verdict=BOUNCE)])
+        assert self._refusal(flat, capsys)["code"] == "campaign-terminated"
+        for window in (((1, 0, 19), (5, 0, 0)), ((0, 3, 0), (1, 3, 4))):
+            flat, out_dir = round_after(tmp_path, repo, acs_file,
+                                        [findings_at(counts) for counts in window],
+                                        checkpoints=[record])
+            assert self._recorded(flat, out_dir, capsys)[0]["verdict"] == CONTINUE
+
+    @pytest.mark.parametrize("asserted", [
+        {}, {"trend": {"severity": "rising", "count": "falling"}},
+    ], ids=["no-trend", "forbidding-trend"])
+    def test_ang_c3_a_record_is_consumed_whatever_trend_it_states(self, repo, acs_file, tmp_path,
+                                                                  capsys, asserted):
+        record = checkpoint_record(**asserted)
+        assert ("trend" in record) == bool(asserted)
+        flat, out_dir = round_after(tmp_path, repo, acs_file,
+                                    [findings_at((0, 0, 1)), findings_at((0, 0, 1))],
+                                    checkpoints=[record])
+        [entry] = self._recorded(flat, out_dir, capsys)
+        assert entry["trend"] == trend_of((0, 0, 1), (0, 0, 1), "flat", "flat")
+
+    def test_ang_c3_an_asserted_trend_does_not_buy_a_continue_verdict(self, repo, acs_file,
+                                                                      tmp_path, capsys):
+        flat, _ = round_after(
+            tmp_path, repo, acs_file, [findings_at(counts) for counts in DEEPEST_LAST],
+            checkpoints=[checkpoint_record(trend={"severity": "falling", "count": "falling"})])
+        assert self._refusal(flat, capsys)["code"] == "bad-checkpoint"
+
+    def test_ang_c4_the_missing_checkpoint_refusal_carries_the_trend_emission_records(
+        self, repo, acs_file, tmp_path, capsys
+    ):
+        rounds = [findings_at((1, 0, 19)), findings_at((5, 0, 0))]
+        flat, _ = round_after(tmp_path, repo, acs_file, rounds)
+        error = self._refusal(flat, capsys)
+        assert error["code"] == "missing-checkpoint"
+        flat, out_dir = round_after(tmp_path, repo, acs_file, rounds,
+                                    checkpoints=[checkpoint_record()])
+        [entry] = self._recorded(flat, out_dir, capsys)
+        assert error["trend"] == entry["trend"]
 
 
 class TestPreconditions:

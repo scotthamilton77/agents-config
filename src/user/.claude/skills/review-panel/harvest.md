@@ -33,14 +33,20 @@ campaign looks clean justifies nothing, since clean-looking delta rounds are the
 sweep exists to compensate. A zero-seat decision with justification is the terminal record.
 
 **The checkpoint record** — due after every second consecutive non-clean round; the emitter
-refuses the next round without it. Dispatch a Fable-high trend analysis over the retained records
-— per-lens finding trends, fix history, severity direction — at the pin `contracts.json` holds
-under `pins.trend_checkpoint`. A dead run on it gets the one re-run the recommender's does, and
-a failure past that is a dispatch failure. That dispatch is standing-authorized;
-if the authorization is ever withdrawn, the checkpoint resolves as escalate-to-human.
-Record the returned verdict with the evidence it cites; record a dispatch failure as origin
-`dispatch-failure` carrying the escalation verdict — the machine fails toward the human, never
-toward silent continuation.
+refuses the next round without it. Emit that round once with no checkpoint record. The
+`missing-checkpoint` refusal carries a `trend`, which the emitter derives from the verdicts of the
+checkpoint's two rounds. It says whether the finding count and the worst severity are rising,
+falling or flat, and gives each round's count per level. It counts mechanical findings only, and
+leaves out those whose provenance is `pre-existing`. Hand that `trend` to a Fable-high trend
+analysis over the retained records — per-lens finding trends, fix history — dispatched at the pin
+`contracts.json` holds under `pins.trend_checkpoint`. A dead run on it gets the one re-run the
+recommender's does, and a failure past that is a dispatch failure. That dispatch is
+standing-authorized; if the authorization is ever withdrawn, the checkpoint resolves as
+escalate-to-human. Record the returned verdict with the evidence it cites; record a dispatch
+failure as origin `dispatch-failure` carrying the escalation verdict — the machine fails toward the
+human, never toward silent continuation. Then emit the round again with that record. The record
+states no trend, because the emitter reads only the one it derives. It refuses a continue verdict
+as `bad-checkpoint` when severity rises while count falls.
 
 A checkpoint fired by the circuit re-arm cap admits only the terminate verdicts — a continue
 verdict from one is invalid and resolves as escalate-to-human. Every terminate verdict, from any
