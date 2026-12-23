@@ -495,6 +495,14 @@ def load_prior_verdicts(
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise Refusal("bad-prior-verdict", f"cannot read prior verdict {path}: {exc}") from exc
         _validate_prior(document, path, schema)
+        if document.get("schema_version") != "4":
+            raise Refusal(
+                "bad-prior-verdict",
+                f"prior verdict {path} has schema_version {document.get('schema_version')!r}, and "
+                "this round's ledger reads the severity, location and provenance that only "
+                "version 4 requires of a finding; start the campaign again as a new claim at "
+                "round 1",
+            )
         if (document.get("artifact_class"), document.get("claim_id")) != (artifact_class, claim):
             raise Refusal(
                 "bad-prior-verdict",
