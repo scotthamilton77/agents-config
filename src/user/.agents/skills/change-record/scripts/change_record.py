@@ -46,10 +46,8 @@ review it skips on stderr.
 
 ``render`` fills one of the three template files from a record and writes the
 result to stdout, or to the file ``--output`` names. It lints first. A record
-it refuses gets the JSON result on stderr and nothing written. ``render body``
-warns on stderr when the body shows more words above its horizontal rule than
-a one-pager takes, and writes the body all the same. Exit 0 rendered, 1
-refused, 2 unreadable, unparseable or called wrongly.
+it refuses gets the JSON result on stderr and nothing written. Exit 0
+rendered, 1 refused, 2 unreadable, unparseable or called wrongly.
 
 ``publish`` posts a record on its pull request, which it reads and writes
 through ``gh``. It lints first. It then posts the record as a new comment and
@@ -120,13 +118,8 @@ SUBJECT_OPENING = re.compile(r"(?P<type>[^\s(:]*)(?:\((?P<component>[^)]*)\))?(?
 # The most characters a commit subject takes.
 SUBJECT_LIMIT = 100
 
-# The sections of a commit body, each with the fewest and the most sentences it takes.
-# The verification takes any number, because one decisive check can be one sentence.
-BODY_SECTIONS = {"why": (2, 3), "change": (3, 4), "verification": (1, None)}
-BODY_WORDS = (80, 150)
-
-# The fewest and the most words that the two prose lines of a reply hold between them.
-REPLY_WORDS = (40, 90)
+# The three sections of a commit body.
+BODY_SECTIONS = ("why", "change", "verification")
 
 # The fields a new record leaves empty that no rule about their content reads.
 # Each is a string, except the list of changes.
@@ -135,6 +128,7 @@ AUTHOR_FILLS = (
     "/pr/head_sha",
     "/work_item/gloss",
     "/work_item/slice",
+    "/summary",
     "/changes",
     "/commit/attribution/tool",
     "/commit/attribution/co_author",
@@ -208,11 +202,6 @@ LINE_END = re.compile(r"\r\n|\r|\n")
 # because Markdown reads the start of a line before it reads the span. A
 # backtick after a backslash is an escaped character and opens nothing.
 CODE_SPAN = re.compile(r"(?<![`\\])(`+)(?!`)[^\r\n]+?(?<!`)\1(?!`)")
-
-SENTENCE_END = re.compile(r"""[.!?]+["')\]]*(?:\s+|$)""")
-
-# Neither of these ends a sentence, and their full stops would otherwise be read as ends.
-MID_SENTENCE = re.compile(r"\b(?:e\.g|i\.e)\.", re.IGNORECASE)
 
 # The two fields that close with the work item's id in brackets.
 CLOSED_BY_AN_ID = frozenset({"/pr/title", "/commit/subject"})
@@ -348,8 +337,7 @@ def outside_code(text: str) -> str:
     """Return ``text`` with each code span replaced by a placeholder.
 
     A code span quotes a literal, so nothing in it is the author's own wording.
-    The placeholder holds a word, so a sentence that is only a code span still
-    counts as one, and it holds angle brackets, so it completes no phrase.
+    The placeholder holds angle brackets, so it completes no phrase.
     """
     return CODE_SPAN.sub("<code>", text)
 
@@ -369,28 +357,6 @@ def fence_openings(text: str) -> Iterator[str]:
 def holds_json_fence(text: str) -> bool:
     """Say whether any line of ``text`` opens a fenced block whose language is JSON."""
     return any(JSON_LANGUAGE.match(after) for after in fence_openings(text))
-
-
-def count_sentences(text: str) -> int:
-    """Count the sentences in ``text``.
-
-    A sentence ends at a full stop, a question mark or an exclamation mark that
-    is followed by a space or by the end of the text. A full stop inside a
-    number, a file name or a code span therefore ends nothing. An abbreviation
-    other than "e.g." and "i.e." does end a sentence when a space follows it,
-    so a text that leans on abbreviations counts long.
-    """
-    plain = MID_SENTENCE.sub("", outside_code(text))
-    return sum(1 for part in SENTENCE_END.split(plain) if re.search(r"\w", part))
-
-
-def count_words(text: str) -> int:
-    """Count the words in ``text``, a word being a run of characters with no space in it.
-
-    A number, a file name and a hyphenated compound each count as one word, as
-    they do for a word counter in a shell.
-    """
-    return len(text.split())
 
 
 def _strings(node: Any, path: str = "") -> Iterator[tuple[str, str]]:
@@ -683,11 +649,7 @@ def _commit_subject(record: dict[str, Any]) -> Iterator[dict[str, str]]:
 
 
 def _commit_body(record: dict[str, Any]) -> Iterator[dict[str, str]]:
-    """Report a commit body that is incomplete or out of range, and a missing body with no reason given.
-
-    The words of a body are counted only when all three sections are there,
-    because the total of an incomplete body says nothing about the finished one.
-    """
+    """Report a commit body that is incomplete or holds an empty section, and a missing body with no reason given."""
     commit = record["commit"]
     present = [name for name in BODY_SECTIONS if name in commit]
 
@@ -702,18 +664,11 @@ def _commit_body(record: dict[str, Any]) -> Iterator[dict[str, str]]:
         return
     if "trivial" in commit:
         yield broken("/trivial", "`trivial` stands in place of a body, and this message has a body as well")
-    for name, (fewest, most) in BODY_SECTIONS.items():
+    for name in BODY_SECTIONS:
         if name not in commit:
             yield broken(f"/{name}", "a body holds all three sections, and this one is missing")
-            continue
-        count = count_sentences(commit[name])
-        if count < fewest or (most is not None and count > most):
-            takes = "at least one" if most is None else f"{fewest} to {most}"
-            yield broken(f"/{name}", f"this section has {count} sentences, and it takes {takes}")
-    words = sum(count_words(commit[name]) for name in present)
-    low, high = BODY_WORDS
-    if len(present) == len(BODY_SECTIONS) and not low <= words <= high:
-        yield broken("", f"the three sections total {words} words, and a body takes {low} to {high}")
+        elif not commit[name].strip():
+            yield broken(f"/{name}", "this section is empty, and a body fills all three")
 
 
 def _groups_by_type(record: dict[str, Any]) -> Iterator[dict[str, str]]:
@@ -883,7 +838,7 @@ def _unfilled(record: dict[str, Any]) -> Iterator[dict[str, str]]:
 
     The schema lets these fields be empty so that a new record is valid
     before anyone has written in it. A rule about a field's content, such as
-    the summary's length, reports its own field when that field is empty.
+    the commit subject's form, reports its own field when that field is empty.
     """
     for path in AUTHOR_FILLS:
         value: Any = record
@@ -930,28 +885,14 @@ def _names_some_item(text: str, work_item_id: str) -> bool:
 
 
 def _replies(record: dict[str, Any]) -> Iterator[dict[str, str]]:
-    """Report each reply that is out of range, that lacks what its outcome calls for, or that carries campaign status.
-
-    A reply's words are those of its Change and Verification lines. The
-    labels, the outcome and the commit are not counted, because the author
-    does not write them.
-    """
+    """Report each reply with an empty Change line, that lacks what its outcome calls for, or that carries campaign status."""
     findings = {_identity(entry, "id"): entry for entry in record.get("campaign", {}).get("findings", [])}
     patterns = [_phrase_pattern(phrase) for phrase in load_phrases()["campaign_status"]]
-    low, high = REPLY_WORDS
     for index, reply in enumerate(record.get("replies", [])):
         path = f"/replies/{index}"
         text = f"{reply['change']} {reply['verification']}"
-        words = count_words(text)
-        if not low <= words <= high:
-            message = f"the Change and Verification lines hold {words} words between them, and a reply takes {low} to {high}"
-            yield _finding("reply", path, message)
-        sentences = count_sentences(reply["change"])
-        if sentences == 0:
+        if not reply["change"].strip():
             yield _finding("reply", f"{path}/change", "the Change line is empty; say what is different now")
-        elif sentences > 2:
-            message = f"the Change line has {sentences} sentences, and it takes one or two"
-            yield _finding("reply", f"{path}/change", message)
         if reply["outcome"] == "Deferred":
             item = findings.get(_identity(reply, "finding_id"), {}).get("work_item")
             if item and not _names_item(text, item):
@@ -1016,13 +957,6 @@ def _stale_stamps(record: dict[str, Any]) -> Iterator[dict[str, str]]:
             yield _finding("stale-stamp", f"/{group}/{key}", message)
 
 
-def _summary_length(record: dict[str, Any]) -> Iterator[dict[str, str]]:
-    """Report a summary that is shorter or longer than its template allows."""
-    count = count_sentences(record["summary"])
-    if not 3 <= count <= 5:
-        yield _finding("summary-length", "/summary", f"the summary has {count} sentences, and it takes three to five")
-
-
 def _commentary(record: dict[str, Any]) -> Iterator[dict[str, str]]:
     """Report each listed phrase of commentary about the document, in any text the author wrote."""
     patterns = {phrase: _phrase_pattern(phrase) for phrase in load_phrases()["document_commentary"]}
@@ -1056,7 +990,6 @@ RULES = (
     _unstated_emptiness,
     _none_beside_entries,
     _discovered_rows,
-    _summary_length,
     _commentary,
     _machine_content,
     _commit_subject,
@@ -2148,14 +2081,6 @@ WORD = re.compile(r"(?:" + CODE_SPAN.pattern + r"|\S)+")
 # The most columns a line of commit prose takes, which is the width a log is read at.
 WRAP_COLUMN = 72
 
-# The most words that the part of a body above its horizontal rule shows a reader.
-ONE_PAGER_WORDS = 400
-
-# A fold, from its opening tag to its closing one, and the horizontal rule that ends the one-pager.
-# A tag straight after a backtick is quoted in a code span, so it opens no fold.
-FOLD = re.compile(r"(?<!`)<details[\s>].*?</details>", re.DOTALL)
-ONE_PAGER_END = re.compile(r"^---$", re.MULTILINE)
-
 # A line that opens or closes a block of a template. An opening line may name
 # the values its path takes, after an equals sign and with commas between them.
 _SECTION = re.compile(r"\{\{([#/])([a-z_.]+)(?:=([a-z,]+))?\}\}")
@@ -2423,18 +2348,6 @@ def render_body(record: dict[str, Any], existing_body: str = "", comment_url: st
     return _fill(_template("pr-body.md"), view)
 
 
-def visible_words(body: str) -> list[str]:
-    """Return the words a reader sees in a body's one-pager without opening a fold.
-
-    The one-pager is the text above the first horizontal rule. A fold is left
-    out whole, its label included. A word is a run of characters with no space
-    in it that holds a letter or a digit. A table's pipes, a heading's marks
-    and a list's bullets hold neither, so they are not words.
-    """
-    one_pager = ONE_PAGER_END.split(FOLD.sub("", body), maxsplit=1)[0]
-    return [token for token in one_pager.split() if re.search(r"[^\W_]", token)]
-
-
 def _reply_entry(record: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
     """Return the one reply entry the arguments name, or raise ``Refusal`` when they name none or several."""
     wanted = {"finding_id": args.finding, "claim_id": args.claim, "artifact_class": args.artifact_class}
@@ -2486,15 +2399,6 @@ def _render(args: argparse.Namespace) -> int:
         args.output.write_bytes(text.encode("utf-8"))
     else:
         sys.stdout.buffer.write(text.encode("utf-8"))
-    shown = len(visible_words(text)) if args.artifact == "body" else 0
-    if shown > ONE_PAGER_WORDS:
-        # The body is written all the same, because lines a generator wrote
-        # count toward the bound and the author cannot shorten those.
-        said = (
-            f"warning: the body shows {shown} words above its horizontal rule, "
-            f"and a one-pager takes at most {ONE_PAGER_WORDS}; words inside a fold are not counted"
-        )
-        print(said, file=sys.stderr)
     return EXIT_VALID
 
 

@@ -465,8 +465,8 @@ class TestCrW5AppliedSections:
     def test_a_result_that_fails_lint_is_refused_with_the_lint_findings(self, desk: Desk):
         one_sentence = "A run that dies follows a fixed recovery sequence."
         assert one_sentence in EXAMPLE["summary"]
-        (finding,) = desk.refuse(desk.response({"/summary": one_sentence}))
-        assert (finding["code"], finding["path"]) == ("summary-length", "/summary")
+        (finding,) = desk.refuse(desk.response({"/summary": f"Note that {one_sentence[0].lower()}{one_sentence[1:]}"}))
+        assert (finding["code"], finding["path"]) == ("commentary", "/summary")
 
     @pytest.mark.parametrize(
         "render", [change_record.render_body, change_record.render_commit_message], ids=["body", "commit"]
