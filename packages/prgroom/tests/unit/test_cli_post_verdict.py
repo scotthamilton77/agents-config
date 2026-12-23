@@ -301,6 +301,31 @@ class TestARejectedVerdictCostsNoApiCall:
                 '"evidence": ""}]}',
                 id="a-finding-whose-evidence-and-claim-are-both-empty",
             ),
+            pytest.param(
+                '{"head_sha": "' + HEAD + '", "findings": [{"id": "f1", "claim": "c", '
+                '"location": "a.py:3"}]}',
+                id="a-location-written-as-prose",
+            ),
+            pytest.param(
+                '{"head_sha": "' + HEAD + '", "findings": [{"id": "f1", "claim": "c", '
+                '"location": {}}]}',
+                id="a-location-with-no-path",
+            ),
+            pytest.param(
+                '{"head_sha": "' + HEAD + '", "findings": [{"id": "f1", "claim": "c", '
+                '"location": {"path": 7}}]}',
+                id="a-location-with-a-numeric-path",
+            ),
+            pytest.param(
+                '{"head_sha": "' + HEAD + '", "findings": [{"id": "f1", "claim": "c", '
+                '"location": {"path": "a.py", "line": "3"}}]}',
+                id="a-location-with-its-line-as-text",
+            ),
+            pytest.param(
+                '{"head_sha": "' + HEAD + '", "findings": [{"id": "f1", "claim": "c", '
+                '"location": {"path": "a.py", "line": true}}]}',
+                id="a-location-with-a-boolean-line",
+            ),
         ],
     )
     def test_a_malformed_verdict_is_the_malformed_error(
@@ -585,11 +610,21 @@ def test_the_verb_builds_no_store_so_it_can_read_or_write_no_grooming_state(
         pytest.param([{"id": "f1", "evidence": f"{APP_PY}:3"}], 1, id="a-finding-with-evidence"),
         pytest.param([{"id": "f1", "claim": f"{APP_PY}:3"}], 1, id="a-finding-with-only-a-claim"),
         pytest.param([{"id": "f1", "claim": "nowhere"}], 0, id="a-finding-that-anchors-nothing"),
+        pytest.param(
+            [{"id": "f1", "claim": "nowhere", "location": {"path": APP_PY, "line": 3}}],
+            1,
+            id="a-finding-with-a-location",
+        ),
+        pytest.param(
+            [{"id": "f1", "claim": "nowhere", "location": {"path": APP_PY}}],
+            0,
+            id="a-finding-located-in-a-whole-file",
+        ),
         pytest.param([], 0, id="a-clean-verdict-with-no-findings"),
     ],
 )
 def test_a_verdict_holding_only_the_fields_this_verb_reads_is_accepted(
-    findings: list[dict[str, str]],
+    findings: list[dict[str, Any]],
     comments: int,
     workspace: tuple[Path, Path],
     monkeypatch: pytest.MonkeyPatch,
