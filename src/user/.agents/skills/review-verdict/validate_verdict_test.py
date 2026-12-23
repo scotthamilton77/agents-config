@@ -91,6 +91,25 @@ def mechanical_finding() -> dict[str, Any]:
     }
 
 
+def version_4_finding(**overrides: Any) -> dict[str, Any]:
+    """Return a mechanical finding with the three fields version 4 requires."""
+    return {
+        **mechanical_finding(),
+        "severity": "breaks",
+        "location": {"path": "src/parser.py", "line": 12},
+        "provenance": "introduced",
+        **overrides,
+    }
+
+
+def version_4_verdict(*findings: dict[str, Any]) -> dict[str, Any]:
+    doc = valid_verdict()
+    doc["schema_version"] = "4"
+    doc["verdict"] = "findings" if findings else "clean"
+    doc["findings"] = list(findings)
+    return doc
+
+
 def halt_failure(**overrides: Any) -> dict[str, Any]:
     entry = {
         "lens": "correctness",
@@ -502,13 +521,13 @@ class TestValidatorBehaviour:
 class TestWhatActuallyRanTheLens:
     """A lens entry records what ran it, so a later reader is not left with the invoker's memory."""
 
-    @pytest.mark.parametrize("version", ["1", "2", "4"])
-    def test_foreign_schema_version_is_rejected(self, version):
-        """Each version closed a shape the one before it left open, so the version string
-        is an exact match and not a floor."""
+    @pytest.mark.parametrize("version", ["1", "2", "5"])
+    def test_ang_v3_foreign_schema_version_is_rejected(self, version):
+        """The accepted versions are a closed set, so an older and a newer one are both refused."""
         doc = valid_verdict()
         doc["schema_version"] = version
-        assert not is_valid(doc)
+        errors = validator.validate_document(doc)["errors"]
+        assert [(err["code"], err["path"]) for err in errors] == [("schema", "/schema_version")]
 
     @pytest.mark.parametrize("field", ["vendor", "transport", "model"])
     def test_lens_entry_without_run_record_is_rejected(self, field):
@@ -618,6 +637,67 @@ class TestUnevidencedMechanicalDowngrade:
         doc["findings"] = [{"id": "f1", "lens": "correctness", "type": "advisory",
                             "ac": "A1", "claim": "c", "downgraded_from": "advisory"}]
         assert not is_valid(doc)
+
+
+class TestFindingSeverityLocationAndProvenance:
+    """A version 4 finding says how much it matters, where it is and whether the change wrote it."""
+
+    @pytest.mark.parametrize("overrides", [
+        {},
+        {"severity": "misleads"},
+        {"severity": "polish"},
+        {"location": {"path": "src/parser.py", "line": 1}},
+        {"location": {"path": "src/parser.py"}},
+        {"provenance": "pre-existing"},
+        {"provenance": "undetermined"},
+    ])
+    def test_ang_v1_well_formed_version_4_finding_validates(self, overrides):
+        doc = version_4_verdict(version_4_finding(**overrides))
+        assert validator.validate_document(doc) == {"valid": True}
+
+    @pytest.mark.parametrize("field", ["severity", "location", "provenance"])
+    def test_ang_v1_version_4_finding_missing_a_field_is_rejected(self, field):
+        """The second finding is the short one, so the rule reaches every finding."""
+        short = version_4_finding(id="f2")
+        del short[field]
+        errors = validator.validate_document(version_4_verdict(version_4_finding(), short))["errors"]
+        assert [(err["code"], err["path"]) for err in errors] == [("schema", "/findings/1")]
+        assert f"'{field}'" in errors[0]["message"]
+
+    @pytest.mark.parametrize(("overrides", "path", "named"), [
+        ({"severity": "important"}, "/severity", "important"),
+        ({"provenance": "unknown"}, "/provenance", "unknown"),
+        ({"location": {"line": 12}}, "/location", "'path'"),
+        ({"location": {"path": ""}}, "/location/path", "''"),
+        ({"location": {"path": " \t"}}, "/location/path", "does not match"),
+        ({"location": {"path": "src/parser.py", "line": 0}}, "/location/line", "0"),
+        ({"location": {"path": "src/parser.py", "line": 1.5}}, "/location/line", "1.5"),
+        ({"location": {"path": "src/parser.py", "line": "12"}}, "/location/line", "'12'"),
+        ({"location": {"path": "src/parser.py", "line": None}}, "/location/line", "None"),
+        ({"location": {"path": "src/parser.py", "end_line": 14}}, "/location", "'end_line'"),
+        ({"verification_vote": "CONFIRMED"}, "", "'verification_vote'"),
+    ])
+    def test_ang_v1_malformed_version_4_finding_is_rejected(self, overrides, path, named):
+        doc = version_4_verdict(version_4_finding(**overrides))
+        errors = validator.validate_document(doc)["errors"]
+        assert [(err["code"], err["path"]) for err in errors] == [("schema", f"/findings/0{path}")]
+        assert named in errors[0]["message"]
+
+    @pytest.mark.parametrize(("field", "values", "writer"), [
+        ("severity", ["breaks", "misleads", "polish"], "lens"),
+        ("location", ["path", "line"], "lens"),
+        ("provenance", ["introduced", "pre-existing", "undetermined"], "harvester"),
+    ])
+    def test_ang_v5_skill_body_states_each_field_its_values_and_its_writer(
+            self, field, values, writer):
+        body = (HERE / "SKILL.md").read_text(encoding="utf-8")
+        section = body.split("### Finding\n")[1].split("\n### ")[0]
+        rows = [line.strip("| ").split(" | ") for line in section.splitlines()
+                if line.startswith("|")]
+        stated = {row[0]: row[1:] for row in rows}
+        meaning, written_by = stated[f"`{field}`"]
+        assert [value for value in values if f"`{value}`" not in meaning] == []
+        assert written_by == f"the {writer}"
 
 
 class TestStaffingRecordReference:
@@ -1290,6 +1370,19 @@ class TestRoundStatus:
         doc = self.round_of(1, [self.advisory_finding(id="f0"), mechanical_finding()])
         result = self.status(doc)
         assert (result["complete"], result["terminal_clean"]) == (True, False)
+
+    def test_ang_v4_polish_pre_existing_mechanical_finding_still_blocks(self):
+        """Only the type blocks, so the mildest severity and an old origin change nothing."""
+        doc = version_4_verdict(version_4_finding(severity="polish", provenance="pre-existing"))
+        result = self.status(doc)
+        assert (result["complete"], result["terminal_clean"]) == (True, False)
+
+    def test_ang_v4_breaks_advisory_findings_do_not_block(self):
+        doc = version_4_verdict(
+            version_4_finding(type="advisory"), version_4_finding(type="advisory", id="f2")
+        )
+        result = self.status(doc)
+        assert (result["complete"], result["terminal_clean"]) == (True, True)
 
     def test_round_passing_all_five_checks_with_staffing_leaves_nothing_uncompared(self):
         prior = self.round_of(1, [mechanical_finding(), self.advisory_finding(id="f2")])

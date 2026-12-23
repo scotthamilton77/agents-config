@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agents.local/schemas/review-verdict/3",
+  "$id": "https://agents.local/schemas/review-verdict/4",
   "title": "Review verdict",
   "description": "Typed result of one code-review round, keyed to the git head SHA it reviewed.",
   "type": "object",
@@ -21,7 +21,8 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "3"
+      "enum": ["3", "4"],
+      "description": "Version of this contract. Version 4 requires a severity, a location and a provenance on every finding. Version 3 requires none of them, so an envelope posted under it stays readable."
     },
     "artifact_class": {
       "type": "string",
@@ -151,7 +152,7 @@
               "required": ["evidence", "work_item"],
               "properties": {"evidence": {"type": "string", "pattern": "\\S"}}
             },
-            "description": "A transfer moves a finding out of the campaign, so it carries both halves of the claim it rests on: evidence holding the provenance basis that the defect predates the change, and the work item now accountable for it. Either half alone lets a live defect leave the campaign unowned."
+            "description": "A transfer moves a finding out of the campaign, so it carries both evidence and a work item. The finding's recorded provenance is the basis that the defect predates the change. The evidence states why the criteria do not require this change to fix it, and the work item is now accountable for it. Either half alone lets a live defect leave the campaign unowned."
           }
         ]
       },
@@ -239,6 +240,32 @@
           "ac": {"type": "string", "pattern": "\\S"},
           "claim": {"type": "string", "pattern": "\\S"},
           "evidence": {"type": "string"},
+          "severity": {
+            "enum": ["breaks", "misleads", "polish"],
+            "description": "The consequence of leaving the finding unfixed, as the lens judged it. It orders findings and never decides whether one blocks."
+          },
+          "location": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "File the defect is in, relative to the repository root as git names it."
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Line in that file at the reviewed head. Absent when the finding is about the whole file."
+              }
+            },
+            "description": "Where the lens placed the defect. A defect that spans files names the line a fixer changes first, and its evidence names the others."
+          },
+          "provenance": {
+            "enum": ["introduced", "pre-existing", "undetermined"],
+            "description": "Whether the change wrote the defect, as the harvester read it from the repository against base_sha. It never decides whether the finding blocks."
+          },
           "downgraded_from": {
             "const": "mechanical",
             "description": "Present only on an advisory the harvester demoted because the lens marked it mechanical and supplied no evidence."
@@ -261,6 +288,14 @@
     }
   },
   "allOf": [
+    {
+      "if": {"properties": {"schema_version": {"const": "4"}}, "required": ["schema_version"]},
+      "then": {
+        "properties": {
+          "findings": {"items": {"required": ["severity", "location", "provenance"]}}
+        }
+      }
+    },
     {
       "if": {"properties": {"verdict": {"const": "findings"}}, "required": ["verdict"]},
       "then": {"properties": {"findings": {"minItems": 1}}}
