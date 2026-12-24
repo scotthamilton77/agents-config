@@ -1,0 +1,6 @@
+- C1: `slotbook hold` keeps a slot in view until the instant `--until` names, which is later than now and no later than the start of the slot. A hold over a booking is refused.
+- C2: A hold does not stop anyone from booking its slot. `slotbook book` then prints whose hold it booked over, with the hold's id.
+- C3: `slotbook confirm` turns a hold into a booking with the same id. It is refused when the slot has been booked since, or when the id names a booking.
+- C4: A hold is gone from the moment it expires.
+- C5: `slotbook free` leaves out held time as it leaves out booked time.
+- C6: Nothing else about booking changes.

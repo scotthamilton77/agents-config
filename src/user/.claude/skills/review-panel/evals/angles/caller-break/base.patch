@@ -1,0 +1,440 @@
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..211ae9f
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,18 @@
++# slotbook
++
++Books meeting rooms. Bookings live in one JSON file.
++
++    slotbook book atrium 2026-04-06T09:00Z 2026-04-06T10:00Z "Design review" --by ana
++    slotbook weekly atrium 2026-04-06T13:00Z 2026-04-06T13:30Z "Stand-up" 8 --by ana
++    slotbook free atrium 2026-04-06
++    slotbook cancel b-12
++
++Two bookings of one room never overlap. A booking may start at the moment another
++ends.
++
++`weekly` books the same slot once a week for the number of weeks given. A week whose
++slot is already taken is left out and listed, and the other weeks are still booked.
++
++`free` prints the gaps between 08:00 and 18:00 UTC on a day.
++
++The file is `slotbook.json` in the current directory, or the path in `SLOTBOOK_FILE`.
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000..3ea0402
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1,9 @@
++{
++  "name": "slotbook",
++  "version": "1.4.0",
++  "description": "Meeting room bookings kept in one JSON file",
++  "type": "module",
++  "bin": { "slotbook": "src/cli.js" },
++  "scripts": { "test": "node --test" },
++  "engines": { "node": ">=20" }
++}
+diff --git a/src/availability.js b/src/availability.js
+new file mode 100644
+index 0000000..e3bde42
+--- /dev/null
++++ b/src/availability.js
+@@ -0,0 +1,20 @@
++import { MINUTE, parseInstant } from "./time.js";
++
++const OPENS = 8 * 60 * MINUTE;
++const CLOSES = 18 * 60 * MINUTE;
++
++/** The gaps in a room's bookings on one day, within opening hours. */
++export function freeSlots(store, room, day) {
++  const midnight = parseInstant(`${day}T00:00Z`);
++  const closes = midnight + CLOSES;
++  let cursor = midnight + OPENS;
++  const free = [];
++  for (const booking of store.forRoom(room)) {
++    if (booking.end <= cursor) continue;
++    if (booking.start >= closes) break;
++    if (booking.start > cursor) free.push({ start: cursor, end: booking.start });
++    cursor = booking.end;
++  }
++  if (cursor < closes) free.push({ start: cursor, end: closes });
++  return free;
++}
+diff --git a/src/book.js b/src/book.js
+new file mode 100644
+index 0000000..962056e
+--- /dev/null
++++ b/src/book.js
+@@ -0,0 +1,16 @@
++import { findConflicts } from "./conflicts.js";
++import { BookingError, ConflictError } from "./errors.js";
++import { DAY } from "./time.js";
++
++export function checkSlot({ start, end }) {
++  if (end <= start) throw new BookingError("a booking ends after it starts");
++  if (end - start > DAY) throw new BookingError("a booking lasts a day at most");
++}
++
++/** Book one slot, or throw ConflictError naming what holds it. */
++export function bookRoom(store, { room, start, end, title, by }) {
++  checkSlot({ start, end });
++  const conflicts = findConflicts(store.forRoom(room), { start, end });
++  if (conflicts.length > 0) throw new ConflictError(conflicts);
++  return store.add({ room, start, end, title, by });
++}
+diff --git a/src/cli.js b/src/cli.js
+new file mode 100644
+index 0000000..97c7c07
+--- /dev/null
++++ b/src/cli.js
+@@ -0,0 +1,64 @@
++#!/usr/bin/env node
++import { realpathSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++import { parseArgs } from "node:util";
++
++import { freeSlots } from "./availability.js";
++import { bookRoom } from "./book.js";
++import { BookingError } from "./errors.js";
++import { BookingStore } from "./store.js";
++import { formatInstant, parseInstant } from "./time.js";
++import { bookWeekly } from "./weekly.js";
++
++const USAGE = "usage: slotbook book|weekly|free|cancel ...";
++
++function request([room, start, end, title], by) {
++  return { room, start: parseInstant(start), end: parseInstant(end), title, by };
++}
++
++function span({ start, end }) {
++  return `${formatInstant(start)} to ${formatInstant(end)}`;
++}
++
++/** Run one command against a store and return the lines to print. */
++export function run(argv, store) {
++  const { values, positionals } = parseArgs({
++    args: argv,
++    allowPositionals: true,
++    options: { by: { type: "string", default: "unknown" } },
++  });
++  const [command, ...rest] = positionals;
++  switch (command) {
++    case "book": {
++      const booking = bookRoom(store, request(rest, values.by));
++      return [`booked ${booking.id}: ${booking.room}, ${span(booking)}`];
++    }
++    case "weekly": {
++      const { booked, skipped } = bookWeekly(store, request(rest, values.by), Number(rest[4]));
++      return [
++        ...booked.map((booking) => `booked ${booking.id}: ${booking.room}, ${span(booking)}`),
++        ...skipped.map((start) => `left out ${formatInstant(start)}: the room is taken`),
++      ];
++    }
++    case "free":
++      return freeSlots(store, rest[0], rest[1]).map(span);
++    case "cancel":
++      return [`cancelled ${store.remove(rest[0]).id}`];
++    default:
++      throw new BookingError(USAGE);
++  }
++}
++
++function main() {
++  const store = new BookingStore(process.env.SLOTBOOK_FILE ?? "slotbook.json");
++  try {
++    for (const line of run(process.argv.slice(2), store)) console.log(line);
++    store.save();
++  } catch (error) {
++    if (!(error instanceof BookingError || error instanceof RangeError)) throw error;
++    console.error(`slotbook: ${error.message}`);
++    process.exitCode = 1;
++  }
++}
++
++if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+diff --git a/src/conflicts.js b/src/conflicts.js
+new file mode 100644
+index 0000000..2b4c399
+--- /dev/null
++++ b/src/conflicts.js
+@@ -0,0 +1,11 @@
++import { overlaps } from "./time.js";
++
++/**
++ * The bookings a slot would collide with, earliest first.
++ *
++ * @param {Array<{id: string, start: number, end: number}>} bookings one room's bookings
++ * @param {{start: number, end: number}} slot
++ */
++export function findConflicts(bookings, slot) {
++  return bookings.filter((booking) => overlaps(booking, slot));
++}
+diff --git a/src/errors.js b/src/errors.js
+new file mode 100644
+index 0000000..fd5a61d
+--- /dev/null
++++ b/src/errors.js
+@@ -0,0 +1,20 @@
++export class BookingError extends Error {
++  constructor(message) {
++    super(message);
++    this.name = new.target.name;
++  }
++}
++
++export class ConflictError extends BookingError {
++  constructor(conflicts) {
++    const first = conflicts[0];
++    super(`the room is taken by ${first.id} (${first.title})`);
++    this.conflicts = conflicts;
++  }
++}
++
++export class UnknownBookingError extends BookingError {
++  constructor(id) {
++    super(`there is no booking ${id}`);
++  }
++}
+diff --git a/src/store.js b/src/store.js
+new file mode 100644
+index 0000000..044606a
+--- /dev/null
++++ b/src/store.js
+@@ -0,0 +1,47 @@
++import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
++
++import { UnknownBookingError } from "./errors.js";
++
++/** Bookings by id, kept in memory and written to one JSON file when it has a path. */
++export class BookingStore {
++  #path;
++  #bookings = new Map();
++  #next = 1;
++
++  constructor(path = null) {
++    this.#path = path;
++    if (path && existsSync(path)) {
++      const saved = JSON.parse(readFileSync(path, "utf8"));
++      this.#next = saved.next;
++      for (const booking of saved.bookings) this.#bookings.set(booking.id, booking);
++    }
++  }
++
++  /** A room's bookings, earliest first. */
++  forRoom(room) {
++    return [...this.#bookings.values()]
++      .filter((booking) => booking.room === room)
++      .sort((a, b) => a.start - b.start);
++  }
++
++  add(fields) {
++    const booking = { id: `b-${this.#next}`, ...fields };
++    this.#next += 1;
++    this.#bookings.set(booking.id, booking);
++    return booking;
++  }
++
++  remove(id) {
++    const booking = this.#bookings.get(id);
++    if (!booking) throw new UnknownBookingError(id);
++    this.#bookings.delete(id);
++    return booking;
++  }
++
++  save() {
++    if (!this.#path) return;
++    const body = { next: this.#next, bookings: [...this.#bookings.values()] };
++    writeFileSync(`${this.#path}.tmp`, `${JSON.stringify(body, null, 2)}\n`);
++    renameSync(`${this.#path}.tmp`, this.#path);
++  }
++}
+diff --git a/src/time.js b/src/time.js
+new file mode 100644
+index 0000000..b3434a1
+--- /dev/null
++++ b/src/time.js
+@@ -0,0 +1,19 @@
++// Instants are ISO 8601 strings at the edges and epoch milliseconds inside.
++
++export const MINUTE = 60_000;
++export const DAY = 24 * 60 * MINUTE;
++
++export function parseInstant(text) {
++  const value = Date.parse(text);
++  if (Number.isNaN(value)) throw new RangeError(`not an instant: ${text}`);
++  return value;
++}
++
++export function formatInstant(value) {
++  return new Date(value).toISOString().replace(/:\d\d\.\d{3}Z$/, "Z");
++}
++
++/** Whether two half-open intervals share any time. Touching ends do not overlap. */
++export function overlaps(a, b) {
++  return a.start < b.end && b.start < a.end;
++}
+diff --git a/src/weekly.js b/src/weekly.js
+new file mode 100644
+index 0000000..c04eda2
+--- /dev/null
++++ b/src/weekly.js
+@@ -0,0 +1,31 @@
++import { checkSlot } from "./book.js";
++import { findConflicts } from "./conflicts.js";
++import { BookingError } from "./errors.js";
++import { DAY } from "./time.js";
++
++const MAX_WEEKS = 52;
++
++/**
++ * Book the same slot once a week. A week whose slot is taken is left out.
++ *
++ * @returns {{booked: object[], skipped: number[]}} the bookings made, and the start of
++ *   each week left out
++ */
++export function bookWeekly(store, { room, start, end, title, by }, weeks) {
++  if (!Number.isInteger(weeks) || weeks < 1 || weeks > MAX_WEEKS) {
++    throw new BookingError(`a weekly booking runs for 1 to ${MAX_WEEKS} weeks`);
++  }
++  checkSlot({ start, end });
++  const booked = [];
++  const skipped = [];
++  for (let week = 0; week < weeks; week += 1) {
++    const offset = week * 7 * DAY;
++    const slot = { start: start + offset, end: end + offset };
++    if (findConflicts(store.forRoom(room), slot).length > 0) {
++      skipped.push(slot.start);
++      continue;
++    }
++    booked.push(store.add({ room, ...slot, title, by }));
++  }
++  return { booked, skipped };
++}
+diff --git a/test/book.test.js b/test/book.test.js
+new file mode 100644
+index 0000000..074c6ec
+--- /dev/null
++++ b/test/book.test.js
+@@ -0,0 +1,38 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { bookRoom } from "../src/book.js";
++import { BookingError, ConflictError } from "../src/errors.js";
++import { BookingStore } from "../src/store.js";
++import { parseInstant } from "../src/time.js";
++
++const at = (clock) => parseInstant(`2026-04-06T${clock}Z`);
++const ask = (start, end, more = {}) => ({
++  room: "atrium", start: at(start), end: at(end), title: "Review", by: "ana", ...more,
++});
++
++test("a booking may start when another ends", () => {
++  const store = new BookingStore();
++  bookRoom(store, ask("09:00", "10:00"));
++  assert.equal(bookRoom(store, ask("10:00", "11:00")).id, "b-2");
++});
++
++test("an overlapping booking is refused and names what holds the room", () => {
++  const store = new BookingStore();
++  const held = bookRoom(store, ask("09:00", "10:00"));
++  assert.throws(
++    () => bookRoom(store, ask("09:30", "10:30")),
++    (error) => error instanceof ConflictError && error.conflicts[0] === held,
++  );
++  assert.equal(store.forRoom("atrium").length, 1);
++});
++
++test("another room is not a conflict", () => {
++  const store = new BookingStore();
++  bookRoom(store, ask("09:00", "10:00"));
++  assert.ok(bookRoom(store, ask("09:00", "10:00", { room: "annex" })));
++});
++
++test("a booking that ends before it starts is refused", () => {
++  assert.throws(() => bookRoom(new BookingStore(), ask("10:00", "09:00")), BookingError);
++});
+diff --git a/test/cli.test.js b/test/cli.test.js
+new file mode 100644
+index 0000000..485d4ae
+--- /dev/null
++++ b/test/cli.test.js
+@@ -0,0 +1,37 @@
++import assert from "node:assert/strict";
++import { mkdtempSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++
++import { run } from "../src/cli.js";
++import { BookingStore } from "../src/store.js";
++
++const BOOK = ["book", "atrium", "2026-04-06T09:00Z", "2026-04-06T10:00Z", "Review", "--by", "ana"];
++
++test("book, free and cancel", () => {
++  const store = new BookingStore();
++  assert.deepEqual(run(BOOK, store), [
++    "booked b-1: atrium, 2026-04-06T09:00Z to 2026-04-06T10:00Z",
++  ]);
++  assert.deepEqual(run(["free", "atrium", "2026-04-06"], store), [
++    "2026-04-06T08:00Z to 2026-04-06T09:00Z",
++    "2026-04-06T10:00Z to 2026-04-06T18:00Z",
++  ]);
++  assert.deepEqual(run(["cancel", "b-1"], store), ["cancelled b-1"]);
++  assert.deepEqual(store.forRoom("atrium"), []);
++});
++
++test("bookings survive a reload and ids are not reused", () => {
++  const folder = mkdtempSync(join(tmpdir(), "slotbook-"));
++  try {
++    const path = join(folder, "slotbook.json");
++    const store = new BookingStore(path);
++    run(BOOK, store);
++    run(["cancel", "b-1"], store);
++    store.save();
++    assert.match(run(BOOK, new BookingStore(path))[0], /^booked b-2:/);
++  } finally {
++    rmSync(folder, { recursive: true });
++  }
++});
+diff --git a/test/weekly.test.js b/test/weekly.test.js
+new file mode 100644
+index 0000000..03d18b2
+--- /dev/null
++++ b/test/weekly.test.js
+@@ -0,0 +1,32 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { BookingError } from "../src/errors.js";
++import { BookingStore } from "../src/store.js";
++import { formatInstant, parseInstant } from "../src/time.js";
++import { bookWeekly } from "../src/weekly.js";
++
++const request = {
++  room: "atrium",
++  start: parseInstant("2026-04-06T13:00Z"),
++  end: parseInstant("2026-04-06T13:30Z"),
++  title: "Stand-up",
++  by: "ana",
++};
++
++test("books the slot once a week", () => {
++  const store = new BookingStore();
++  const { booked, skipped } = bookWeekly(store, request, 3);
++  assert.deepEqual(
++    booked.map((booking) => formatInstant(booking.start)),
++    ["2026-04-06T13:00Z", "2026-04-13T13:00Z", "2026-04-20T13:00Z"],
++  );
++  assert.deepEqual(skipped, []);
++  assert.equal(store.forRoom("atrium").length, 3);
++});
++
++test("refuses a number of weeks outside its range", () => {
++  for (const weeks of [0, 53, 1.5, Number.NaN]) {
++    assert.throws(() => bookWeekly(new BookingStore(), request, weeks), BookingError);
++  }
++});

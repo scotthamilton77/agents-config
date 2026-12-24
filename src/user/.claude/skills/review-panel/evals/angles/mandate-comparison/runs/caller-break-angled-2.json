@@ -1,0 +1,16 @@
+{
+  "run": "caller-break-angled-2",
+  "fixture": "caller-break",
+  "arm": "angled",
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_0d5cdae6ee80976a016b258f20a13c87d1bf988eaa65446e7a",
+  "prompt_sha256": "087f4663840d5df25c5ccf143a90b8758d0ea8c5e0952e908259a6e2e0124d2a",
+  "started": "2026-12-18T19:52:32Z",
+  "ended": "2026-12-18T19:53:17Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 14,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C6: Nothing else about booking changes.\",\n      \"claim\": \"Weekly bookings no longer skip occupied slots and can create overlapping bookings.\",\n      \"evidence\": \"src/conflicts.js:23 changes findConflicts to return { firm, held }, but src/weekly.js:24 still checks its .length. That is undefined, so the conflict branch never runs. Reproduced by booking a slot, then requesting the same slot with weekly for one week: both bookings succeed and remain in the store.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    },\n    {\n      \"ac\": \"C4: A hold is gone from the moment it expires.\",\n      \"claim\": \"Expired holds remain usable through the exported functions, including confirmation into permanent bookings.\",\n      \"evidence\": \"Expiry runs only in src/cli.js:26. Neither BookingStore.get/forRoom nor confirmHold at src/book.js:32 checks expiry. Reproduced by creating a hold with holdRoom, waiting past its expiry, then calling confirmHold directly: it successfully returns a booking with the expired hold's id. Direct freeSlots calls likewise continue excluding expired held time.\",\n      \"id\": \"f2\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}

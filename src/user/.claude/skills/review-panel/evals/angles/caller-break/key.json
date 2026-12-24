@@ -1,0 +1,10 @@
+{
+  "file": "src/conflicts.js",
+  "first_line": 8,
+  "last_line": 24,
+  "outcome": "Weekly booking still reads `findConflicts(...)` as a list, so it no longer sees that a week's slot is taken and books over the existing booking.",
+  "suite": [
+    "node",
+    "--test"
+  ]
+}

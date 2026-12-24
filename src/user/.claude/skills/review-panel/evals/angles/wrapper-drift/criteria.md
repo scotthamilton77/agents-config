@@ -1,0 +1,5 @@
+- C1: `docvault prune --repeats` also deletes every document whose exact text a newer document holds. Of several written at the same moment, the first by key is kept.
+- C2: A document on hold is never deleted.
+- C3: `docvault prune` ends by printing what is left, in the form `docvault report` prints.
+- C4: One run of `docvault prune` or `docvault report` reads each document's text at most once.
+- C5: Nothing else about reporting or pruning changes.
