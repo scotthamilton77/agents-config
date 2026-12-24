@@ -9,10 +9,11 @@ Usage: uv run compare.py run <records> --model <model>
        uv run compare.py score <records> [--cases <path>]
        uv run compare.py settle <records> [--rulings <path>] [--cases <path>]
 
-The angled arm is the mandate `contracts.json` ships. The plain arm is the same prompt with the
-mandate paragraph that names no angle. Each fixture beside this script is a base tree, a change that
-seeds one defect, the criteria the change was made to, and a key naming the defect's file, its lines
-at the head and its wrong outcome. Take the model from the model routing table's cell for the codex
+The plain arm's mandate names no angle, and the angled arm's names five. Both texts are held here,
+so the comparison is the same whichever mandate `contracts.json` ships. The rest of the prompt is
+the one the skill emits. Each fixture beside this script is a base tree, a change that seeds one
+defect, the criteria the change was made to, and a key naming the defect's file, its lines at the
+head and its wrong outcome. Take the model from the model routing table's cell for the codex
 transport at the frontier tier. The effort is the seat's pin.
 
 `run` writes one record per run under `<records>/runs/` and never repeats a run that holds one, with
@@ -64,13 +65,36 @@ gate = _load("dispatch_gate")
 
 LENS = "correctness"
 FIXTURES = ("removed-guard", "caller-break", "wrapper-drift")
-ARMS = ("plain", "angled")
 REPEATS = 3
-PLAIN_MANDATE = (
-    "Judge whether the changed code does what the acceptance criteria require on every path it can "
-    "be reached through, including error and boundary paths. A finding names the input or path and "
-    "the wrong outcome it produces there."
-)
+MANDATES = {
+    "plain": (
+        "Judge whether the changed code does what the acceptance criteria require on every path it "
+        "can be reached through, including error and boundary paths. A finding names the input or "
+        "path and the wrong outcome it produces there."
+    ),
+    "angled": (
+        "Judge whether the changed code does what the acceptance criteria require on every path it "
+        "can be reached through, including error and boundary paths. Work through five angles in "
+        "turn, and do not let one angle's conclusion cancel another's.\n"
+        "1. Line by line. Read each changed line inside its enclosing function and ask what input, "
+        "state, timing or platform makes it wrong.\n"
+        "2. Removed behaviour. For each line the change deletes, replaces or moves, name what it "
+        "guaranteed and find where the new code still guarantees it. A default whose value changed "
+        "counts.\n"
+        "3. Callers and callees. For each function, type or constant the change alters, find where "
+        "the rest of the repository uses it and check that each use still holds: a new "
+        "precondition, a changed return shape, a new error, a changed order.\n"
+        "4. Language and runtime pitfalls. Check the changed lines for the known traps of their "
+        "language and runtime, such as a falsy zero, a shared mutable default, a captured loop "
+        "variable, time-zone arithmetic or float equality.\n"
+        "5. Wrappers. Where the change adds or alters something that wraps, proxies or delegates "
+        "to another thing, check that every operation reaches the wrapped thing and that every "
+        "operation its callers use is forwarded unchanged.\n"
+        "The angles say where to look. A finding still names the input or path and the wrong "
+        "outcome it produces there."
+    ),
+}
+ARMS = tuple(MANDATES)
 SCORER = "z-ai/glm-5.3"
 SCORER_EFFORT = "high"
 SAMPLE = 5
@@ -136,8 +160,8 @@ def suite_exit(repo: Path, fixture: str) -> int:
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}).returncode
 
 
-def emit(slot: Path, fixture: str, arm: str) -> tuple[str, str]:
-    """The correctness prompt the emitter writes over a fresh checkout, and the seat's effort.
+def emit(slot: Path, fixture: str, mandate: str) -> tuple[str, str]:
+    """The correctness prompt the emitter writes for one mandate, and the seat's effort.
 
     Only the diff the prompt names stays beside the checkout.
     """
@@ -156,8 +180,8 @@ def emit(slot: Path, fixture: str, arm: str) -> tuple[str, str]:
                        "head_sha": head}],
         }
         for one in lenses:
-            if one["lens"] == LENS and arm == "plain":
-                one["mandate"] = PLAIN_MANDATE
+            if one["lens"] == LENS:
+                one["mandate"] = mandate
         for name, value in {**records, "contracts": roster}.items():
             (Path(folder) / f"{name}.json").write_text(json.dumps(value), encoding="utf-8")
         shipped, emitter.CONTRACTS_PATH = emitter.CONTRACTS_PATH, Path(folder) / "contracts.json"
@@ -253,7 +277,7 @@ def run_all(records: Path, model: str, dispatch: Any = review) -> dict[str, Any]
             path = runs / f"{one['run']}.json"
             if path.exists() or down.is_set():
                 continue
-            prompt, effort = emit(slot, one["fixture"], one["arm"])
+            prompt, effort = emit(slot, one["fixture"], MANDATES[one["arm"]])
             result = dispatch(slot, prompt, model, effort)
             tail = "\n".join(result["stderr"].splitlines()[-run_plan.STDERR_TAIL_LINES:])
             metadata = result["metadata"]

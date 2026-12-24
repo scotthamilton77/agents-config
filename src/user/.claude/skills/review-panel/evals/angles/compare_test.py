@@ -11,6 +11,7 @@ Run: uv run compare_test.py
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -48,7 +49,9 @@ def committed(monkeypatch):
 @pytest.fixture
 def prompted(monkeypatch):
     """Skip building a checkout, for the tests that are not about the prompt."""
-    monkeypatch.setattr(compare, "emit", lambda slot, fixture, arm: (f"{fixture} {arm}", "high"))
+    arms = {text: arm for arm, text in compare.MANDATES.items()}
+    monkeypatch.setattr(compare, "emit", lambda slot, fixture, mandate: (
+        f"{fixture} {arms[mandate]}", "high"))
 
 
 class TestFixtures:
@@ -73,23 +76,65 @@ class TestFixtures:
     @pytest.mark.parametrize("fixture", compare.FIXTURES)
     def test_ang_a2_the_arms_prompts_differ_only_in_the_mandate(self, tmp_path, fixture):
         slot = tmp_path / "slot"
-        angled, effort = compare.emit(slot, fixture, "angled")
-        plain, _ = compare.emit(slot, fixture, "plain")
-        shipped = compare.emitter.load_contracts()["classes"]["typed-code"]["lenses"][0]["mandate"]
-        assert shipped != compare.PLAIN_MANDATE and angled.count(shipped) == 1
-        assert plain == angled.replace(shipped, compare.PLAIN_MANDATE)
+        angled, effort = compare.emit(slot, fixture, compare.MANDATES["angled"])
+        plain, _ = compare.emit(slot, fixture, compare.MANDATES["plain"])
+        assert plain != angled and angled.count(compare.MANDATES["angled"]) == 1
+        assert plain == angled.replace(compare.MANDATES["angled"], compare.MANDATES["plain"])
         assert effort == "high"
         assert sorted(path.name for path in slot.iterdir()) == ["repo", "round"]
         assert [path.name for path in (slot / "round").iterdir()] == ["correctness.diff"]
 
     @pytest.mark.parametrize("fixture", compare.FIXTURES)
     def test_nothing_a_reviewer_reads_names_the_fixture_or_its_outcome(self, tmp_path, fixture):
-        prompt, _ = compare.emit(tmp_path / "slot", fixture, "angled")
+        prompt, _ = compare.emit(tmp_path / "slot", fixture, compare.MANDATES["angled"])
         outcome = compare.key_of(fixture)["outcome"]
         texts = [prompt, *(path.read_text(encoding="utf-8")
                            for path in (tmp_path / "slot" / "repo").rglob("*")
                            if path.is_file() and ".git" not in path.parts)]
         assert not [one for one in texts if fixture in one or outcome in one]
+
+
+class TestMandates:
+    @pytest.mark.parametrize("arm", compare.ARMS)
+    def test_ang_a2_an_arm_reads_its_own_mandate_whatever_the_skill_ships(
+        self, tmp_path, monkeypatch, arm
+    ):
+        """The skill's mandate can change after a comparison, and a rerun still compares the same
+        two texts."""
+        contracts = json.loads(compare.emitter.CONTRACTS_PATH.read_text(encoding="utf-8"))
+        for one in contracts["classes"]["typed-code"]["lenses"]:
+            if one["lens"] == compare.LENS:
+                one["mandate"] = "Some later mandate."
+        later = tmp_path / "contracts.json"
+        later.write_text(json.dumps(contracts), encoding="utf-8")
+        before, _ = compare.emit(tmp_path / "slot", "removed-guard", compare.MANDATES[arm])
+        monkeypatch.setattr(compare.emitter, "CONTRACTS_PATH", later)
+        after, _ = compare.emit(tmp_path / "slot", "removed-guard", compare.MANDATES[arm])
+        assert compare.MANDATES[arm] in after and "Some later mandate." not in after
+        assert after == before
+        assert compare.emitter.CONTRACTS_PATH == later
+
+    def test_the_angled_mandate_adds_five_numbered_angles_to_the_plain_one(self):
+        plain, angled = (compare.MANDATES[arm] for arm in ("plain", "angled"))
+        lines = angled.splitlines()
+        assert [line.split(". ")[1] for line in lines[1:-1]] == [
+            "Line by line", "Removed behaviour", "Callers and callees",
+            "Language and runtime pitfalls", "Wrappers"]
+        opening, ending = plain.split(" A finding names ")
+        assert lines[0].startswith(opening) and lines[-1].endswith(
+            f" A finding still names {ending}")
+
+    def test_each_run_is_given_the_mandate_of_its_arm(self, tmp_path, committed, monkeypatch):
+        monkeypatch.setattr(compare, "emit", lambda slot, fixture, mandate: (mandate, "high"))
+        given = []
+
+        def dispatch(slot, prompt, model, effort):
+            given.append(prompt)
+            return result(report())
+
+        compare.run_all(tmp_path, "m", dispatch)
+        assert {arm: given.count(text) for arm, text in compare.MANDATES.items()} == {
+            "plain": 9, "angled": 9}
 
 
 class TestRun:
@@ -269,3 +314,17 @@ class TestSettle:
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+class TestRecordedComparison:
+    RECORDS = compare.HERE / "mandate-comparison"
+
+    def test_the_kept_runs_still_place_and_settle_to_what_is_recorded(self, tmp_path):
+        """No scorer is called, because every finding placed in the kept runs already holds its
+        score."""
+        records = shutil.copytree(self.RECORDS, tmp_path / "records")
+        recorded = json.loads((records / "results.json").read_text(encoding="utf-8"))
+        advisers = recorded.pop("advisers")
+        assert compare.score_all(records, ask=None) == recorded
+        assert [(one["model"], one["effort"], one["passes"]) for one in advisers["seen"]] == [
+            ("claude-fable-5-2", "high", 1), ("gpt-6.3-astra", "high", 1)]
