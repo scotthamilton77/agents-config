@@ -445,3 +445,13 @@ class TestRecordedComparison:
         assert compare.score_all(records, ask=None) == recorded
         assert [(one["model"], one["effort"], one["passes"]) for one in advisers["seen"]] == [
             ("claude-fable-5-2", "high", 1), ("gpt-6.3-astra", "high", 1)]
+
+    def test_ang_p4_the_kept_severity_runs_still_place_and_settle_to_what_is_recorded(
+        self, tmp_path
+    ):
+        """Nothing is scored again here either, whether or not the owner has ruled yet."""
+        records = shutil.copytree(compare.HERE / "severity-and-location", tmp_path / "records")
+        recorded = json.loads((records / "results.json").read_text(encoding="utf-8"))
+        recorded.pop("advisers", None)
+        assert len(recorded["runs"]) == 9
+        assert compare.score_all(records, ask=None, arms=(compare.SHIPPED,)) == recorded

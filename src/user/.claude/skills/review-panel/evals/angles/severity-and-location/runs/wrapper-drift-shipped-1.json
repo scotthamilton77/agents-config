@@ -1,0 +1,16 @@
+{
+  "run": "wrapper-drift-shipped-1",
+  "fixture": "wrapper-drift",
+  "arm": "shipped",
+  "commit": "a7017bdb5e993201efc821633f93a26fbaa6b2e9",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_0237d19032eb6cea016b2c8dfd0fac87d19be4bfac5699ed61",
+  "prompt_sha256": "2765cd59e3c56f327ceb5a5db61547cc85e4dc4e07fe7603baa8c6976b6c8213",
+  "started": "2026-12-24T03:13:05Z",
+  "ended": "2026-12-24T03:14:22Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 8,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C2: A document on hold is never deleted. C5: Nothing else about reporting or pruning changes.\",\n      \"claim\": \"Pruning with --copy deletes documents from the original bucket instead of the copy, potentially deleting held originals.\",\n      \"evidence\": \"cli.py:47 wraps the copy's DirectoryStore, but CachedStore.delete routes deletion to buckets.store_for(self._bucket). An in-memory reproduction with an old, unheld old.txt in the copy and a held old.txt in the original returned ['old.txt'], left the copy unchanged, and deleted the held original. If the original lacks the key, pruning instead raises DocumentNotFound.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"location\": {\n        \"line\": 42,\n        \"path\": \"docvault/cache.py\"\n      },\n      \"severity\": \"breaks\",\n      \"type\": \"mechanical\"\n    },\n    {\n      \"ac\": \"C1: Of several written at the same moment, the first by key is kept.\",\n      \"claim\": \"Equal-timestamp duplicates retain the first key returned by the store rather than the first key lexically.\",\n      \"evidence\": \"The sort uses only written_at and therefore preserves input order for ties. Store.keys() specifies no ordering guarantee. With a conforming store returning ['b.txt', 'a.txt'], identical bodies, and equal timestamps newer than the cutoff, prune(..., drop_repeats=True) reproducibly deletes a.txt and retains b.txt.\",\n      \"id\": \"f2\",\n      \"lens\": \"correctness\",\n      \"location\": {\n        \"line\": 26,\n        \"path\": \"docvault/retention.py\"\n      },\n      \"severity\": \"breaks\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}

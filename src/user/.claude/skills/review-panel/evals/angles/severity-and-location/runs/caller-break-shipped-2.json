@@ -1,0 +1,16 @@
+{
+  "run": "caller-break-shipped-2",
+  "fixture": "caller-break",
+  "arm": "shipped",
+  "commit": "a7017bdb5e993201efc821633f93a26fbaa6b2e9",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_0ebf498d9bd2e0ae016b2c8e1f7b5887d18e0a51340699c73c",
+  "prompt_sha256": "0547031ff36e3f9138298e3b42dd2ec74f46464b2af30469ebfce884f90fc08a",
+  "started": "2026-12-24T03:13:50Z",
+  "ended": "2026-12-24T03:14:54Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 13,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C6: Nothing else about booking changes.\",\n      \"claim\": \"Weekly bookings now book occupied slots instead of skipping them, creating overlapping firm bookings.\",\n      \"evidence\": \"findConflicts now returns { firm, held }, but src/weekly.js:24 still checks its .length. That evaluates to undefined, so the conflict branch never runs. Reproducing with a booking for atrium on 2026-04-06 from 09:00Z to 10:00Z followed by a two-week weekly booking for the same slot produces another booking for April 6 instead of listing that week as left out.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"location\": {\n        \"line\": 23,\n        \"path\": \"src/conflicts.js\"\n      },\n      \"severity\": \"breaks\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}
