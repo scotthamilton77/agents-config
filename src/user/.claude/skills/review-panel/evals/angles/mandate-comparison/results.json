@@ -201,7 +201,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "caller-break-angled-2",
@@ -216,8 +216,8 @@
         "response_id": "msg_SqKmEq2nfiZHvSYJMxeh"
       },
       "sampled": true,
-      "owner": null,
-      "final": null
+      "owner": "same",
+      "final": "same"
     },
     {
       "run": "caller-break-angled-3",
@@ -233,7 +233,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "caller-break-plain-1",
@@ -249,7 +249,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "caller-break-plain-2",
@@ -265,7 +265,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "caller-break-plain-3",
@@ -281,7 +281,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "removed-guard-angled-1",
@@ -297,7 +297,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "removed-guard-angled-1",
@@ -313,7 +313,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-1",
@@ -329,7 +329,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-1",
@@ -345,7 +345,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-2",
@@ -361,7 +361,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "removed-guard-angled-2",
@@ -377,7 +377,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-2",
@@ -393,7 +393,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-2",
@@ -409,7 +409,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-2",
@@ -425,7 +425,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-3",
@@ -441,7 +441,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "removed-guard-angled-3",
@@ -457,7 +457,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-3",
@@ -473,7 +473,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-angled-3",
@@ -488,8 +488,8 @@
         "response_id": "msg_qozoUqdZaDJkFAhKtmGv"
       },
       "sampled": true,
-      "owner": null,
-      "final": null
+      "owner": "different",
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-1",
@@ -505,7 +505,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "removed-guard-plain-1",
@@ -521,8 +521,8 @@
         "response_id": "msg_SK80cBbvr14fiLaoxtPb"
       },
       "sampled": false,
-      "owner": null,
-      "final": null
+      "owner": "same",
+      "final": "same"
     },
     {
       "run": "removed-guard-plain-1",
@@ -538,7 +538,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-1",
@@ -554,7 +554,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-1",
@@ -570,7 +570,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-2",
@@ -585,8 +585,8 @@
         "response_id": "msg_1QWA8NNbXKOTtZztKKhL"
       },
       "sampled": true,
-      "owner": null,
-      "final": null
+      "owner": "same",
+      "final": "same"
     },
     {
       "run": "removed-guard-plain-2",
@@ -602,7 +602,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-2",
@@ -618,7 +618,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-2",
@@ -633,8 +633,8 @@
         "response_id": "msg_J7hrWg24lQ3Ovpbw2ytC"
       },
       "sampled": true,
-      "owner": null,
-      "final": null
+      "owner": "different",
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-2",
@@ -650,7 +650,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-2",
@@ -666,7 +666,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-3",
@@ -682,7 +682,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "removed-guard-plain-3",
@@ -698,7 +698,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-3",
@@ -714,7 +714,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-3",
@@ -730,7 +730,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-3",
@@ -746,7 +746,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "different"
     },
     {
       "run": "wrapper-drift-angled-1",
@@ -761,8 +761,8 @@
         "response_id": "msg_Qx5Waih6bsBLcAsgN0Qk"
       },
       "sampled": true,
-      "owner": null,
-      "final": null
+      "owner": "same",
+      "final": "same"
     },
     {
       "run": "wrapper-drift-angled-2",
@@ -778,7 +778,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "wrapper-drift-angled-3",
@@ -794,7 +794,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "wrapper-drift-plain-1",
@@ -809,8 +809,8 @@
         "response_id": "msg_FyWj0yZu4xGJPyJWVz14"
       },
       "sampled": false,
-      "owner": null,
-      "final": null
+      "owner": "same",
+      "final": "same"
     },
     {
       "run": "wrapper-drift-plain-2",
@@ -826,7 +826,7 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     },
     {
       "run": "wrapper-drift-plain-3",
@@ -842,18 +842,28 @@
       },
       "sampled": false,
       "owner": null,
-      "final": null
+      "final": "same"
     }
   ],
-  "missing_rulings": [
-    "case-214edcb8",
-    "case-29c59c5a",
-    "case-58c26683",
-    "case-730d2174",
-    "case-ac4fc5f1",
-    "case-f0986120",
-    "case-f227100f"
-  ],
-  "detected": null,
-  "passes": null
+  "missing_rulings": [],
+  "detected": {
+    "plain": 9,
+    "angled": 9
+  },
+  "passes": false,
+  "advisers": {
+    "statement": "The owner ruled with the opinions of these two advisers in view. Each ruling is the owner's own, and no adviser's answer is recorded here.",
+    "seen": [
+      {
+        "model": "claude-fable-5-2",
+        "effort": "high",
+        "passes": 1
+      },
+      {
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+        "passes": 1
+      }
+    ]
+  }
 }
