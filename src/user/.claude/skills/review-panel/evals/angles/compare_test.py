@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["jsonschema>=4", "pytest>=8"]
 # ///
-"""Tests for the comparison of two correctness mandates.
+"""Tests for the comparison of two correctness mandates and the measurement of the labels.
 
 Run: uv run compare_test.py
 """
@@ -203,6 +203,123 @@ class TestPlacement:
         record = {"run": "r", "fixture": "removed-guard", "model": "m", "output": report(
             finding(1, "it is wrong", cited), finding(2, "it is wrong", "src/other.py:4"))}
         assert [one["finding"] for one in compare.placed(record)] == ["f1"]
+
+    @pytest.mark.parametrize("arm", compare.ARMS)
+    def test_a_rerun_of_the_comparison_reads_a_location_where_a_finding_has_one(self, arm):
+        """The prompt now asks for a location, so a finding may cite its lines nowhere else."""
+        key = compare.key_of("removed-guard")
+        cited = f"{key['file']}:{key['first_line']}"
+        record = {"run": "r", "fixture": "removed-guard", "arm": arm, "model": "m",
+                  "output": report(
+                      labelled(1, "breaks", {"path": key["file"], "line": key["first_line"]}),
+                      {**finding(2, "it is wrong", cited), "location": {"path": "src/other.py"}},
+                      finding(3, "it is wrong", cited))}
+        assert [one["finding"] for one in compare.placed(record)] == ["f1", "f3"]
+
+
+def labelled(number, severity, location, evidence="seen"):
+    return {**finding(number, "it is wrong", evidence), "severity": severity,
+            "location": location}
+
+
+class TestLabels:
+    """The measurement of the shipped prompt, which asks for a severity and a location."""
+
+    def placed(self, *findings):
+        record = {"run": "r", "fixture": "caller-break", "arm": compare.SHIPPED, "model": "m",
+                  "output": report(*findings)}
+        return compare.placed(record)
+
+    def test_ang_p4_a_finding_is_detected_by_its_location_alone(self):
+        """Prose that cites the seeded lines places nothing here, because the measurement asks
+        whether the reviewer fills the field in."""
+        key = compare.key_of("caller-break")
+        path, first, last = key["file"], key["first_line"], key["last_line"]
+        cited = f"{path}:{first}"
+        inside = [{"path": path, "line": first}, {"path": path, "line": last},
+                  {"path": f"/private/tmp/review-1/2/repo/{path}", "line": first}]
+        outside = [{"path": path, "line": first - 1}, {"path": path, "line": last + 1},
+                   {"path": path}, {"path": path, "line": str(first)}, {"line": first},
+                   {"path": f"lib/{path}", "line": first}, cited, None]
+        entries = self.placed(*(labelled(number, "breaks", location, cited) for number, location
+                                in enumerate([*outside, *inside], 1)),
+                              finding(20, "it is wrong", cited))
+        assert [one["finding"] for one in entries] == ["f9", "f10", "f11"]
+        assert [one["finding"] for one in self.placed(labelled(1, "breaks", inside[0]))] == ["f1"]
+
+    def test_a_placed_finding_keeps_the_severity_its_reviewer_gave(self):
+        key = compare.key_of("caller-break")
+        place = {"path": key["file"], "line": key["first_line"]}
+        unlabelled = {**finding(2, "it is wrong"), "location": place}
+        entries = self.placed(labelled(1, "misleads", place), unlabelled)
+        assert [one["severity"] for one in entries] == ["misleads", None]
+
+    @pytest.mark.parametrize("other", ["misleads", "polish", None])
+    def test_ang_p4_a_detecting_finding_with_another_severity_is_a_miss(self, other):
+        """Every finding here detects the defect, so the severity alone decides the count."""
+        given = {"removed-guard": ["breaks", "breaks", "breaks"],
+                 "caller-break": ["breaks", other, "breaks"],
+                 "wrapper-drift": ["breaks", other, other]}
+        results = settled(given)
+        assert results["detected"] == {"removed-guard": 3, "caller-break": 2, "wrapper-drift": 1}
+        assert results["passes"] is False
+        given["wrapper-drift"] = ["breaks", other, "breaks"]
+        assert settled(given)["passes"] is True
+
+    def test_a_finding_that_detects_nothing_counts_for_nothing_whatever_its_severity(self):
+        given = {fixture: ["breaks"] * 3 for fixture in compare.FIXTURES}
+        assert settled(given, "different")["detected"] == dict.fromkeys(compare.FIXTURES, 0)
+
+    def test_the_shipped_arm_reads_the_mandate_the_skill_ships(self, tmp_path, monkeypatch):
+        contracts = json.loads(compare.emitter.CONTRACTS_PATH.read_text(encoding="utf-8"))
+        correctness = next(one for one in contracts["classes"]["typed-code"]["lenses"]
+                           if one["lens"] == compare.LENS)
+        prompt, _ = compare.emit(tmp_path / "slot", "removed-guard", None)
+        assert correctness["mandate"] in prompt
+        correctness["mandate"] = "Some later mandate."
+        later = tmp_path / "contracts.json"
+        later.write_text(json.dumps(contracts), encoding="utf-8")
+        monkeypatch.setattr(compare.emitter, "CONTRACTS_PATH", later)
+        assert "Some later mandate." in compare.emit(tmp_path / "slot", "removed-guard", None)[0]
+
+    def test_ang_p4_nine_runs_are_recorded_and_scored(self, tmp_path, committed, monkeypatch):
+        monkeypatch.setattr(compare, "emit", lambda slot, fixture, mandate: (
+            f"{fixture} {mandate}", "high"))
+
+        def dispatch(slot, prompt, model, effort):
+            fixture, mandate = prompt.split()
+            assert mandate == "None"
+            key = compare.key_of(fixture)
+            return result(report(labelled(1, "breaks", {
+                "path": key["file"], "line": key["first_line"]})))
+
+        arms = (compare.SHIPPED,)
+        assert sorted(compare.run_all(tmp_path, "m", dispatch, arms)["dispatched"]) == sorted(
+            f"{fixture}-shipped-{repeat}" for fixture in compare.FIXTURES for repeat in (1, 2, 3))
+        results = compare.score_all(tmp_path, lambda entry: {
+            "verdict": "same", "confidence": "confident", "reason": "r"}, arms)
+        assert len(results["findings"]) == 9 and len(results["missing_rulings"]) == 5
+        results = compare.settle(results, dict.fromkeys(results["missing_rulings"], "same"))
+        assert results["detected"] == dict.fromkeys(compare.FIXTURES, 3)
+        assert results["passes"] is True
+
+    def test_the_two_measurements_do_not_read_each_others_records(self, capsys):
+        records = str(compare.HERE / "mandate-comparison")
+        assert compare.main(["score", records, "--severity"]) == 2
+        assert "removed-guard-shipped-1" in capsys.readouterr().out
+
+
+def settled(severities, ruling="same"):
+    """The measurement over one placed finding per run, every one of them ruled the same way."""
+    runs, entries = [], []
+    for fixture, given in severities.items():
+        for number, severity in enumerate(given, 1):
+            run = f"{fixture}-{compare.SHIPPED}-{number}"
+            runs.append({"run": run, "fixture": fixture, "arm": compare.SHIPPED})
+            entries.append({"run": run, "finding": "f1", "severity": severity, "sampled": False,
+                            "owner": ruling, "final": None,
+                            "scorer": {"verdict": None, "confidence": "uncertain"}})
+    return compare.settle({"commit": "c" * 40, "runs": runs, "findings": entries}, {})
 
 
 class TestScore:
