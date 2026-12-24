@@ -8,15 +8,14 @@
 | `unstated-empty` | An empty `heads_up`, an empty `discovered.rows`, a risk table with no row, a criteria table with no row on a type that carries one, or a `verification` that lists no gate and nothing not run. |
 | `none-beside-entry` | `None.` beside another entry in `heads_up`, `discovered.rows` or `verification.not_run`. |
 | `discovered-row` | A filed row that names no item, an in-flight row that names no pull request, or a row with an empty reason. |
-| `summary-length` | A summary of fewer than three or more than five sentences. |
 | `commentary` | A phrase of commentary about the document, in any text the author wrote. |
 | `machine-content` | A `<details>` fold, an HTML comment or a fenced `json` block, in any field. |
-| `unfilled` | A field the author fills that is still empty: the title, the head commit, the work item's gloss or slice, the list of changes, or a field of the attribution. |
+| `unfilled` | A field the author fills that is still empty: the title, the head commit, the work item's gloss or slice, the summary, the list of changes, or a field of the attribution. |
 | `commit-subject` | A commit subject over 100 characters or on more than one line, with a type that is not a commit type or not the record's, with no component, a tracker id as its component or a component that is not the record's, with no colon and space after the component, with no word of wording, or without a space and the work item's short id in brackets at its end. |
-| `commit-body` | A commit body missing one of its three sections, a `why` outside two to three sentences, a `change` outside three to four, an empty `verification`, or a total outside 80 to 150 words. Also a message with no body and no `trivial` reason, and one with both. |
+| `commit-body` | A commit body missing one of its three sections, or with one of them empty. Also a message with no body and no `trivial` reason, and one with both. |
 | `required-group` | A group the record's type or reach calls for, missing or in the wrong form: no criteria table on a type that carries one, a criteria on a `spec` that is not one line saying whether the criteria were attacked, more than one risk row on a type that takes one, or a missing diagram when the change reaches outside its package. A `spec` that reaches outside its package holds the items it mints in place of the diagrams, and fails when it names none. |
 | `reach` | Under `--pr` and `merge` only: a record that says the change stays inside its package, when the pull request's changed paths span more than one top-level component. |
-| `reply` | A reply outside 40 to 90 words, with a Change line that is empty or longer than two sentences, a Deferred reply that does not name the inheriting item, a Rejected reply with no URL, or one with no host or no path, for the comment that asked for it, or a phrase of campaign status. |
+| `reply` | A reply with an empty Change line, a Deferred reply that does not name the inheriting item, a Rejected reply with no URL, or one with no host or no path, for the comment that asked for it, or a phrase of campaign status. |
 | `reply-count` | A finding the campaign marks fixed that has no reply, or more than one. |
 | `stale-stamp` | A generated part whose content its stamp does not cover, or that has no stamp. |
 | `line-break` | A line break in a field an artifact sets on one line: the title, the work item's id, gloss or slice, or a field of the attribution. A line break in the commit subject is reported under `commit-subject`. |
@@ -76,17 +75,9 @@ Some cells set an id beside its own gloss. `lint` takes such an id as introduced
 
 `lint` cannot tell whether a gloss explains its id. That judgement stays with the author.
 
-## Sentences
-
-A sentence ends at a full stop, a question mark or an exclamation mark that is followed by a space or by the end of the text. A full stop inside a number, a file name or a code span ends nothing. Neither does the one in "e.g." or "i.e.". Any other abbreviation followed by a space counts as an end, so spell it out.
-
-## Words
-
-A word is a run of characters with no space in it. A number, a file name and a hyphenated compound each count as one word.
-
 ## A new record
 
-`init` writes a record that the schema accepts, with every field the author fills left empty. `lint` then names each of those fields, and nothing else. A list that takes `None.` is reported under `unstated-empty`. An empty summary is reported under `summary-length`, an empty subject under `commit-subject`, and a missing commit body under `commit-body`. Every other empty field is reported under `unfilled`.
+`init` writes a record that the schema accepts, with every field the author fills left empty. `lint` then names each of those fields, and nothing else. A list that takes `None.` is reported under `unstated-empty`. An empty subject is reported under `commit-subject`, and a missing commit body under `commit-body`. Every other empty field is reported under `unfilled`.
 
 A new record holds no generated part and no reply. Its reach flag, `risk.reaches_outside_package`, starts false, because a flag has no empty value. Set it when the change reaches outside its package.
 
@@ -110,7 +101,7 @@ The subject is one line of the form `type(component): what is true after this me
 - The component is the record's own `pr.component`. A component with the shape of a tracker id fails whatever the record says. That shape is the first one listed under ids above.
 - The short id is the work item's full id after its last hyphen, so `proj-a1b.3` gives `a1b.3`. An id with no hyphen is its own short id.
 
-A message has all three body sections or none of them. In a body, `why` is two or three sentences, `change` is three or four, and `verification` is at least one. The three total 80 to 150 words. The work-item line, the labels and the trailers are not counted. `lint` counts the words only when all three sections are there. A message with no body gives its reason in `commit.trivial`, and a message never has both.
+A message has all three body sections or none of them. No section of a body is empty. A message with no body gives its reason in `commit.trivial`, and a message never has both.
 
 ## Groups by type and reach
 
@@ -128,7 +119,7 @@ This check is coarse. Two packages under one top-level directory count as one co
 
 ## Replies
 
-A reply's words are those of its `change` and `verification`. The labels, the outcome and the commit are not counted. A reply takes 40 to 90 words, and its `change` takes one or two sentences.
+A reply's `change` is never empty.
 
 A review finding is named by three things together: its claim id, its artifact class and its finding id. Finding ids start again with each claim and each class, so the id alone can name two findings. A reply answers the campaign finding whose three parts equal its own `claim_id`, `artifact_class` and `finding_id`. A reply that leaves one out answers no campaign finding.
 

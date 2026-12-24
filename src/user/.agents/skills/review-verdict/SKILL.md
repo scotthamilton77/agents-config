@@ -16,7 +16,7 @@ All fields are required except `halt`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema_version` | `"3"` | Version of this contract. |
+| `schema_version` | `"3"`, `"4"` | Version of this contract. |
 | `artifact_class` | string | What was reviewed; selects the roster staffing draws from. |
 | `round` | integer ≥ 1 | Which round this is for the claim. |
 | `base_sha` | 40-hex | Commit the diff was taken against. |
@@ -35,21 +35,19 @@ Digests are `sha256:` plus 64 lowercase hex characters.
 ### Staffing record
 
 `staffing_record` carries `digest`, the digest of the staffing record's raw bytes, plus an optional
-non-blank `path` hint. The digest identifies the record this round is answerable to; one edited
-afterwards no longer matches. Checking that record against the class roster is the panel's job, not
-this envelope's.
+non-blank `path` hint. A record edited afterwards no longer matches. Checking that record against
+the class roster is the panel's job.
 
 ### Lens entry
 
 Each entry carries `lens`, its own `verdict` of `clean` or `findings` — only the round halts, never
 a single lens — and `vendor`, `transport` and `model`, recording what **actually** produced the
 report, never what the lens registry declared. A lens reports exactly once; a second entry is
-rejected (`duplicate-lens`) — two attempts reported as two lenses inflate coverage.
+rejected (`duplicate-lens`).
 
 An optional `substitution` appears only when a lens ran on something other than its declared entry,
 holding `declared_transport`, `declared_model`, a mandatory non-blank `reason`, and
-`transport_error` — verbatim what the declared route returned, since only that string identifies
-the provider error a stop policy matches on.
+`transport_error`, the verbatim error the declared route returned.
 
 **Vendor diversity is derived, never stored.** One distinct `vendor` across `lenses` means the panel
 collapsed — a reader's observation, not a validation error.
@@ -61,8 +59,16 @@ or `advisory` (never blocks; routes to the backlog), the `ac` it judges against,
 `evidence` such as `tests/test_parser.py::test_trailing fails at this head`. `evidence` is mandatory
 and non-blank for `mechanical`, and optional for `advisory`.
 
+Version 4 also requires three fields on every finding. None of them affects blocking.
+
+| Field | Value | Written by |
+| --- | --- | --- |
+| `severity` | `breaks`, `misleads` or `polish`: the consequence of leaving it unfixed | the lens |
+| `location` | `path` from the repository root, and `line` ≥ 1 unless it concerns the whole file | the lens |
+| `provenance` | `introduced`, `pre-existing` or `undetermined`, judged against `base_sha` | the harvester |
+
 `downgraded_from: "mechanical"` marks an advisory the harvester demoted because the lens called it
-mechanical with no evidence. Only an advisory may carry it; it keeps the demotion countable.
+mechanical with no evidence. Only an advisory may carry it.
 
 ### Prior disposition
 
@@ -76,8 +82,8 @@ carries `artifact`, the Markdown file the finding itself names, when the fix is 
 classes leave it optional on `fixed`.
 
 `transferred` moves a pre-existing, non-blocking defect out of the campaign, and requires both
-`evidence` carrying the provenance basis — a base-side reference predating the change — and
-`work_item`. Either half alone lets a live defect leave unowned.
+`evidence` stating why the criteria do not require this change to fix it, and `work_item`. Either
+half alone lets a live defect leave unowned.
 
 ### Halt
 
@@ -103,11 +109,11 @@ An upstream defect, where a finding indicts the criteria the round measures agai
 ```
 
 No further round is run: each would measure against a ruler known to be bent. `artifact_digest` is
-the indicted artifact's content at the halt, and a resume recomputes it — unchanged means the ruler
-is still bent and the request is refused. It carries no `failures`; nothing failed in transport.
+the digest of the indicted artifact's content at the halt. A resume recomputes it and is refused
+when it is unchanged. This shape carries no `failures`.
 
-`abandoned_lenses` is required on both shapes, naming the staffed lenses the round never dispatched;
-present even when empty.
+`abandoned_lenses` is required on both shapes, even when empty, and names the staffed lenses the
+round never dispatched.
 
 A halted round's findings are real and still not a verdict on the change.
 
@@ -134,9 +140,7 @@ A `halted` verdict is incomplete by construction. Every other verdict must pass 
    prior round's posted verdict.
 
 **Terminal-clean** = a complete, unhalted round carrying zero `mechanical` findings — `verdict`
-`clean`, or `findings` that are all advisory (a blocking-only sweep returning only advisories
-confirmed no blocking defect). A halted round is never terminal-clean, however few findings it
-holds.
+`clean`, or `findings` that are all advisory.
 
 `round_status` in `validate_verdict.py` decides both. Its caller supplies the current head, the
 merge base, the pull request's other envelopes and any staffing record. Without one, it reports

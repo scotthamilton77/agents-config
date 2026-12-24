@@ -517,13 +517,13 @@ class TestCrP1FirstPublish:
     def test_cr_p1_a_record_that_fails_lint_is_refused_with_the_lint_output_and_an_empty_call_log(
         self, hub: Hub, current: dict[str, Any]
     ):
-        current["summary"] = "One sentence is too few."
+        current["summary"] = "Note that the summary talks about itself."
         hub.serve()
         before = hub.write(current)
         ran = hub.run()
         assert ran.code == 1
         assert ran.errors == change_record.lint_record(current)
-        assert [error["code"] for error in ran.errors] == ["summary-length"]
+        assert [error["code"] for error in ran.errors] == ["commentary"]
         assert ran.calls == [] and ran.out == ""
         assert hub.path.read_bytes() == before
 
@@ -1264,7 +1264,9 @@ State = Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
 REFUSED: dict[str, tuple[State, bool]] = {
     "no-record-comment": (lambda cleared, current: {"body": "A body someone wrote.", "head": CLEARED}, False),
     "record-comment": (lambda cleared, current: naming_another(cleared), False),
-    "summary-length": (lambda cleared, current: reviewed({**cleared, "summary": "One sentence is too few."}), False),
+    "commentary": (
+        lambda cleared, current: reviewed({**cleared, "summary": "Note that the summary talks about itself."}), False
+    ),
     "stale-body": (lambda cleared, current: reviewed(cleared, body="A body someone wrote."), False),
     "reach": (lambda cleared, current: two_components(cleared), True),
     "empty-campaign": (lambda cleared, current: left(current), False),
@@ -1279,7 +1281,7 @@ REFUSED: dict[str, tuple[State, bool]] = {
 
 
 # The reasons that are a missing record comment or a failure of what `lint --pr` checks.
-LINT_OR_NO_COMMENT = ["no-record-comment", "record-comment", "summary-length", "stale-body", "reach"]
+LINT_OR_NO_COMMENT = ["no-record-comment", "record-comment", "commentary", "stale-body", "reach"]
 
 
 def assert_refused(hub: Hub, reason: str, cleared: dict[str, Any], current: dict[str, Any]) -> None:
@@ -1582,7 +1584,7 @@ class TestPublishInTheSkillText:
         section = text[text.index("## `merge`") :].split("\n## ")[0]
         assert "scripts/change_record.py merge NUMBER" in section
         # A fault in the record itself comes under whatever code `lint` gives it, and the section says so.
-        assert [code for code in REFUSED if f"`{code}`" not in section] == ["summary-length"]
+        assert [code for code in REFUSED if f"`{code}`" not in section] == ["commentary"]
         assert "or any code of `lint`" in section
         written = "`gh pr merge NUMBER --squash --match-head-commit HEAD --subject SUBJECT --body-file -`"
         said = MERGE.replace(str(NUMBER), "NUMBER").replace(CLEARED, "HEAD").replace(EXAMPLE["commit"]["subject"], "SUBJECT")
