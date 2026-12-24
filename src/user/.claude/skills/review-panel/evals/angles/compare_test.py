@@ -449,9 +449,9 @@ class TestRecordedComparison:
     def test_ang_p4_the_kept_severity_runs_still_place_and_settle_to_what_is_recorded(
         self, tmp_path
     ):
-        """Nothing is scored again here either, whether or not the owner has ruled yet."""
+        """Nothing is scored again here either."""
         records = shutil.copytree(compare.HERE / "severity-and-location", tmp_path / "records")
         recorded = json.loads((records / "results.json").read_text(encoding="utf-8"))
-        recorded.pop("advisers", None)
+        assert recorded.pop("advisers")["seen"]
         assert len(recorded["runs"]) == 9
         assert compare.score_all(records, ask=None, arms=(compare.SHIPPED,)) == recorded

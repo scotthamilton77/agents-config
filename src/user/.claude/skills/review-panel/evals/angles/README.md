@@ -33,9 +33,14 @@ outcome and is labelled `breaks`. There are three runs of each fixture. The rule
 is that at least two of the three must count on every fixture, or the severity and location request
 does not ship.
 
-The nine runs are made and the owner has not yet ruled, so the result is open. Every run used
-`gpt-6.1-sol` at high effort. `severity-and-location/` holds the runs and the judgements in the same
-layout as `mandate-comparison/`.
+The measurement passed. All three runs counted on every fixture.
+
+The result covers the top level alone. The reviewer labelled every finding in these runs `breaks`,
+the seeded bugs and the rest alike, so it does not show that the reviewer tells the three levels
+apart. That would take fixtures whose bugs belong at the lower levels.
+
+Every run used `gpt-6.1-sol` at high effort. `severity-and-location/` holds the runs and the
+judgements in the same layout as `mandate-comparison/`.
 
 ## How a run is counted
 
