@@ -521,8 +521,8 @@
         "response_id": "msg_SK80cBbvr14fiLaoxtPb"
       },
       "sampled": false,
-      "owner": "same",
-      "final": "same"
+      "owner": "different",
+      "final": "different"
     },
     {
       "run": "removed-guard-plain-1",
@@ -852,7 +852,7 @@
   },
   "passes": false,
   "advisers": {
-    "statement": "The owner ruled with the opinions of these two advisers in view. Each ruling is the owner's own, and no adviser's answer is recorded here.",
+    "statement": "The owner ruled with the opinions of these two advisers in view. Each ruling is the owner's own, and no adviser's answer is recorded here. The owner corrected one ruling, on finding f2 of removed-guard-plain-1, from same to different after seeing the result. The result is the same either way.",
     "seen": [
       {
         "model": "claude-fable-5-2",
