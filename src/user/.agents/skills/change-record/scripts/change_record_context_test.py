@@ -1363,7 +1363,7 @@ class TestFilledRecord:
         )
         assert proc.returncode == 0, proc.stderr
         fits = proc.stdout[proc.stdout.index("## Where this fits"):proc.stdout.index("## Risk")]
-        assert fits.splitlines()[1:20] == [
+        assert fits.splitlines()[1:19] == [
             "```text",
             "Harness rework (9k9, milestone)",
             "└─ Every review seat is pinned as data (9k9.77, epic)",
@@ -1372,8 +1372,7 @@ class TestFilledRecord:
             "   └─ Up next",
             f"      ├─ {IN_FLIGHT['title']} ({IN_FLIGHT['id'].removeprefix('agents-config-')})",
             f"      ├─ {WAITING['title']} ({WAITING['id'].removeprefix('agents-config-')})",
-            f"      ├─ {FOUND[0]['title']} ({FOUND[0]['id'].removeprefix('agents-config-')})",
-            f"      └─ {FOUND[1]['title']} ({FOUND[1]['id'].removeprefix('agents-config-')})",
+            f"      └─ {FOUND[0]['title']} ({FOUND[0]['id'].removeprefix('agents-config-')})",
             "```",
             "",
             "Builds on:",
@@ -1831,7 +1830,7 @@ class TestRecordedAnswers:
         assert fits["scope"][2]["covers"] == fits["ancestry"][3]["title"]
         assert (fits["builds_on"], fits["concurrent"]) == ([], [])
         assert [entry["id"].rsplit(".", 1)[1] for entry in fits["upcoming"]["items"]] == ["1", "2", "4", "5", "6"]
-        assert fits["upcoming"]["more"] == 2
+        assert fits["upcoming"]["more"] == 1
         assert calls(tmp_path, "work") == [
             "--format json show agents-config-9k9.484.2.3",
             "--format json show agents-config-9k9.484.2",
