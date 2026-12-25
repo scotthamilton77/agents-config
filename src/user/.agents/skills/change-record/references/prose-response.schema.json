@@ -2,19 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://agents.local/schemas/change-record-prose-response/1",
   "title": "Prose response",
-  "description": "What an editor returns for a request to rewrite a change record's wording: replacements and questions about missing facts or structural changes the author must make. The author resolves questions and takes out each replacement they do not accept before the response is applied.",
+  "description": "What dispatch-prose writes from an editor's reply to a request to rewrite a change record's wording: the editor's replacements, and its questions about what the author must supply or decide. The author resolves questions and takes out each replacement they do not accept before the response is applied.",
   "type": "object",
   "additionalProperties": false,
   "required": ["record_digest", "proposed", "replacements"],
   "properties": {
     "record_digest": {
       "$ref": "#/$defs/digest",
-      "description": "The request's record digest, copied. It shows which record the response was written against."
+      "description": "The request's record digest. It shows which record the response was written against."
     },
     "proposed": {
       "type": "integer",
       "minimum": 0,
-      "description": "How many replacements the editor returned. The editor writes it, and the author leaves it as it is, so it still says how many there were after some are taken out."
+      "description": "How many replacements the editor returned. dispatch-prose counts them, and the author leaves it as it is, so it still says how many there were after some are taken out."
     },
     "replacements": {
       "type": "array",
@@ -27,7 +27,7 @@
           "field": {"type": "string", "minLength": 1, "description": "The section, as the request names it."},
           "section_digest": {
             "$ref": "#/$defs/digest",
-            "description": "The digest the request gave for the section's text, copied."
+            "description": "The digest the request gave for the section's text."
           },
           "text": {"type": "string", "description": "The editor's wording for the section."},
           "corrected": {
@@ -39,13 +39,13 @@
     },
     "questions": {
       "type": "array",
-      "description": "Questions about missing facts or author actions. A structural question may accompany a replacement for the same section.",
+      "description": "What the editor asks the author to supply or decide. A question may accompany a replacement for the same section.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["field", "question"],
         "properties": {
-          "field": {"type": "string", "minLength": 1, "description": "The section, as the request names it."},
+          "field": {"type": "string", "minLength": 1, "description": "What the question is about, as the editor named it."},
           "question": {"type": "string", "minLength": 1}
         }
       }

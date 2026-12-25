@@ -34,15 +34,17 @@
 | `head-moved` | Under `merge` only: a pull request whose head is not the commit its record was published at. |
 | `head-not-cleared` | Under `merge` only: a pull request whose head is not its campaign's terminal commit. |
 | `stale-campaign` | Under `merge` only: a record whose campaign is no longer what `campaign` writes from the reviews. |
+| `editor-reply` | Under `dispatch-prose` only: an editor's reply that is not the JSON object asked for, or a replacement in it that is empty, repeated, or for a field the request does not list. |
 | `response-schema` | Under `apply-prose` only: a response that does not fit the response schema. |
 | `stale-record` | Under `apply-prose` only: a response written against another record. |
 | `stale-section` | Under `apply-prose` only: a replacement written against another wording of its section. |
 | `not-rewritable` | Under `apply-prose` only: a replacement for a field that is no section an editor may reword. |
 | `protected-value` | Under `apply-prose` only: a replacement that drops or changes a protected value its section holds. |
+| `added-value` | Under `apply-prose` only: a replacement that holds a protected value its section lacks and the record holds nowhere else. |
 | `proposed-count` | Under `apply-prose` only: more replacements than the response says the editor returned. |
 | `one-pass` | Under `apply-prose` only: a response that holds a replacement, for a record whose revision a rewrite pass produced. |
 
-`rewriting.md` beside this file gives the check behind each `apply-prose` code.
+`rewriting.md` beside this file gives the check behind each `dispatch-prose` and `apply-prose` code.
 
 In `heads_up` and `verification.not_run`, an entry is `None.` with or without space around it. `discovered.rows` takes the entry only as written, and the schema checks that.
 

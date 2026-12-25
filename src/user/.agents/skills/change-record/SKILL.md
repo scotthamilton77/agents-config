@@ -3,7 +3,7 @@ name: change-record
 description: The shape of a pull request description, a commit message and a reply to a review finding, and the JSON change record all three are written from. Use when writing or revising any of the three, or when checking a change record. Not for sentence-level prose quality, which is `readable-prose`, and not for the verdict a review round emits, which is `review-verdict`.
 admission:
   prevents: A pull request description the owner cannot read standalone (bare ids, no placement in the milestone tree, no risk or blast radius, discovered work unlisted), a merge commit carrying repeated trailers from the squash setting, and review replies that restate campaign status instead of what changed.
-  cost: One shared skill loaded when a pull request, commit or reply is written; one PEP 723 script and its suite under content-tests; one pull request comment per description revision; one Codex dispatch per rewrite pass; a change to the repository's squash settings.
+  cost: One shared skill loaded when a pull request, commit or reply is written; one PEP 723 script and its suite under content-tests; one pull request comment per description revision; one Fable call per rewrite pass, made through the Claude CLI; a change to the repository's squash settings.
   remove_when: Twenty consecutive merged pull requests pass the record lint with the skill not loaded, or the owner's clarifying questions on pull request descriptions stop over that run.
 ---
 
@@ -31,7 +31,7 @@ uv run scripts/change_record.py render reply record.json --finding ID
 uv run scripts/change_record.py publish [--dry-run | --create] record.json
 uv run scripts/change_record.py merge NUMBER
 uv run scripts/change_record.py extract-prose record.json --output request.json
-uv run scripts/change_record.py dispatch-prose request.json
+uv run scripts/change_record.py dispatch-prose request.json --output response.json
 uv run scripts/change_record.py apply-prose record.json response.json
 ```
 
@@ -47,14 +47,14 @@ uv run scripts/change_record.py apply-prose record.json response.json
 
 ## The rewrite pass
 
-An editor on a cheaper model may reword the record's wording. The author decides what is kept. `references/rewriting.md` gives each format, every refusal and what a replacement must keep. The pass is these steps, in this order:
+An editor may reword the record's wording. The author decides what is kept. One pass costs one Fable call, which `dispatch-prose` makes through the Claude CLI. Where `claude` is not installed, skip the pass and go on. `references/rewriting.md` gives each format and every refusal. The steps, in order:
 
 - `extract-prose` writes a request that lists each field the editor may reword.
-- `dispatch-prose` prints a model, an effort, and the paths of the editor's instruction file and of the request. Send that model, at that effort, the instruction file's text and then the request's. Use whatever route this tool has to the model. Save the reply as the response file.
-- Read each replacement against its section. Look for a claim made stronger, an exception dropped, and deferred work that is no longer mentioned.
-- Resolve questions about missing facts or structural changes. Check unchanged sections for necessary edits the editor missed. A low correction count can also mean the editor proposed too little.
+- `dispatch-prose` runs the editor on the request and writes its response file. A failed run writes nothing.
+- Read each replacement against its section. Look for a claim made stronger, an exception dropped, deferred work no longer mentioned, and a claim the section never made.
+- Resolve questions about missing facts. Check unchanged sections for edits the editor missed.
 - Delete each replacement you reject. Add `corrected` to one you change, with the wording to apply.
-- `apply-prose` applies what is left. It refuses the whole response when one replacement is stale, names another field, or drops a fact.
+- `apply-prose` applies what is left. It refuses the whole response when one replacement is stale, names another field, drops a fact, or adds a value the record holds nowhere.
 
 ## The three artifacts
 

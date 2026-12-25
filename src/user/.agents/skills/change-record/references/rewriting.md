@@ -1,13 +1,13 @@
 # The rewrite pass
 
-An editor may reword a record's wording and none of its facts. The editor is a model, and the author's session sends it the work. The pass has four steps:
+An editor may reword a record's wording and none of its facts. The editor is a model, and `dispatch-prose` runs it. The pass has four steps:
 
 1. `extract-prose` writes a request that lists what may be reworded.
-2. `dispatch-prose` prints what to send the editor and which model to run it on. The author's session sends it.
-3. The editor returns a response that holds a replacement for each field it reworded.
-4. The author takes out each replacement they do not accept, and `apply-prose` applies the rest.
+2. `dispatch-prose` sends the request to the editor, and writes a response that holds a replacement for each field the editor reworded.
+3. The author reads the response, and takes out each replacement they do not accept.
+4. `apply-prose` applies the rest.
 
-The three subcommands only read and write files. None calls GitHub, the tracker, a model or any other program.
+One pass costs one Fable call. `dispatch-prose` makes that call through `claude`, the Claude CLI, which must be installed and signed in on the machine that runs the pass, whichever tool the author works in. An author with no Claude CLI skips the pass and goes on, because a record needs no rewrite pass to be published. `extract-prose` and `apply-prose` only read and write files. They run no program.
 
 ## What an editor may reword
 
@@ -30,7 +30,6 @@ uv run scripts/change_record.py extract-prose record.json [--output FILE]
 ```json
 {
   "record_digest": "9f2c…",
-  "writing_checks": "All seven apply to the summary, …",
   "record": {"pr": {}, "summary": "…"},
   "sections": [
     {"field": "/summary", "text": "…", "digest": "5d41…"},
@@ -40,36 +39,45 @@ uv run scripts/change_record.py extract-prose record.json [--output FILE]
 ```
 
 - `record_digest` is the record's digest, which `commands.md` beside this file describes under the record comment.
-- `writing_checks` is the writing checks section of this skill's own text, read when the command runs. The command fails and names the file when the file holds no such section.
 - `record` is the whole record. It is there to be read, and nothing in it is edited in place.
 - `sections` gives each section's path as `field`, its `text`, and `digest`, the SHA-256 digest of that text as UTF-8.
 
-Exit 0 written, 1 the record does not fit the schema, 2 unreadable or unparseable, the output file cannot be written, or the skill's text states no writing checks.
+Exit 0 written, 1 the record does not fit the schema, 2 unreadable or unparseable, or the output file cannot be written.
 
 ## `dispatch-prose`
 
 ```bash
-uv run scripts/change_record.py dispatch-prose request.json
+uv run scripts/change_record.py dispatch-prose request.json --output response.json
 ```
 
-`dispatch-prose` prints what a session needs to run the editor on a request. It runs no model itself, because each tool reaches a model its own way.
+`dispatch-prose` runs the editor on a request and writes the response. Each run is a new model call, and a run that succeeds replaces a file already at the output path. It prints one line that gives the number of replacements, the number of questions, and the run's cost and duration as the CLI reports them.
+
+The editor runs in a clean context. The CLI is started in safe mode, with no tools, in an empty working directory. The model and the effort are read from `editor-pin.json` beside this file, which is the one place that sets them.
+
+The editor is sent one prompt. It opens with the text of `editor-instructions.md` beside this file. The record follows, and then each section's `field` and `text`. The prompt leaves out the request's digests, because a model can miscopy one and the script already holds them.
+
+The editor replies with one JSON object, bare or in a code fence:
 
 ```json
 {
-  "model": "…",
-  "effort": "…",
-  "instructions": "/…/references/editor-instructions.md",
-  "request": "/…/request.json"
+  "replacements": [{"field": "/summary", "text": "The editor's wording."}],
+  "questions": [{"field": "/risk/rows/0/evidence", "question": "Which test shows that it did not happen?"}]
 }
 ```
 
-- `model` and `effort` are read from `editor-pin.json` beside this file. That file is the one place that sets them, so a change of editor is an edit to it.
-- `instructions` is the path of `editor-instructions.md` beside this file. It tells the editor what the request holds, what to return, what a rewrite never does, and which values and lengths a replacement keeps.
-- `request` is the path the command was given, as an absolute path.
+The object holds both lists, and an empty list says there is nothing for it. A question is passed on as the editor wrote it, whatever field it names, because it only informs the author.
 
-The session sends the editor one prompt. The prompt is the text of the instruction file, then the text of the request file. The session runs it on `model` at `effort`, by the route its tool has to that model. The editor needs no tools and nothing else to read. The session saves the editor's reply, as it came, as the response file.
+A failed run writes no response and leaves a file already at the output path as it was. The cause is printed on stderr as the JSON result `lint` prints:
 
-Exit 0 printed, 2 the pin file or the instruction file is missing, or the pin file names no model or no effort.
+| Exit | Code | Cause |
+| --- | --- | --- |
+| 1 | `editor-reply` | The reply is not the object above, names a field the request does not list, names one field twice, or gives a text that is empty or only spaces. |
+| 2 | `claude-failed` | The `claude` executable is not on the search path, it fails, or it runs past ten minutes. |
+| 2 | `editor-pin` | The pin file names no model or no effort. |
+| 2 | `not-a-request` | The request file is not one `extract-prose` wrote. |
+| 2 | `unreadable`, `invalid-json`, `unwritable` | The pin file, the instruction file or the request cannot be read, or the output cannot be written. |
+
+Exit 0 written.
 
 ## The response
 
@@ -89,19 +97,19 @@ Exit 0 printed, 2 the pin file or the instruction file is missing, or the pin fi
 }
 ```
 
-The editor writes these:
+`dispatch-prose` writes it from the editor's reply:
 
-- `record_digest`, copied from the request.
-- One entry in `replacements` for each section it reworded. `section_digest` is that section's `digest`, copied from the request.
-- `proposed`, the number of replacements it returned. Once an entry is gone, nothing can check that number beyond its not being lower than the number of entries left.
-- An entry in `questions` for each missing fact or author action needed to finish an edit. A missing fact that prevents a faithful rewrite leaves the section without a replacement. A structural question may accompany a replacement that improves the wording while retaining the caveat or other text that needs to move. `questions` may be left out.
+- `record_digest` is the request's.
+- `replacements` has one entry for each section the editor reworded. `section_digest` is that section's `digest` in the request.
+- `proposed` is the number of replacements the editor returned. Once an entry is gone, nothing can check that number beyond its not being lower than the number of entries left.
+- `questions` has an entry for each thing the editor asks the author to supply or decide.
 
 The author then decides, and edits the response in two ways only:
 
 - To reject a replacement, delete its entry. Leave `proposed` as it is.
 - To change a replacement, add `corrected` with the wording to apply. Leave `text` as the editor wrote it.
 
-The script cannot judge meaning. Read each replacement against its section for a claim made stronger, an exception dropped, or deferred work that is no longer mentioned.
+The script cannot judge meaning. Read each replacement against its section for a claim made stronger, an exception dropped, deferred work that is no longer mentioned, or a claim the section never made.
 
 Read the questions before accepting replacements. The editor can reword a
 section but cannot add, remove or move sections. Structural changes, such as
@@ -129,6 +137,7 @@ uv run scripts/change_record.py apply-prose record.json response.json
 | `stale-section` | A `section_digest` that is not the digest of the section's text now. A second replacement for one section fails here too. |
 | `not-rewritable` | A `field` that names no section. |
 | `protected-value` | Applied wording that drops or changes a protected value its section holds. The message names the value. |
+| `added-value` | Applied wording that holds a protected value its section lacks and the record holds nowhere else. The message names the value. |
 | `proposed-count` | More entries in `replacements` than `proposed` says the editor returned. |
 | `one-pass` | A response that holds a replacement, while the record's revision is one a rewrite pass produced. |
 | a code of `lint` | A result that fails `lint`. The findings are the ones `lint` reports for the record with the replacements applied. |
@@ -160,6 +169,8 @@ A value may move within its section, and a value given twice may be given once. 
 
 The listed words are common ones. A section that says a run follows a fixed sequence must keep the word `fixed`, and an author who wants it gone edits the record by hand.
 
+A replacement may bring in a protected value from another part of the record, such as an id that explains a term. A value the record holds nowhere is an invented one, and it is refused. A code span counts as held where the record gives its text without backticks. A pull request number counts as held where the record gives the number alone.
+
 ## One pass for each revision
 
 Each rewrite entry records the revision its pass produced. While the record's revision is one an entry records, `apply-prose` refuses every response that holds a replacement. The next pass waits for a later revision. `publish` gives the record one when it posts an edit the author made after the rewritten revision was posted.
@@ -175,5 +186,11 @@ These checks are a net, and the author's read of each replacement is the safegua
 - a commit id that holds no digit
 - a tracker id with no dotted suffix, from a project other than the record's own
 - a code span that runs across a line break
+
+The added-value check catches an invented id, code span, URL, commit id or unusual number. It passes each of these:
+
+- a small number, because nearly every one stands somewhere in a record
+- a claim invented in plain words
+- a true value set in a section where it does not belong
 
 A heads-up row counts as a generator's only with the space after its colon, which is how every generator writes one. A replacement that restates its section's text is applied and counted like any other.

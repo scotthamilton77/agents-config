@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["jsonschema>=4", "pytest>=8"]
 # ///
-"""Tests for the two subcommands that give a record's wording to an editor and take the accepted rewrites back.
+"""Tests for the rewrite pass: the request, the editor's run, and the accepted rewrites taken back.
 
 Run: uv run change_record_prose_test.py
 """
@@ -20,7 +20,6 @@ import copy
 import difflib
 import hashlib
 import json
-import re
 import shlex
 import sys
 from pathlib import Path
@@ -47,12 +46,6 @@ PIN = SKILL / "references" / "editor-pin.json"
 # is the request that was sent, the response as the model returned it, and the
 # settings the model was run at.
 RUNS = {name: SKILL / "evals" / "rewrites" / f"pr-{name}" for name in FIXTURES}
-
-# One recorded run for each fixture at the pin file's model and effort. The runs
-# beside each request were made on another model and stay as the baseline that
-# the editor evaluations compare against.
-CONTRAST = SKILL / "evals" / "rewrites" / "editor-clarity" / "model-contrast-sol-low"
-PINNED_RUNS = {name: CONTRAST / f"pr-{name}" for name in FIXTURES}
 
 # The example with a row a generator wrote at the head of its heads-up list,
 # and a filed row closing its discovered work.
@@ -260,21 +253,30 @@ def passed(desk: Desk) -> Passed:
 
 class TestCrW1ExtractProse:
     @pytest.mark.parametrize("name", list(FIXTURES))
-    def test_cr_w1_the_request_holds_the_record_its_digest_the_checks_and_exactly_the_listed_sections(
+    def test_cr_w1_the_request_holds_the_record_its_digest_and_exactly_the_listed_sections(
         self, desk: Desk, name: str
     ):
         record = json.loads(FIXTURES[name].read_text(encoding="utf-8"))
         desk.write(record)
         request = desk.request()
+        assert set(request) == {"record_digest", "record", "sections"}
         assert request["record"] == record
         assert request["record_digest"] == digest_of(record)
         assert sorted(section["field"] for section in request["sections"]) == sorted(listed(record))
         for section in request["sections"]:
             assert section["text"] == at(record, section["field"])
             assert section["digest"] == sha256(section["text"])
-        checks = re.findall(r"^\d\. .+$", (SKILL / "SKILL.md").read_text(encoding="utf-8"), re.MULTILINE)
-        assert len(checks) == 7
-        assert all(check in request["writing_checks"] for check in checks)
+
+    def test_cr_w1_a_record_that_fills_every_marked_field_gets_a_section_for_each(self, desk: Desk):
+        def marks(node: dict[str, Any], path: str = "") -> set[str]:
+            below = [(f"{path}/{name}", child) for name, child in node.get("properties", {}).items()]
+            below += [(f"{path}/0", node["items"])] if "items" in node else []
+            return ({path} if node.get("x-rewritable") else set()).union(*(marks(child, at) for at, child in below))
+
+        desk.write(EXAMPLE)
+        marked = marks(change_record.load_schema())
+        assert len(marked) > 10
+        assert {"".join(f"/{'0' if part.isdigit() else part}" for part in field.split("/")[1:]) for field in desk.fields()} == marked
 
     def test_cr_w1_a_filed_reason_a_generated_row_and_the_entry_for_an_empty_list_are_no_sections(self, desk: Desk):
         desk.write(SEEDED)
@@ -294,17 +296,6 @@ class TestCrW1ExtractProse:
         monkeypatch.setattr(change_record, "SCHEMA_PATH", copied)
         assert sorted(desk.fields()) == sorted(set(listed(EXAMPLE)) - {"/summary"})
 
-    def test_a_skill_text_with_no_writing_checks_fails_naming_the_file(
-        self, desk: Desk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ):
-        bare = tmp_path / "SKILL.md"
-        bare.write_text("# A skill\n\n## The record\n\nNo checks are stated here.\n", encoding="utf-8")
-        monkeypatch.setattr(change_record, "SKILL_TEXT", bare)
-        ran = desk.run("extract-prose", str(desk.path), "--output", str(tmp_path / "request.json"))
-        assert ran.code == 2
-        assert str(bare) in ran.errors[0]["message"]
-        assert not (tmp_path / "request.json").exists()
-
     def test_an_output_that_cannot_be_written_fails_as_an_unwritable_record_does(self, desk: Desk, tmp_path: Path):
         ran = desk.run("extract-prose", str(desk.path), "--output", str(tmp_path / "no-such-directory" / "request"))
         assert ran.code == 2
@@ -321,9 +312,9 @@ class TestCrW1ExtractProse:
 
 class TestNeitherSubcommandLeavesTheProcess:
     def test_no_executable_on_the_fenced_path_is_run(self, desk: Desk, shim_dir: Path, tmp_path: Path):
-        # The fence leaves these four names on the search path and no other, and a shim comes first on it.
+        # The fence leaves no other name on the search path, and a shim comes first on it.
         log = tmp_path / "calls.log"
-        for name in ("gh", "work", "git", "python3"):
+        for name in ("claude", "gh", "work", "git", "python3"):
             shim = shim_dir / name
             shim.write_text(f"#!/bin/sh\necho {name} >> {shlex.quote(str(log))}\n", encoding="utf-8")
             shim.chmod(0o755)
@@ -421,7 +412,8 @@ class TestCrW4ProtectedValues:
         self, desk: Desk, field: str, old: str, new: str, value: str
     ):
         desk.write(put(EXAMPLE, field, old))
-        (finding,) = desk.refuse(desk.response({field: new}))
+        # Changing a value also adds one, which a rule of its own judges.
+        (finding,) = [each for each in desk.refuse(desk.response({field: new})) if each["code"] != "added-value"]
         assert (finding["code"], finding["path"]) == ("protected-value", field)
         assert f"`{value}`" in finding["message"]
 
@@ -444,6 +436,72 @@ class TestCrW4ProtectedValues:
     def test_cr_w4_a_text_protects_exactly_these_values(self, text: str, work_item: str, values: set[str]):
         record = {**EXAMPLE, "work_item": {**EXAMPLE["work_item"], "id": work_item}}
         assert change_record.protected_values(text, "/summary", record) == values
+
+
+# One invented value of each kind the protected-value rule reads, as a summary would state it. A quoted
+# attribution value has no case, because the record that defines the value always holds it.
+INVENTED = {
+    "tracker-id": ("It closes zq-7x.2.", "zq-7x.2"),
+    "tracker-id-by-prefix": ("It sits under agents-config-7zz7.", "agents-config-7zz7"),
+    "criterion-id": ("It meets QQ-W77.", "QQ-W77"),
+    "pr-number": ("It builds on #90210.", "#90210"),
+    "url": ("See https://example.com/zz.", "https://example.com/zz"),
+    "sha": ("It landed in 3550f20dbeef.", "3550f20dbeef"),
+    "number": ("The limit is 65,519 characters.", "65,519"),
+    "part-of-a-recorded-number": ("The limit is 552 characters.", "552"),
+    "code-span": ("Run `make zebra` first.", "`make zebra`"),
+    "fact-word": ("That finding was rebutted.", "rebutted"),
+}
+
+
+class TestAddedValues:
+    @pytest.fixture(autouse=True)
+    def a_record_to_reword(self, desk: Desk) -> None:
+        desk.write(put(EXAMPLE, "/design_notes", "The gate is `make lint-notes`. It read 75529 lines of agents-config."))
+
+    def reworded(self, desk: Desk, added: str) -> dict[str, Any]:
+        return desk.response({"/summary": f"{desk.record()['summary']} {added}"})
+
+    @pytest.mark.parametrize(("added", "value"), [pytest.param(*case, id=kind) for kind, case in INVENTED.items()])
+    def test_a_value_the_record_holds_nowhere_is_refused_naming_it(self, desk: Desk, added: str, value: str):
+        (finding,) = desk.refuse(self.reworded(desk, added))
+        assert (finding["code"], finding["path"]) == ("added-value", "/summary")
+        assert f"`{value}`" in finding["message"]
+
+    @pytest.mark.parametrize(
+        ("wording", "value"),
+        [
+            pytest.param(swap(SUBJECT, "feat(", "zeal("), "zeal", id="type"),
+            pytest.param(swap(SUBJECT, "(review-panel)", "(zebra)"), "(zebra)", id="component"),
+            pytest.param(swap(SUBJECT, "[9k9.408]", "[9k9.40877]"), "[9k9.40877]", id="closing-id"),
+        ],
+    )
+    def test_an_invented_part_of_a_subject_is_refused_naming_it(self, desk: Desk, wording: str, value: str):
+        added = [each["message"] for each in desk.refuse(desk.response({"/commit/subject": wording}))
+                 if each["code"] == "added-value"]
+        assert any(f"`{value}`" in message for message in added)
+
+    def test_a_subject_that_loses_its_form_is_not_said_to_add_a_value(self, desk: Desk):
+        found = desk.refuse(desk.response({"/commit/subject": "feat alone"}))
+        assert {each["code"] for each in found} == {"protected-value"}
+
+    @pytest.mark.parametrize(
+        "added",
+        ["Run `make lint-notes` first.", "It read 75529 lines.", "It is `agents-config`.", "This is #843 (the pins)."],
+        ids=["code-span", "number", "span-the-record-gives-bare", "pr-number-the-record-gives-as-a-number"],
+    )
+    def test_a_value_from_another_part_of_the_record_is_not_an_added_one(self, desk: Desk, added: str):
+        ran = desk.apply(self.reworded(desk, added))
+        assert ran.code == 0, ran.err
+        assert added in desk.record()["summary"]
+
+    def test_the_authors_wording_is_the_one_judged(self, desk: Desk):
+        clean, invented = desk.record()["summary"], f"{desk.record()['summary']} The limit is 65,519 characters."
+        response = desk.response({"/summary": clean})
+        response["replacements"][0]["corrected"] = invented
+        assert [each["code"] for each in desk.refuse(response)] == ["added-value"]
+        response["replacements"][0].update(text=invented, corrected=clean)
+        assert desk.apply(response).code == 0
 
 
 class TestCrW5AppliedSections:
@@ -525,29 +583,14 @@ class TestCrW10Counts:
 
 
 class TestCrW7EditorInstructions:
-    def test_cr_w7_the_instructions_show_a_response_with_exactly_the_fields_an_editor_writes(self):
-        schema = json.loads(change_record.RESPONSE_SCHEMA_PATH.read_text(encoding="utf-8"))["properties"]
-        shown = json.loads(re.search(r"```json\n(.*?)```", INSTRUCTIONS.read_text(encoding="utf-8"), re.DOTALL)[1])
-        assert set(shown) == set(schema)
-        for group in ("replacements", "questions"):
-            assert shown[group]
-            for entry in shown[group]:
-                # The one field left out is the author's correction, which no editor writes.
-                assert set(entry) == set(schema[group]["items"]["required"])
-        assert shown["proposed"] == len(shown["replacements"])
-
-    @pytest.mark.parametrize("prohibition", ["strengthens a claim", "drops an exception", "erases deferred work"])
-    def test_cr_w7_the_instructions_state_each_prohibition(self, prohibition: str):
-        assert prohibition in INSTRUCTIONS.read_text(encoding="utf-8")
-
-    def test_the_instructions_name_each_word_the_schema_makes_a_fact(self):
-        text = INSTRUCTIONS.read_text(encoding="utf-8").lower()
-        words = {
-            word.lower()
-            for where, word in change_record._strings(change_record.load_schema())
-            if change_record.FACT_WORDS.fullmatch(where)
-        }
-        assert words and all(f"`{word}`" in text for word in words)
+    def test_cr_w7_the_instructions_show_a_reply_with_exactly_the_fields_the_dispatch_reads(self):
+        (line,) = [each for each in INSTRUCTIONS.read_text(encoding="utf-8").splitlines() if each.startswith("{")]
+        shown, accepted = json.loads(line), change_record.EDITOR_REPLY["properties"]
+        assert set(shown) == set(accepted)
+        for group, entries in shown.items():
+            assert entries
+            for entry in entries:
+                assert set(entry) == set(accepted[group]["items"]["properties"])
 
     @pytest.mark.parametrize("name", list(FIXTURES))
     def test_cr_w7_the_recorded_response_passes_every_check_apply_prose_makes_ahead_of_the_lint(
@@ -561,33 +604,186 @@ class TestCrW7EditorInstructions:
         assert ran.code == 0, ran.err
 
 
-class TestCrW11Dispatch:
-    def dispatch(self, desk: Desk) -> Ran:
-        return desk.run("dispatch-prose", str(desk.path.with_name("request.json")))
+class Editor:
+    """A stand-in ``claude`` that records each call it gets and prints the answer it was given."""
 
-    def test_cr_w11_the_dispatch_names_the_pin_files_model_and_effort_and_the_two_files_to_send(self, desk: Desk):
-        ran = self.dispatch(desk)
+    def __init__(self, desk: Desk, shims: Path) -> None:
+        self.desk = desk
+        self.log = desk.path.with_name("calls")
+        self.log.mkdir()
+        self.shim = shims / "claude"
+        self.request_path = desk.path.with_name("request.json")
+        assert desk.run("extract-prose", str(desk.path), "--output", str(self.request_path)).code == 0
+
+    def script(self, *lines: str) -> None:
+        self.shim.write_text("\n".join(["#!/bin/sh", *lines, ""]), encoding="utf-8")
+        self.shim.chmod(0o755)
+
+    def replies(self, reply: Any, **envelope: Any) -> None:
+        """Have the stand-in answer with ``reply``, which is text as it stands and is otherwise written as JSON."""
+        result = reply if isinstance(reply, str) else json.dumps(reply)
+        answer = self.log / "answer.json"
+        answer.write_text(json.dumps({"is_error": False, "result": result, **envelope}), encoding="utf-8")
+        at = shlex.quote(str(self.log))
+        self.script(
+            f"echo call >> {at}/count", f'printf "%s\\n" "$@" > {at}/args', f"/bin/ls -A > {at}/files",
+            f"pwd > {at}/cwd", f"/bin/cat > {at}/stdin", f"/bin/cat {at}/answer.json",
+        )
+
+    def dispatch(self) -> Ran:
+        return self.desk.run("dispatch-prose", str(self.request_path), "--output", str(self.desk.response_path))
+
+    def seen(self, name: str) -> str:
+        return (self.log / name).read_text(encoding="utf-8")
+
+    def response(self) -> dict[str, Any]:
+        return json.loads(self.desk.response_path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def editor(desk: Desk, shim_dir: Path) -> Editor:
+    return Editor(desk, shim_dir)
+
+
+def reply(rewrites: dict[str, str], questions: list[dict[str, str]] | None = None) -> dict[str, Any]:
+    """Return what an editor replies: its rewrites and its questions, and no digest."""
+    return {
+        "replacements": [{"field": field, "text": text} for field, text in rewrites.items()],
+        "questions": questions or [],
+    }
+
+
+TWO_REWRITES = reply({"/summary": CORRECTED_SUMMARY, "/commit/why": NEW_WHY}, QUESTIONS)
+
+# Each reply that is refused, and what the report must say.
+REFUSED_REPLIES = {
+    "no-json": ("I left every section as it was.", "not the JSON object"),
+    "a-list": ([], "is not of type 'object'"),
+    "no-questions": ({"replacements": []}, "/questions"),
+    "unlisted-field": (reply({"/work_item/slice": "Another wording."}), "/work_item/slice"),
+    "one-field-twice": (
+        {"replacements": reply({"/summary": "One."})["replacements"] * 2, "questions": []}, "/summary",
+    ),
+    "empty-text": (reply({"/summary": ""}), "/summary"),
+    "blank-text": (reply({"/summary": " \n "}), "/summary"),
+}
+
+
+class TestCrW11Dispatch:
+    def test_cr_w11_the_editor_runs_at_the_pin_in_a_clean_context(self, editor: Editor):
+        editor.replies(reply({}))
+        ran = editor.dispatch()
         assert ran.code == 0, ran.err
         pin = json.loads(PIN.read_text(encoding="utf-8"))
-        assert json.loads(ran.out) == {
-            "model": pin["model"],
-            "effort": pin["effort"],
-            "instructions": str(INSTRUCTIONS),
-            "request": str(desk.path.with_name("request.json").resolve()),
+        assert pin == {"model": "claude-fable-5-2", "effort": "medium"}
+        args = editor.seen("args").splitlines()
+        assert {"-p", "--safe-mode"} <= set(args)
+        given = {name: args[args.index(name) + 1] for name in ("--model", "--effort", "--tools", "--output-format")}
+        assert given == {
+            "--model": pin["model"], "--effort": pin["effort"], "--tools": "", "--output-format": "json",
         }
+        assert editor.seen("files") == ""
+        assert Path(editor.seen("cwd").strip()) not in (Path.cwd(), HERE)
 
-    def test_cr_w11_a_pin_changed_in_a_copy_changes_the_dispatch(self, desk: Desk, monkeypatch: pytest.MonkeyPatch):
-        copied = desk.path.with_name("editor-pin.json")
+    def test_cr_w11_the_editor_is_sent_the_instructions_the_record_and_the_sections_and_no_digest(self, editor: Editor):
+        editor.replies(reply({}))
+        assert editor.dispatch().code == 0
+        sent, instructions = editor.seen("stdin"), INSTRUCTIONS.read_text(encoding="utf-8")
+        assert sent.startswith(instructions)
+        request = json.loads(editor.request_path.read_text(encoding="utf-8"))
+        sections = [{"field": each["field"], "text": each["text"]} for each in request["sections"]]
+        assert json.loads(sent[len(instructions):]) == {"record": EXAMPLE, "sections": sections}
+        assert not [digest for digest in (request["record_digest"], *(each["digest"] for each in request["sections"]))
+                    if digest in sent]
+
+    def test_cr_w11_a_pin_changed_in_a_copy_changes_the_dispatch(self, editor: Editor, monkeypatch: pytest.MonkeyPatch):
+        copied = editor.desk.path.with_name("editor-pin.json")
         copied.write_text(json.dumps({"model": "another-model", "effort": "another-effort"}), encoding="utf-8")
         monkeypatch.setattr(change_record, "EDITOR_PIN_PATH", copied)
-        dispatch = json.loads(self.dispatch(desk).out)
-        assert (dispatch["model"], dispatch["effort"]) == ("another-model", "another-effort")
+        editor.replies(reply({}))
+        assert editor.dispatch().code == 0
+        args = editor.seen("args").splitlines()
+        assert (args[args.index("--model") + 1], args[args.index("--effort") + 1]) == ("another-model", "another-effort")
 
-    @pytest.mark.parametrize("name", list(FIXTURES))
-    def test_cr_w11_the_recorded_run_was_made_at_the_pin_files_model_and_effort(self, name: str):
-        pin = json.loads(PIN.read_text(encoding="utf-8"))
-        settings = json.loads((PINNED_RUNS[name] / "settings.json").read_text(encoding="utf-8"))
-        assert {key: settings.get(key) for key in pin} == pin
+    @pytest.mark.parametrize("fence", ["{}", "```json\n{}\n```", "```\n{}\n```\n"], ids=["bare", "json-fence", "fence"])
+    def test_a_reply_becomes_a_response_apply_prose_takes_as_it_stands(self, desk: Desk, editor: Editor, fence: str):
+        editor.replies(fence.replace("{}", json.dumps(TWO_REWRITES, indent=1)), total_cost_usd=0.2, duration_ms=9000)
+        ran = editor.dispatch()
+        assert ran.code == 0, ran.err
+        assert ran.out == f"wrote {desk.response_path}: replacements 2, questions 1, cost $0.20, 9 seconds\n"
+        schema = json.loads(change_record.RESPONSE_SCHEMA_PATH.read_text(encoding="utf-8"))
+        assert not change_record._schema_faults(editor.response(), schema)
+        assert editor.response() == desk.response(
+            {"/summary": CORRECTED_SUMMARY, "/commit/why": NEW_WHY}, questions=QUESTIONS
+        )
+        ran = desk.run("apply-prose", str(desk.path), str(desk.response_path))
+        assert ran.code == 0, ran.err
+        assert (desk.record()["summary"], desk.record()["commit"]["why"]) == (CORRECTED_SUMMARY, NEW_WHY)
+
+    def test_a_reply_that_proposes_nothing_becomes_a_response_that_changes_nothing(self, desk: Desk, editor: Editor):
+        before = desk.path.read_bytes()
+        editor.replies(reply({}))
+        assert editor.dispatch().code == 0
+        assert (editor.response()["proposed"], editor.response()["replacements"]) == (0, [])
+        assert desk.run("apply-prose", str(desk.path), str(desk.response_path)).code == 0
+        assert desk.path.read_bytes() == before
+
+    def test_a_question_is_passed_on_whatever_field_it_names(self, editor: Editor):
+        questions = [{"field": "/no/such/field", "question": "Who owns this?"}]
+        editor.replies(reply({}, questions))
+        assert editor.dispatch().code == 0
+        assert editor.response()["questions"] == questions
+
+    def test_each_dispatch_makes_a_call_and_the_last_response_stands(self, editor: Editor):
+        editor.replies(TWO_REWRITES)
+        assert editor.dispatch().code == 0
+        editor.replies(reply({"/summary": PROPOSED_SUMMARY}))
+        assert editor.dispatch().code == 0
+        assert editor.seen("count").splitlines() == ["call", "call"]
+        assert [each["text"] for each in editor.response()["replacements"]] == [PROPOSED_SUMMARY]
+
+    def fails(self, editor: Editor, code: int, error: str, *said: str) -> None:
+        """Check that a dispatch fails with ``code`` and ``error``, saying ``said``, with and without a file at the output."""
+        for held in (None, b"an earlier response"):
+            if held is not None:
+                editor.desk.response_path.write_bytes(held)
+            ran = editor.dispatch()
+            assert (ran.code, ran.out) == (code, "")
+            assert {each["code"] for each in ran.errors} == {error}
+            reported = json.dumps(ran.errors, ensure_ascii=False)
+            assert all(word in reported for word in said), reported
+            path = editor.desk.response_path
+            assert (path.read_bytes() if path.exists() else None) == held
+
+    @pytest.mark.parametrize(("replied", "said"), [pytest.param(*case, id=kind) for kind, case in REFUSED_REPLIES.items()])
+    def test_a_refused_reply_writes_nothing(self, editor: Editor, replied: Any, said: str):
+        editor.replies(replied)
+        self.fails(editor, 1, "editor-reply", said)
+
+    def test_a_missing_cli_writes_nothing(self, editor: Editor):
+        self.fails(editor, 2, "claude-failed", "cannot run `claude")
+
+    def test_a_cli_that_exits_with_an_error_writes_nothing(self, editor: Editor):
+        editor.script("echo 'not signed in' >&2", "exit 3")
+        self.fails(editor, 2, "claude-failed", "exited 3", "not signed in")
+
+    def test_a_run_the_cli_reports_as_failed_writes_nothing(self, editor: Editor):
+        editor.replies("the usage limit is reached", is_error=True)
+        self.fails(editor, 2, "claude-failed", "the usage limit is reached")
+
+    def test_a_run_past_the_time_limit_writes_nothing(self, editor: Editor, monkeypatch: pytest.MonkeyPatch):
+        assert change_record.EDITOR_TIME_LIMIT == 600
+        monkeypatch.setattr(change_record, "EDITOR_TIME_LIMIT", 0.3)
+        editor.script("exec /bin/sleep 20")
+        self.fails(editor, 2, "claude-failed", "stopped after 0.3 seconds")
+
+    def test_an_unusable_request_or_output_is_refused_before_the_editor_runs(self, desk: Desk, editor: Editor):
+        editor.replies(reply({}))
+        ran = desk.run("dispatch-prose", str(editor.request_path), "--output", str(desk.path.parent / "none" / "r.json"))
+        assert (ran.code, ran.errors[0]["code"]) == (2, "unwritable")
+        ran = desk.run("dispatch-prose", str(desk.path), "--output", str(desk.response_path))
+        assert (ran.code, ran.errors[0]["code"]) == (2, "not-a-request")
+        assert not (editor.log / "count").exists()
 
     @pytest.mark.parametrize(
         ("file", "written", "named"),
@@ -600,13 +796,14 @@ class TestCrW11Dispatch:
         ],
     )
     def test_a_missing_file_or_a_pin_file_missing_a_key_fails_naming_the_file(
-        self, desk: Desk, monkeypatch: pytest.MonkeyPatch, file: str, written: str | None, named: list[str]
+        self, desk: Desk, editor: Editor, monkeypatch: pytest.MonkeyPatch, file: str, written: str | None,
+        named: list[str],
     ):
         path = desk.path.with_name("stand-in")
         if written is not None:
             path.write_text(written, encoding="utf-8")
         monkeypatch.setattr(change_record, file, path)
-        ran = self.dispatch(desk)
+        ran = editor.dispatch()
         assert (ran.code, ran.out) == (2, "")
         assert all(word in ran.errors[0]["message"] for word in [str(path), *named])
 

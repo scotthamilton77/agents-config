@@ -1,6 +1,6 @@
 # The change record's fields
 
-The record is one JSON document. The schema beside this file gives every field's name and type. This table gives what each group holds, who writes it, and which of its fields hold wording an editor may change.
+The record is one JSON document. The schema beside this file gives every field's name and type. This table gives what each group holds, who writes it, and which of its fields hold wording an editor may change. The editor is the model `dispatch-prose` runs on Fable, and the author decides which of its rewrites are kept.
 
 | Group | Holds | Written by | Rewritable |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ The record is one JSON document. The schema beside this file gives every field's
 - **A generated part is never typed.** Its content is copied from the tracker or from GitHub. `digest` in `where_this_fits` and in `campaign`, and `filed_digest` in `discovered`, hold the generator's stamp over that content. `lint-rules.md` beside this file says what a stamp covers.
 - **A finding is named by three things.** A campaign finding carries its claim id, its artifact class and its finding id, and a reply names its finding by the same three.
 - **A generated heads-up row is marked.** It opens with its generator's name and a colon. It is not rewritable.
-- **Facts are never reworded.** Ids, URLs, commands, commit ids, counts, statuses, dispositions and attribution are facts. In `pr.title` and `commit.subject` the type, the component and the bracketed id are facts too, and only the wording between them may change.
+- **Facts are never reworded.** A rewrite keeps every fact its section states, and brings in no value the record holds nowhere. Ids, URLs, commands, commit ids, counts, statuses, dispositions and attribution are facts. In `pr.title` and `commit.subject` the type, the component and the bracketed id are facts too, and only the wording between them may change.
 - **A commit id is forty hex characters** in `pr.head_sha`, `campaign.terminal_sha` and `record.head_sha`. An empty string means the commit is not known.
 - **A Mermaid source carries no fence.** The pull request body's template supplies it.
 - **A spec's blast radius is the items it mints.** `blast_radius.mints` holds one entry for each tracker item the spec's implementation is cut into. An entry says what the item is in `what`, and gives the item's tracker id in `id` once the item is minted.
