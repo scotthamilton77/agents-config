@@ -1368,6 +1368,7 @@ class TestCrP9HeadAndCampaign:
         hub.serve(**held(cleared, current))
         ran = hub.merge()
         assert ran.code == 0, ran.err
+        assert ran.writes == [MERGE_UNCLEARED]
         assert ran.err == f"warning: {warning}\n"
         assert ran.out == f"merged pull request {NUMBER} at {head}\n"
 

@@ -201,7 +201,7 @@ Exit 0 published, 1 refused, 2 unreadable or unparseable, or a call failed.
 uv run path/to/scripts/change_record.py merge NUMBER
 ```
 
-`merge` squash-merges pull request `NUMBER` with the commit message that its newest record comment renders. It takes no record file, because the record on the pull request is the one that was reviewed. The merge commit's subject is the rendered subject, and its body is the rest of the rendered message, whatever the pull request's title is.
+`merge` squash-merges pull request `NUMBER` with the commit message that its newest record comment renders. It takes no record file, because the record on the pull request is the one its readers saw. The merge commit's subject is the rendered subject, and its body is the rest of the rendered message, whatever the pull request's title is.
 
 `merge` decides nothing about whether a merge is allowed. It approves nothing, and it uses no administrator rights. A merge that GitHub refuses fails as any call does.
 

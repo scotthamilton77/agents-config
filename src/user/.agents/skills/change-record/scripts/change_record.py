@@ -2775,7 +2775,7 @@ def merge(number: int) -> str:
     """Squash-merge pull request ``number`` with the commit message its newest record comment renders, and say so.
 
     Nothing here comes from a local file, because the record on the pull
-    request is the one that was reviewed. Every reason to refuse is checked
+    request is the one its readers saw. Every reason to refuse is checked
     before the merge is asked for. The reasons that cost no further read come
     first, and the first one that applies is the one reported. The head is
     read from the pull request itself, and GitHub is told to merge that commit
