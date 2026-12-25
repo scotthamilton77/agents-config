@@ -91,6 +91,8 @@ MERGE = (
     f"gh pr merge {NUMBER} --squash --match-head-commit {CLEARED} "
     f"--subject {EXAMPLE['commit']['subject']} --body-file -"
 )
+# The same write on a pull request whose head is another commit.
+MERGE_UNCLEARED = MERGE.replace(CLEARED, HEAD)
 
 # The two markers another tool puts around the region of a body that it owns.
 OPENING = "<!-- prgroom:decisions:start -->"
@@ -180,7 +182,7 @@ def writes(calls: list[dict[str, Any]]) -> list[str]:
 # Every sequence of writes one run of `publish` may make: none, either of the two alone, or the comment then the
 # body. Under `--create` one pull request may be opened first. `merge` makes one write, and `lint` makes none.
 ALLOWED_WRITES = ([], [CREATE], [EDIT], [CREATE, EDIT], [OPEN], [OPEN, CREATE], [OPEN, CREATE, EDIT])
-MERGE_WRITES = ([], [MERGE])
+MERGE_WRITES = ([], [MERGE], [MERGE_UNCLEARED])
 
 
 def comment(comment_id: int, body: str) -> dict[str, Any]:
@@ -270,6 +272,7 @@ def answers_for(
         OPEN_FOR_BRANCH: [],
         OPEN: {"raw": f"{PULL_URL}\n"},
         MERGE: {"raw": ""},
+        MERGE_UNCLEARED: {"raw": ""},
     }
     for number, page in enumerate([*(pages or []), []], start=1):
         answers[f"gh api {COMMENTS_PATH}?per_page=100&page={number}"] = page
@@ -441,7 +444,7 @@ def cr_p7_every_write_of_the_case_is_the_comment_or_the_body(tmp_path: Path) -> 
     yield
     for log in sorted(tmp_path.glob("served-*/calls.log")):
         for entry in logged(log):
-            assert is_read(entry["call"]) or entry["call"] in (CREATE, EDIT, OPEN, MERGE), entry["call"]
+            assert is_read(entry["call"]) or entry["call"] in (CREATE, EDIT, OPEN, MERGE, MERGE_UNCLEARED), entry["call"]
             assert (entry["sent"] is None) == is_read(entry["call"])
 
 
@@ -1228,6 +1231,7 @@ def halted(record: dict[str, Any]) -> dict[str, Any]:
     """Return ``record`` as `campaign` leaves it when the latest round did not end the campaign clean."""
     record = copy.deepcopy(record)
     record["campaign"]["terminal_sha"] = ""
+    record["heads_up"] = [*record["heads_up"], f"campaign: {change_record.NOT_TERMINAL_CLEAN}"]
     return change_record.stamp_generated(record)
 
 
@@ -1272,14 +1276,21 @@ REFUSED: dict[str, tuple[State, bool]] = {
     ),
     "stale-body": (lambda cleared, current: reviewed(cleared, body="A body someone wrote."), False),
     "reach": (lambda cleared, current: two_components(cleared), True),
-    "empty-campaign": (lambda cleared, current: left(current), False),
-    "not-terminal-clean": (lambda cleared, current: reviewed(halted(cleared)), False),
     # The head moved on after the record was published.
     "head-moved": (lambda cleared, current: reviewed(cleared, head=HEAD), False),
-    # The record was published again at the new head, and its campaign still names the head review cleared.
-    "head-not-cleared": (lambda cleared, current: {**left(cleared), "reviews": VERDICTS}, False),
     # A round with a blocking finding was posted after the record, at the same head.
     "stale-campaign": (lambda cleared, current: reviewed(cleared, reviews=[*VERDICTS, blocking(VERDICTS[-1])]), True),
+}
+
+
+# Each review state `merge` warns about and merges: what GitHub then holds, the head it merges, and the warning.
+WARNED: dict[str, tuple[State, str, str]] = {
+    "no-round": (lambda cleared, current: left(current), HEAD, "no review round has run on this pull request"),
+    # The head moved past the clean round, and the record was filled and published again there.
+    "not-clean": (
+        lambda cleared, current: {**left(halted(cleared)), "reviews": VERDICTS}, HEAD,
+        "the latest review round did not end clean at this head",
+    ),
 }
 
 
@@ -1348,6 +1359,22 @@ class TestCrP9HeadAndCampaign:
         self, reason: str, hub: Hub, cleared: dict[str, Any], current: dict[str, Any]
     ):
         assert_refused(hub, reason, cleared, current)
+
+    @pytest.mark.parametrize("state", sorted(WARNED))
+    def test_merge_warns_about_a_head_review_did_not_clear_and_merges_it(
+        self, state: str, hub: Hub, cleared: dict[str, Any], current: dict[str, Any]
+    ):
+        held, head, warning = WARNED[state]
+        hub.serve(**held(cleared, current))
+        ran = hub.merge()
+        assert ran.code == 0, ran.err
+        assert ran.err == f"warning: {warning}\n"
+        assert ran.out == f"merged pull request {NUMBER} at {head}\n"
+
+    def test_merge_of_a_head_review_cleared_warns_about_nothing(self, hub: Hub, cleared: dict[str, Any]):
+        hub.serve(**reviewed(cleared))
+        ran = hub.merge()
+        assert (ran.code, ran.err) == (0, "")
 
 
 @pytest.fixture

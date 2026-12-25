@@ -211,12 +211,11 @@ uv run path/to/scripts/change_record.py merge NUMBER
 | --- | --- |
 | `no-record-comment` | The pull request has no record comment. |
 | `record-comment`, `stale-pointer`, `stale-body`, or any code of `lint` | The record in the newest comment, or the body, fails what `lint --pr` checks. |
-| `empty-campaign` | That record's campaign counts no review round. |
-| `not-terminal-clean` | The campaign names no terminal commit, because its latest round did not end it clean. |
 | `head-moved` | The pull request's head is not the commit the record was published at. |
-| `head-not-cleared` | The pull request's head is not the campaign's terminal commit. |
 | `reach` | The record's reach flag does not fit the changed paths, which are read at this point. |
 | `stale-campaign` | `campaign`, run now, gives another campaign than the record holds. A review round posted after the record was published reads this way. Run `campaign` and `publish` again. |
+
+`merge` does not refuse a head that review did not clear. It prints one line on stderr that opens with `warning:`, and then asks for the merge. The line says that no review round has run, or that the latest round did not end clean at this head. A commit pushed after a clean round reads the second way. Whoever asked for the merge decides how much review a change needs.
 
 `merge` reads the head from the pull request itself and trusts no head a record carries. It hands that head to GitHub with the merge, so a commit pushed after the checks is not merged. `merge` runs `campaign` as it runs with no `--app`.
 

@@ -29,10 +29,7 @@
 | `record-comment` | Under `--pr` and `merge` only: a newest record comment whose fold does not read as JSON, does not fit the schema, does not hash to its marker's digest, or names another pull request than its marker. |
 | `stale-body` | Under `--pr` and `merge` only: a pull request body that is not the render of the newest record comment. |
 | `no-record-comment` | Under `merge` only: a pull request with no record comment. |
-| `empty-campaign` | Under `merge` only: a record whose campaign counts no review round. |
-| `not-terminal-clean` | Under `merge` only: a record whose campaign names no terminal commit. |
 | `head-moved` | Under `merge` only: a pull request whose head is not the commit its record was published at. |
-| `head-not-cleared` | Under `merge` only: a pull request whose head is not its campaign's terminal commit. |
 | `stale-campaign` | Under `merge` only: a record whose campaign is no longer what `campaign` writes from the reviews. |
 | `editor-reply` | Under `dispatch-prose` only: an editor's reply that is not the JSON object asked for, or a replacement in it that is empty, repeated, or for a field the request does not list. |
 | `response-schema` | Under `apply-prose` only: a response that does not fit the response schema. |
