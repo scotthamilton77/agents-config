@@ -54,7 +54,7 @@ An editor may reword the record's wording. The author decides what is kept. One 
 - Read each replacement against its section. Look for a claim made stronger, an exception dropped, deferred work no longer mentioned, and a claim the section never made.
 - Resolve questions about missing facts. Check unchanged sections for edits the editor missed.
 - Delete each replacement you reject. Add `corrected` to one you change, with the wording to apply.
-- `apply-prose` applies what is left. It refuses the whole response when one replacement is stale, names another field, drops a fact, or adds a value the record holds nowhere.
+- `apply-prose` applies what is left. It refuses the whole response when one replacement is stale, names another field, drops a protected value, or adds one the record holds nowhere.
 
 ## The three artifacts
 

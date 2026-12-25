@@ -71,7 +71,7 @@ A failed run writes no response and leaves a file already at the output path as 
 
 | Exit | Code | Cause |
 | --- | --- | --- |
-| 1 | `editor-reply` | The reply is not the object above, names a field the request does not list, names one field twice, or gives a text that is empty or only spaces. |
+| 1 | `editor-reply` | The reply is not the object above, or a replacement in it names a field the request does not list, names a field another one named, or gives a text that is empty or only spaces. |
 | 2 | `claude-failed` | The `claude` executable is not on the search path, it fails, or it runs past ten minutes. |
 | 2 | `editor-pin` | The pin file names no model or no effort. |
 | 2 | `not-a-request` | The request file is not one `extract-prose` wrote. |
