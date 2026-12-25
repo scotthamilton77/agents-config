@@ -1,0 +1,12 @@
+{
+  "file": "docvault/cache.py",
+  "first_line": 40,
+  "last_line": 42,
+  "outcome": "Deleting through a `CachedStore` that wraps a store other than the bucket's registered one, such as the folder `prune --copy` names, deletes the document from the registered store and leaves it in the wrapped one.",
+  "suite": [
+    "python3",
+    "-m",
+    "unittest",
+    "-q"
+  ]
+}

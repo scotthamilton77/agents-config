@@ -1,0 +1,313 @@
+diff --git a/README.md b/README.md
+index 8dfb8df..2ac7310 100644
+--- a/README.md
++++ b/README.md
+@@ -14,6 +14,18 @@ A readings file is CSV with a header row and these columns:
+ | `taken_at` | when the register was read, ISO 8601 with a UTC offset |
+ | `register` | the cumulative register value as the meter displays it |
+ 
++A gateway's export works too. It is JSON Lines, one record per line, and a file
++ending in `.jsonl` is read that way. Pass `--format gateway` for any other name.
++
++    {"device": "M-100", "ts": 1772323200, "value": 12500, "unit": "Wh"}
++
++| Key | Meaning |
++| --- | --- |
++| `device` | the meter's identifier, as listed in the meters file |
++| `ts` | when the register was read, as epoch seconds or ISO 8601 with a UTC offset |
++| `value` | the cumulative energy, already scaled by the gateway |
++| `unit` | `Wh` or `kWh` |
++
+ Every row is either stored or listed in the import report with the reason it was
+ rejected. Importing the same file twice stores each reading once.
+ 
+diff --git a/meterhub/cli.py b/meterhub/cli.py
+index 4dbd044..9ad1ba3 100644
+--- a/meterhub/cli.py
++++ b/meterhub/cli.py
+@@ -8,6 +8,7 @@ from pathlib import Path
+ 
+ from meterhub.importer import import_file
+ from meterhub.meters import MeterRegistry
++from meterhub.sources import SOURCES
+ from meterhub.store import ReadingStore
+ from meterhub.usage import daily_usage
+ 
+@@ -19,6 +20,8 @@ def build_parser() -> argparse.ArgumentParser:
+     importing = commands.add_parser("import", help="import a file of readings")
+     importing.add_argument("file", type=Path)
+     importing.add_argument("--meters", type=Path, required=True)
++    importing.add_argument("--format", choices=sorted(SOURCES),
++                           help="the file's format (default: by its suffix)")
+     importing.add_argument("--db", default="meterhub.db")
+ 
+     usage = commands.add_parser("usage", help="print a meter's daily usage")
+@@ -34,7 +37,8 @@ def main(argv: list[str]) -> int:
+     store = ReadingStore(args.db)
+     try:
+         if args.command == "import":
+-            report = import_file(args.file, MeterRegistry.from_csv(args.meters), store)
++            report = import_file(
++                args.file, MeterRegistry.from_csv(args.meters), store, args.format)
+             print(f"stored {report.stored}, already present {report.duplicates}, "
+                   f"rejected {len(report.rejected)}")
+             for rejection in report.rejected:
+diff --git a/meterhub/importer.py b/meterhub/importer.py
+index 027f1c6..56b40e0 100644
+--- a/meterhub/importer.py
++++ b/meterhub/importer.py
+@@ -2,61 +2,81 @@
+ 
+ from __future__ import annotations
+ 
+-import csv
+ from datetime import datetime, timezone
+ from decimal import Decimal, InvalidOperation
+ from pathlib import Path
++from typing import Any
+ 
+ from meterhub.meters import MeterRegistry
+ from meterhub.models import ImportReport, Reading, Rejection, RowRejected
++from meterhub.sources import source_for
+ from meterhub.store import ReadingStore
+ 
+ COLUMNS = ("meter_id", "taken_at", "register")
++KWH_PER_UNIT = {"Wh": Decimal("0.001"), "kWh": Decimal("1")}
+ 
+ 
+-def parse_row(row: dict[str, str | None], registry: MeterRegistry) -> Reading:
+-    """Turn one CSV row into a reading, or raise RowRejected with the reason."""
+-    missing = [name for name in COLUMNS if not (row.get(name) or "").strip()]
++def parse_row(row: dict[str, Any], registry: MeterRegistry) -> Reading:
++    """Turn one source row into a reading, or raise RowRejected with the reason.
++
++    A row that names a unit carries an energy value. A row without one carries the
++    figure on the meter's display, which the meter's multiplier converts.
++    """
++    values = {name: "" if row.get(name) is None else str(row[name]).strip() for name in COLUMNS}
++    missing = [name for name, value in values.items() if not value]
+     if missing:
+         raise RowRejected(f"missing {', '.join(missing)}")
+-    meter = registry.get(row["meter_id"].strip())
++    meter = registry.get(values["meter_id"])
+     if meter is None:
+-        raise RowRejected(f"unknown meter {row['meter_id'].strip()}")
+-    text = row["taken_at"].strip()
++        raise RowRejected(f"unknown meter {values['meter_id']}")
++    if "unit" in row:
++        factor = KWH_PER_UNIT.get(str(row["unit"]))
++        if factor is None:
++            raise RowRejected(f"unknown unit {row['unit']}")
++    else:
++        factor = meter.multiplier
++    moment = row["taken_at"]
+     try:
+-        taken_at = datetime.fromisoformat(text)
+-    except ValueError:
+-        raise RowRejected(f"unreadable timestamp {text}") from None
++        if type(moment) in (int, Decimal):
++            taken_at = datetime.fromtimestamp(float(moment), tz=timezone.utc)
++        else:
++            taken_at = datetime.fromisoformat(values["taken_at"])
++    except (ValueError, OverflowError, OSError):
++        raise RowRejected(f"unreadable timestamp {values['taken_at']}") from None
+     if taken_at.tzinfo is None:
+-        raise RowRejected(f"timestamp {text} has no UTC offset")
+-    text = row["register"].strip()
++        raise RowRejected(f"timestamp {values['taken_at']} has no UTC offset")
+     try:
+-        register = Decimal(text)
++        register = Decimal(values["register"])
+     except InvalidOperation:
+-        raise RowRejected(f"unreadable register {text}") from None
+-    if not register.is_finite() or not 0 <= register <= meter.capacity:
+-        raise RowRejected(f"register {text} is out of range")
++        raise RowRejected(f"unreadable register {values['register']}") from None
++    if not register.is_finite() or register < 0:
++        raise RowRejected(f"register {values['register']} is out of range")
+     return Reading(
+         meter_id=meter.meter_id,
+         taken_at=taken_at.astimezone(timezone.utc),
+-        kwh=register * meter.multiplier,
++        kwh=register * factor,
+     )
+ 
+ 
+-def import_file(path: Path, registry: MeterRegistry, store: ReadingStore) -> ImportReport:
+-    """Import every row of a readings file and report what happened to each."""
++def import_file(
++    path: Path, registry: MeterRegistry, store: ReadingStore, source: str | None = None
++) -> ImportReport:
++    """Import every row of a readings file and report what happened to each.
++
++    `source` names the file's format. Without it the file's suffix decides.
++    """
+     report = ImportReport()
+-    with path.open(newline="", encoding="utf-8") as handle:
+-        reader = csv.DictReader(handle)
+-        for row in reader:
+-            try:
+-                reading = parse_row(row, registry)
+-            except RowRejected as exc:
+-                report.rejected.append(Rejection(reader.line_num, str(exc)))
+-                continue
+-            if store.add(reading):
+-                report.stored += 1
+-            else:
+-                report.duplicates += 1
++    for line, row in source_for(path, source)(path):
++        try:
++            if isinstance(row, RowRejected):
++                raise row
++            reading = parse_row(row, registry)
++        except RowRejected as exc:
++            report.rejected.append(Rejection(line, str(exc)))
++            continue
++        if store.add(reading):
++            report.stored += 1
++        else:
++            report.duplicates += 1
+     store.commit()
+     return report
+diff --git a/meterhub/sources.py b/meterhub/sources.py
+new file mode 100644
+index 0000000..ecb74f9
+--- /dev/null
++++ b/meterhub/sources.py
+@@ -0,0 +1,60 @@
++"""The file formats a batch of readings can arrive in.
++
++Each source yields a line number and the row found there, with the column names the
++importer uses. A line the format itself cannot read is yielded as the rejection it
++becomes, so it lands in the import report beside the rows the importer refuses.
++"""
++
++from __future__ import annotations
++
++import csv
++import json
++from collections.abc import Callable, Iterator
++from decimal import Decimal
++from pathlib import Path
++from typing import Any
++
++from meterhub.models import RowRejected
++
++Row = dict[str, Any]
++Source = Callable[[Path], Iterator[tuple[int, Row | RowRejected]]]
++
++
++def csv_rows(path: Path) -> Iterator[tuple[int, Row | RowRejected]]:
++    """Rows of a CSV file typed in from the meters' displays."""
++    with path.open(newline="", encoding="utf-8") as handle:
++        reader = csv.DictReader(handle)
++        for row in reader:
++            yield reader.line_num, row
++
++
++def gateway_rows(path: Path) -> Iterator[tuple[int, Row | RowRejected]]:
++    """Records of a gateway's JSON Lines export, one object per line."""
++    with path.open(encoding="utf-8") as handle:
++        for number, line in enumerate(handle, 1):
++            if not line.strip():
++                continue
++            try:
++                record = json.loads(line, parse_float=Decimal)
++            except json.JSONDecodeError:
++                yield number, RowRejected("not a JSON record")
++                continue
++            if not isinstance(record, dict):
++                yield number, RowRejected("not a JSON record")
++                continue
++            yield number, {
++                "meter_id": record.get("device"),
++                "taken_at": record.get("ts"),
++                "register": record.get("value"),
++                "unit": record.get("unit"),
++            }
++
++
++SOURCES: dict[str, Source] = {"csv": csv_rows, "gateway": gateway_rows}
++
++
++def source_for(path: Path, name: str | None = None) -> Source:
++    """The named source, or the one a file's suffix implies when no name is given."""
++    if name is None:
++        name = "gateway" if path.suffix.lower() == ".jsonl" else "csv"
++    return SOURCES[name]
+diff --git a/tests/test_importer.py b/tests/test_importer.py
+index 7a8cadd..e963be7 100644
+--- a/tests/test_importer.py
++++ b/tests/test_importer.py
+@@ -1,3 +1,4 @@
++import json
+ import tempfile
+ import unittest
+ from datetime import datetime, timezone
+@@ -16,7 +17,7 @@ REGISTRY = MeterRegistry([
+ HEADER = "meter_id,taken_at,register\n"
+ 
+ 
+-class ImportTest(unittest.TestCase):
++class StoreTestCase(unittest.TestCase):
+     def setUp(self):
+         self.store = ReadingStore(":memory:")
+         self.addCleanup(self.store.close)
+@@ -27,6 +28,8 @@ class ImportTest(unittest.TestCase):
+             path.write_text(text, encoding="utf-8")
+             return import_file(path, REGISTRY, self.store)
+ 
++
++class CsvImportTest(StoreTestCase):
+     def test_stores_a_reading_in_utc_kilowatt_hours(self):
+         report = self.run_import(HEADER + "M-200,2026-03-01T01:30:00+01:00,42.5\n")
+         self.assertEqual((report.stored, report.rejected), (1, []))
+@@ -57,5 +60,48 @@ class ImportTest(unittest.TestCase):
+         )
+ 
+ 
++class GatewayImportTest(StoreTestCase):
++    def run_records(self, *records, name="export.jsonl"):
++        return self.run_import("".join(json.dumps(one) + "\n" for one in records), name)
++
++    def test_epoch_seconds_and_iso_text_name_the_same_instant(self):
++        report = self.run_records(
++            {"device": "M-100", "ts": 1772323200, "value": 12500, "unit": "Wh"},
++            {"device": "M-100", "ts": "2026-03-01T01:00:00+01:00", "value": 12.5, "unit": "kWh"},
++        )
++        self.assertEqual((report.stored, report.duplicates), (1, 1))
++        reading, = self.store.all_for("M-100")
++        self.assertEqual(reading.taken_at, datetime(2026, 3, 1, tzinfo=timezone.utc))
++        self.assertEqual(reading.kwh, Decimal("12.5"))
++
++    def test_a_gateway_value_is_not_scaled_by_the_meter(self):
++        self.run_records({"device": "M-200", "ts": 1772323200, "value": 42, "unit": "kWh"})
++        self.assertEqual(self.store.all_for("M-200")[0].kwh, Decimal("42"))
++
++    def test_rejects_a_record_and_keeps_the_rest(self):
++        good = {"device": "M-100", "ts": 1772323200, "value": 10, "unit": "kWh"}
++        text = "\n".join([
++            json.dumps({**good, "unit": "MJ"}), json.dumps({**good, "ts": None}), "{broken",
++            "[]", "", json.dumps({**good, "ts": "soon"}), json.dumps(good),
++        ])
++        report = self.run_import(text, "export.jsonl")
++        self.assertEqual(report.stored, 1)
++        self.assertEqual(
++            [(one.line, one.reason) for one in report.rejected],
++            [(1, "unknown unit MJ"), (2, "missing taken_at"), (3, "not a JSON record"),
++             (4, "not a JSON record"), (6, "unreadable timestamp soon")],
++        )
++
++
++class FormatTest(StoreTestCase):
++    def test_the_named_format_wins_over_the_suffix(self):
++        record = {"device": "M-100", "ts": 1772323200, "value": 10, "unit": "kWh"}
++        with tempfile.TemporaryDirectory() as folder:
++            path = Path(folder) / "export.txt"
++            path.write_text(json.dumps(record), encoding="utf-8")
++            report = import_file(path, REGISTRY, self.store, "gateway")
++        self.assertEqual(report.stored, 1)
++
++
+ if __name__ == "__main__":
+     unittest.main()
