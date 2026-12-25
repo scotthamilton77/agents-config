@@ -199,6 +199,24 @@ def test_managed_binding(repo, monkeypatch):
     for _, params in calls:
         assert (params["sandbox"], params["approvalPolicy"]) == ("read-only", "never")
 
+    # A resume error replaces the thread only for a managed advisor with no history.
+    monkeypatch.setattr(consult, "check_idle", lambda client, tid: None)
+    roster = repo / ".git" / "consult-codex" / "arch.json"
+    for mode, error in (("attached", "no rollout found"), ("managed", "server overloaded")):
+        entry = json.dumps(dict(mode=mode, thread="kept", role="Advise"))
+        roster.write_text(entry)
+        calls.clear()
+
+        def refuse(self, method, error=error, **params):
+            calls.append((method, params))
+            raise RuntimeError(error)
+
+        monkeypatch.setattr(Fake, "call", refuse)
+        with pytest.raises(RuntimeError, match=error):
+            ask_arch()
+        assert [method for method, _ in calls] == ["thread/resume"]
+        assert roster.read_text() == entry
+
 
 @pytest.mark.skipif(not shutil.which("codex"), reason="needs the codex CLI")
 def test_managed(repo):
