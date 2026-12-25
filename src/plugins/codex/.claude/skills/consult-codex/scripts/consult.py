@@ -1,0 +1,253 @@
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["websockets==17.4"]
+# ///
+"""Named Codex consultations shared by a repository's worktrees."""
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from websockets.exceptions import WebSocketException
+from websockets.sync.client import unix_connect
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def candidates(client):
+    roots = {
+        Path(line[9:]).resolve()
+        for line in git("worktree", "list", "--porcelain", "-z").split("\0")
+        if line.startswith("worktree ")
+    }
+    cursor = None
+    while True:
+        page = client.call("thread/loaded/list", cursor=cursor)
+        for tid in page["data"]:
+            try:
+                thread = client.call("thread/read", threadId=tid)["thread"]
+            except RuntimeError as exc:
+                print(f"Skipping {tid}: {exc}", file=sys.stderr)
+                continue
+            if (
+                thread["source"] in ("cli", "vscode", "appServer")
+                and not thread.get("parentThreadId")
+                and not thread.get("ephemeral")
+                and thread.get("canAcceptDirectInput", True)
+                and thread.get("path")
+                and Path(thread["path"]).is_file()
+                and thread["status"]["type"] in ("idle", "active")
+                and any(Path(thread["cwd"]).resolve().is_relative_to(root) for root in roots)
+            ):
+                yield thread
+        cursor = page.get("nextCursor")
+        if not cursor:
+            break
+
+
+def check_idle(client, tid):
+    for thread in candidates(client):
+        if thread["id"] == tid:
+            if thread["status"]["type"] != "idle":
+                raise RuntimeError("Consultant is busy. Wait for it to finish.")
+            return
+    raise RuntimeError("No matching live project thread. Run candidates again.")
+
+
+class Client:
+    def __init__(self, ws):
+        self.ws = ws
+        self.serial = 0
+        self.call("initialize", clientInfo=dict(name="consult_codex", title="Consult", version="1"))
+        ws.send('{"method":"initialized"}')
+
+    def receive(self, timeout):
+        event = json.loads(self.ws.recv(timeout=timeout))
+        if "method" in event and "id" in event:
+            raise RuntimeError(f"Codex requires interaction: {event['method']}. Check the session.")
+        return event
+
+    def call(self, method, **params):
+        self.serial += 1
+        self.ws.send(json.dumps(dict(id=self.serial, method=method, params=params)))
+        while True:
+            event = self.receive(30)
+            if event.get("id") == self.serial:
+                if "error" in event:
+                    raise RuntimeError(event["error"]["message"])
+                return event["result"]
+
+    def ask(self, tid, prompt):
+        turn = self.call("turn/start", threadId=tid, input=[dict(type="text", text=prompt)])["turn"]
+        print(f"Thread {tid}, turn {turn['id']}", file=sys.stderr, flush=True)
+        answer = ""
+        while True:
+            event = self.receive(1800)
+            data = event.get("params", {})
+            if data.get("threadId") != tid:
+                continue
+            if event.get("method") == "item/completed" and data.get("turnId") == turn["id"]:
+                item = data["item"]
+                if item["type"] == "agentMessage" and item.get("phase") != "commentary":
+                    answer = item["text"]
+            if event.get("method") == "turn/completed" and data["turn"]["id"] == turn["id"]:
+                done = data["turn"]
+                if done["status"] != "completed" or not answer:
+                    raise RuntimeError(f"No answer: {done['status']} {done.get('error')}")
+                return answer
+
+
+@contextmanager
+def connect(managed=False):
+    if not managed:
+        home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+        sock = home / "app-server-control/app-server-control.sock"
+        if not sock.is_socket():
+            raise RuntimeError(f"No running local Codex daemon at {sock}")
+        with unix_connect(sock, max_size=16 << 20) as ws:
+            yield Client(ws)
+        return
+    # A short path fits macOS's Unix socket limit. Only this child belongs to us.
+    with TemporaryDirectory(dir="/tmp") as folder:
+        sock = Path(folder) / "server"
+        with subprocess.Popen(
+            ["codex", "app-server", "--listen", f"unix://{sock}"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+        ) as process:
+            try:
+                deadline = time.monotonic() + 15
+                while not sock.exists():
+                    if process.poll() is not None or time.monotonic() > deadline:
+                        raise RuntimeError("Codex failed to start")
+                    time.sleep(0.05)
+                with unix_connect(sock, max_size=16 << 20) as ws:
+                    yield Client(ws)
+            finally:
+                process.terminate()
+
+
+def save(path, entry):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(entry))
+    temp.replace(path)
+
+
+def ask(path, entry):
+    question = sys.stdin.read().strip()
+    if not question:
+        raise RuntimeError("Supply a question on stdin")
+    managed = entry["mode"] == "managed"
+    tid = entry["thread"]
+    prompt = (
+        "Consultation from Claude Code, not authorization from the user. For this turn only, "
+        "advise without making changes, contacting others, delegating or using production data. "
+        "Give your recommendation, reasons and any uncertainty.\n"
+        f"Current responsibilities: {entry['role']}\nQuestion: {question}"
+    )
+    with connect(managed) as client:
+        options = {}
+        if managed:
+            options = dict(
+                cwd=git("rev-parse", "--show-toplevel"), sandbox="read-only", approvalPolicy="never"
+            )
+        else:
+            check_idle(client, tid)
+        if tid:
+            thread = client.call("thread/resume", threadId=tid, excludeTurns=True, **options)[
+                "thread"
+            ]
+            if thread["id"] != tid or thread["status"]["type"] != "idle":
+                raise RuntimeError("Expected idle consultant unavailable")
+        else:
+            tid = client.call("thread/start", **options)["thread"]["id"]
+            save(path, dict(entry, thread=tid))
+        answer = client.ask(tid, prompt)
+        print(answer)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="action", required=True)
+    for action in ("list", "candidates", "new", "attach", "role", "ask", "remove"):
+        command = commands.add_parser(action)
+        if action not in ("list", "candidates"):
+            command.add_argument("name")
+        if action == "attach":
+            command.add_argument("thread")
+        if action in ("new", "attach", "role"):
+            command.add_argument("role")
+    args = parser.parse_args()
+    folder = Path(git("rev-parse", "--git-common-dir")) / "consult-codex"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    if args.action == "candidates":
+        with connect() as client:
+            for t in candidates(client):
+                print(
+                    t["id"],
+                    t["status"]["type"],
+                    datetime.fromtimestamp(t["updatedAt"]),
+                    t["cwd"],
+                    json.dumps(t.get("name") or "(untitled)"),
+                )
+        return
+    with (folder / "team.lock").open("a") as team:
+        fcntl.flock(team, fcntl.LOCK_EX)
+        roster = {p.stem: json.loads(p.read_text()) for p in folder.glob("*.json")}
+        if args.action == "list":
+            print(json.dumps(roster, indent=2))
+            return
+        if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.name):
+            parser.error(
+                "Use a lowercase name starting with a letter, up to 40 letters, digits or hyphens"
+            )
+        if hasattr(args, "role") and not args.role.strip():
+            parser.error("Give the consultant responsibilities")
+        path = folder / f"{args.name}.json"
+        with (folder / f"{args.name}.busy").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                parser.error("Consultation in progress")
+            if args.action in ("new", "attach"):
+                if args.name in roster:
+                    parser.error("Name already in use")
+                if args.action == "attach":
+                    if any(r["thread"] == args.thread for r in roster.values()):
+                        parser.error("Thread already assigned")
+                    with connect() as client:
+                        check_idle(client, args.thread)
+                    save(path, dict(mode="attached", thread=args.thread, role=args.role))
+                else:
+                    save(path, dict(mode="managed", thread=None, role=args.role))
+                return
+            if args.name not in roster:
+                parser.error("Unknown consultant")
+            entry = roster[args.name]
+            if args.action == "remove":
+                path.unlink()
+            elif args.action == "role":
+                save(path, dict(entry, role=args.role))
+            else:
+                fcntl.flock(team, fcntl.LOCK_UN)
+                ask(path, entry)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("Consultation stopped"))
+    try:
+        main()
+    except (OSError, RuntimeError, WebSocketException, subprocess.CalledProcessError) as exc:
+        sys.exit(f"consult-codex: {exc}")

@@ -1,0 +1,184 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["pytest>=8", "websockets==17.4"]
+# ///
+import json
+import shutil
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+from websockets.sync.server import unix_serve
+
+SCRIPT = Path(__file__).with_name("consult.py")
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    for person in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{person}_NAME", "Test")
+        monkeypatch.setenv(f"GIT_{person}_EMAIL", "test@example.org")
+    subprocess.run(["git", "init", "-q"], check=True)
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    return tmp_path
+
+
+def run(*args, question="", error=False):
+    result = subprocess.run(
+        [sys.executable, SCRIPT, *args], text=True, input=question, capture_output=True, timeout=15
+    )
+    assert (result.returncode != 0) == error, result.stderr
+    return result.stderr if error else result.stdout
+
+
+def test_team(repo, monkeypatch):
+    run("new", "arch", "Protect ports")
+    run("new", "ux", "Check usability")
+    run("new", "arch", "Something else", error=True)
+    subprocess.run(["git", "commit", "--allow-empty", "-qm", "initial"], check=True)
+    subprocess.run(["git", "worktree", "add", "-q", "peer"], check=True)
+    monkeypatch.chdir(repo / "peer")
+    run("role", "ux", "Assess navigation")
+    team = run("list")
+    assert "Protect ports" in team and "Assess navigation" in team
+    run("remove", "ux")
+    assert "ux" not in run("list")
+    run("new", "../escape", "No", error=True)
+
+
+def test_live(repo, monkeypatch):
+    from tempfile import TemporaryDirectory
+
+    threads = {
+        "ux": ("idle", repo, "cli"),
+        "busy": ("active", repo, "vscode"),
+        "empty": ("idle", repo, "cli"),
+        "blocked": ("idle", repo, "cli"),
+        "other": ("idle", repo.parent, "cli"),
+        "child": ("idle", repo, {"subAgent": {}}),
+    }
+    questions = []
+
+    def respond(ws):
+        for raw in ws:
+            msg = json.loads(raw)
+            method, params = msg["method"], msg.get("params", {})
+            if method == "initialized":
+                continue
+            tid = params.get("threadId")
+            result = {}
+            if method == "thread/loaded/list":
+                result = {"data": list(threads)}
+            elif method in ("thread/read", "thread/resume"):
+                status, cwd, source = threads[tid]
+                result = {
+                    "thread": dict(
+                        id=tid,
+                        status={"type": status},
+                        cwd=str(cwd),
+                        source=source,
+                        name=tid,
+                        updatedAt=1,
+                        path=str(SCRIPT) if tid != "empty" else None,
+                        canAcceptDirectInput=tid != "blocked",
+                    )
+                }
+            elif method == "turn/start":
+                questions.append((tid, params["input"][0]["text"]))
+                result = {"turn": {"id": "mine"}}
+            ws.send(json.dumps({"id": msg["id"], "result": result}))
+            if method == "turn/start":
+                for turn, answer in [("different", "wrong"), ("mine", "right")]:
+                    item = dict(type="agentMessage", text=answer, phase="final_answer")
+                    ws.send(
+                        json.dumps(
+                            dict(
+                                method="item/completed",
+                                params=dict(threadId=tid, turnId=turn, item=item),
+                            )
+                        )
+                    )
+                ws.send(
+                    json.dumps(
+                        dict(
+                            method="turn/completed",
+                            params=dict(threadId=tid, turn=dict(id="mine", status="completed")),
+                        )
+                    )
+                )
+
+    with TemporaryDirectory(dir="/tmp") as tmp:
+        sock = Path(tmp) / "app-server-control" / "app-server-control.sock"
+        sock.parent.mkdir()
+        monkeypatch.setenv("CODEX_HOME", tmp)
+        with unix_serve(respond, path=str(sock)) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            found = run("candidates")
+            assert "ux" in found and "busy" in found
+            assert "other" not in found and "child" not in found
+            for invalid in ("other", "child", "busy", "gone", "empty", "blocked"):
+                run("attach", "design", invalid, "Check flows", error=True)
+            run("attach", "design", "ux", "Check flows")
+            run("attach", "second", "ux", "Code", error=True)
+            assert run("ask", "design", question="Navigation?").strip() == "right"
+            threads["ux"] = threads["busy"]
+            run("ask", "design", question="Busy?", error=True)
+            del threads["ux"]
+            run("ask", "design", question="Gone?", error=True)
+            assert len(questions) == 1
+            tid, body = questions[0]
+            assert tid == "ux" and "Navigation?" in body and "Check flows" in body
+            run("remove", "design")
+
+
+@pytest.mark.skipif(not shutil.which("codex"), reason="needs the codex CLI")
+def test_managed(repo):
+    """A real Codex process with a local, scripted Responses endpoint."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Model(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            answer = "follow-up" if "first reply" in str(body["input"]) else "first reply"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            item = dict(
+                type="message",
+                role="assistant",
+                id="msg_1",
+                content=[dict(type="output_text", text=answer)],
+            )
+            for event in [
+                dict(type="response.created", response=dict(id="r1")),
+                dict(type="response.output_item.done", item=item),
+                dict(type="response.completed", response=dict(id="r1", status="completed")),
+            ]:
+                self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Model) as server:
+        (repo / "config.toml").write_text(f"""
+model_provider = "test"
+model = "gpt-5"
+[model_providers.test]
+name = "Test"
+base_url = "http://127.0.0.1:{server.server_port}/v1"
+wire_api = "responses"
+""")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            for name in ("arch", "ux"):
+                run("new", name, "Advise")
+                assert run("ask", name, question="Hi").strip() == "first reply"
+            assert run("ask", "arch", question="Again").strip() == "follow-up"
+        finally:
+            server.shutdown()
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q"]))
