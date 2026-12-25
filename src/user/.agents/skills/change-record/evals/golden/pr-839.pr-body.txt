@@ -4,12 +4,23 @@ The routing table in the delegation skill is meant to be the only inventory of m
 - campaign: No review round has run on this pull request.
 
 ## Where this fits
-agents-config-9k9  Harness rework (milestone)
-agents-config-9k9.458  Subagent and delegation skills and rules read as one coherent system (feature)
-agents-config-9k9.458.2  [Impl] Subagent and delegation skills and rules read as one coherent system (scope: per spec) (task)
-agents-config-9k9.458.3  A lint keeps the routing table the only model inventory (feature)
-    this PR: slice A of the delegation-coherence spec
-Builds on: #835 (feat(9k9.469): the agy launcher passes --model and --effort to agy unchanged), #841 (feat(9k9.458.4): the OpenRouter launcher times and kills its own run), #852 (feat(9k9.458.7): the OpenRouter launcher refuses GPT and Gemini models unless the user instructed the run), #854 (feat(9k9.458.5): the launcher skills answer the same four questions). Concurrent: none.
+```text
+Harness rework (9k9, milestone)
+└─ Subagent and delegation skills and rules read as one coherent system (9k9.458, feature)
+   └─ [Impl] Subagent and delegation skills and rules read as one coherent… (9k9.458.2, task)
+      └─ ▶ THIS PR: slice A of the delegation-coherence spec
+           A lint keeps the routing table the only model inventory (9k9.458.3, feature)
+```
+
+Builds on:
+- #835 (feat(9k9.469): the agy launcher passes --model and --effort to agy unchanged)
+- #841 (feat(9k9.458.4): the OpenRouter launcher times and kills its own run)
+- #852 (feat(9k9.458.7): the OpenRouter launcher refuses GPT and Gemini models unless the user instructed the run)
+- #854 (feat(9k9.458.5): the launcher skills answer the same four questions)
+
+Concurrent:
+- none
+
 <details><summary>Scope of the owning item</summary>
 
 | Slice | What it covers | Status |

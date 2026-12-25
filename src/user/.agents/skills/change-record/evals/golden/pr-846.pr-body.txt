@@ -5,11 +5,19 @@ The acceptance-criteria standard has a coverage rule, which asks whether a commi
 - Every existing attack record's fingerprint changes, because the rule text is part of each emitted prompt.
 
 ## Where this fits
-agents-config-9k9  Harness rework (milestone)
-agents-config-9k9.405  Acceptance-criteria lifecycle: one standard, one home, attacked before any claim and re-attacked on amendment (feature)
-agents-config-9k9.405.14  The verification-contract rule judges a criterion's check, and the coverage rule alone asks whether a commitment has a criterion (feature)
-    this PR: the fix for two overlapping rules of the standard
-Builds on: #785 (feat(9k9.397): one acceptance-criteria standard, and the criteria attack judges against it). Concurrent: none.
+```text
+Harness rework (9k9, milestone)
+└─ Acceptance-criteria lifecycle: one standard, one home, attacked before… (9k9.405, feature)
+   └─ ▶ THIS PR: the fix for two overlapping rules of the standard
+        The verification-contract rule judges a criterion's check, and the… (9k9.405.14, feature)
+```
+
+Builds on:
+- #785 (feat(9k9.397): one acceptance-criteria standard, and the criteria attack judges against it)
+
+Concurrent:
+- none
+
 <details><summary>Scope of the owning item</summary>
 
 | Slice | What it covers | Status |

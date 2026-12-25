@@ -132,8 +132,6 @@ MARKUP_CASES = {
 # a test puts in its place. A line holding no slot is edited whole instead.
 LABEL_EDITS = {
     "pr-body.md": [
-        ("    this PR: ", "    this pull request: "),
-        ("Builds on: ", "Rests on: "),
         ("- Not run: ", "- Skipped: "),
         ("Terminal-clean at ", "Clean at "),
         ("Rendered from change record ", "Rendered from record "),
@@ -528,7 +526,7 @@ class TestCrR1Body:
         shown_anyway = (
             "## Criteria", "| Criterion |", record["criteria"][0]["promise"],
             "Blast radius", "```mermaid", "mints", MINTS[0]["what"],
-            "## Where this fits", "this PR:", "Builds on:", "Scope of the owning item",
+            "## Where this fits", "THIS PR:", "Builds on:", "Scope of the owning item",
             record["where_this_fits"]["ancestry"][0]["title"],
         )
         for gone in shown_anyway:
@@ -641,7 +639,7 @@ class TestBodyDetails:
         assert "### Review campaign" not in body
         for gone in ("Scope of the owning item", "Blast radius", "Design notes", "Builds on", "mermaid"):
             assert gone not in body
-        assert f"## Where this fits\n    this PR: {record['work_item']['slice']}\n\n## Risk\n" in body
+        assert f"## Where this fits\n```text\n▶ THIS PR: {record['work_item']['slice']}\n```\n\n## Risk\n" in body
         assert "\n\n\n" not in body
 
     def test_one_blast_radius_diagram_renders_alone(self):
@@ -737,14 +735,76 @@ class TestBodyDetails:
             "|  | in flight (#777) | A sentence waits. | The file is capped. |\n"
         ) in body
 
-    def test_references_to_pull_requests_read_inline_and_an_empty_list_reads_none(self):
+    def test_references_to_pull_requests_read_one_to_a_line_and_an_empty_list_reads_none(self):
         record = example()
         record["where_this_fits"]["builds_on"] = []
         record["where_this_fits"]["concurrent"] = [
             {"pr": 777, "gloss": "a prose fix"}, {"pr": 774, "gloss": "the next slice"},
         ]
         body = change_record.render_body(valid(record))
-        assert "\nBuilds on: none. Concurrent: #777 (a prose fix), #774 (the next slice).\n" in body
+        assert "\nBuilds on:\n- none\n\nConcurrent:\n- #777 (a prose fix)\n- #774 (the next slice)\n" in body
+
+    def tree(self, record: dict[str, Any]) -> list[str]:
+        """Return the lines of the tracker tree in the record's body, without the fence around them."""
+        lines = change_record.render_body(valid(record)).split("## Where this fits\n```text\n")[1].splitlines()
+        return lines[: lines.index("```")]
+
+    def test_the_tree_sets_each_item_at_its_own_depth_and_marks_this_pull_request(self):
+        record = example()
+        fits = record["where_this_fits"]
+        record["work_item"]["slice"] = "the second half"
+        fits["ancestry"] = [
+            {"id": "example-a1", "title": "The rebuild", "type": "milestone"},
+            {"id": "example-a1.2", "title": "The panel", "type": "epic"},
+            {"id": "example-a1.2.3", "title": "The pins", "type": "feature"},
+            {"id": "example-a1.2.3.4", "title": "One pin", "type": "task"},
+        ]
+        above = ["The rebuild (a1, milestone)", "└─ The panel (a1.2, epic)", "   └─ The pins (a1.2.3, feature)"]
+        without = [*above, "      └─ ▶ THIS PR: the second half", "           One pin (a1.2.3.4, task)"]
+        assert self.tree(record) == without
+        fits["upcoming"] = {"items": []}
+        assert self.tree(record) == without
+        fits["upcoming"] = {"items": [{"id": "example-a1.2.3.5", "title": "Two pins"}, {"id": "example-b2.1", "title": "A gate"}]}
+        upcoming = [
+            *above,
+            "      ├─ ▶ THIS PR: the second half",
+            "      │    One pin (a1.2.3.4, task)",
+            "      └─ Up next",
+            "         ├─ Two pins (a1.2.3.5)",
+        ]
+        assert self.tree(record) == [*upcoming, "         └─ A gate (b2.1)"]
+        fits["upcoming"]["more"] = 7
+        assert self.tree(record) == [*upcoming, "         ├─ A gate (b2.1)", "         └─ … and 7 more open"]
+
+    @pytest.mark.parametrize("title", ["```", "`````", "a\n```\n## Out", "a\r~~~\r```", "`one` and ```two```"])
+    def test_a_title_that_holds_a_run_of_backticks_stays_inside_the_block(self, title: str):
+        record = example()
+        plain = copy.deepcopy(record)
+        for held, text in ((record, title), (plain, "Plain")):
+            # The slice is a field lint keeps to one line. A copied title may hold a break.
+            held["work_item"]["slice"] = " ".join(text.split())
+            for entry in held["where_this_fits"]["ancestry"]:
+                entry["title"] = text
+            held["where_this_fits"]["upcoming"] = {"items": [{"id": "example-a1.2", "title": text}]}
+        shown = self.tree(record)
+        assert len(shown) == len(self.tree(plain)) == 5
+        assert all(" ".join(title.split()) in line for line in shown if "Up next" not in line)
+        # A line closes the block when it holds a run of backticks and nothing else.
+        assert not [line for line in shown if re.fullmatch(r" *`{3,} *", line)]
+
+    def test_a_title_too_long_for_the_block_is_cut_so_that_its_id_stays_in_sight(self):
+        record = example()
+        record["where_this_fits"]["ancestry"][0]["title"] = "word " * 40
+        first = self.tree(record)[0]
+        assert first.endswith("word… (9k9, milestone)") and len(first) <= 100
+
+    def test_a_record_with_no_upcoming_field_passes_lint_and_renders(self):
+        # The shipped example was written without the field, and nothing here changes the record.
+        record = example()
+        assert "upcoming" not in record["where_this_fits"]
+        assert change_record.lint_record(record) == []
+        body = change_record.render_body(record)
+        assert "▶ THIS PR: " in body and "Up next" not in body
 
     @pytest.mark.parametrize("ending", ["\n", "\r", "\r\n"], ids=["LF", "CR", "CRLF"])
     def test_a_table_cell_escapes_a_pipe_and_keeps_a_line_break_inside_its_row(self, ending: str):

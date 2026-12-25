@@ -20,7 +20,7 @@ All three check every answer before they read it. An answer must have the shape 
 
 ## `context`
 
-`context` computes four things and writes them together.
+`context` computes five things and writes them together.
 
 **Ancestry.** The chain runs from the item with no parent down to the work item. Each step reads the parent field of the item below it. An id that looks like a path is never read as one, because an item can move without its id changing. Each entry holds the item's id, its title and the tracker's type for it.
 
@@ -37,7 +37,11 @@ All three check every answer before they read it. An answer must have the shape 
 
 The statuses are tried in that order, so a closed child is `done` even when an open pull request names it. A pull request names an item when its title closes with the item's id in brackets, short or full, as in `fix(gate): a pin survives a retry [a1b.3]`. When two open pull requests name one child, the row carries the lower number, whichever form of the id each uses. An owning item with no child gets a single row, which is the work item as `this PR`.
 
-**Builds on.** These are the merged pull requests that delivered the owning item's closed children. The number comes from the delivery the tracker recorded in the child's notes, written as a number, as a number after `#`, or as a pull request's URL. `context` asks GitHub about each one. A merged pull request is listed with its title, and one that closed without merging is left out. A child that is still open adds nothing, even when one of its pull requests has merged.
+**Upcoming.** These are the work item's siblings that are neither closed nor deferred. The ones the work item blocks directly come first, and each part is in id order. The first five are named with their titles, and `more` counts the rest. A work item directly under the root has the root's other children as its siblings. A work item with no parent has no sibling, so its list is empty.
+
+**Builds on.** These are the pull requests this one depends on directly. The merged ones come first. They delivered the items that block the work item, which are its `blocks` edges in the tracker, wherever those items sit in the tree. A sibling that does not block the work item adds nothing. The number comes from the delivery the tracker recorded in the blocking item's notes, written as a number, as a number after `#`, or as a pull request's URL. The tracker may set its own digest before it, which is passed over. `context` asks GitHub about each one. A merged pull request is listed with its title, and one that closed without merging is left out. A blocking item that is still open adds nothing, even when one of its pull requests has merged.
+
+The open pull request whose branch this one merges into comes last. `context` finds it by its head branch, among the open pull requests. A pull request that is not stacked on another has none.
 
 A delivery can name a repository, as `owner/name#12` does and as a URL does. Such a delivery counts only when the repository is the working directory's own, which `context` asks GitHub for. The same number in another repository is another pull request. It is left out and is never looked up here. A delivery that names no repository is a pull request of this one.
 
@@ -47,7 +51,7 @@ An empty `builds_on` or `concurrent` list means none.
 
 ### A record with no pull request number
 
-A pull request's files come from GitHub, so `context` cannot look for concurrent pull requests until `pr.number` is set. Until then it leaves `concurrent` empty. When another pull request is open, it also adds a row to `heads_up` that opens with `context:` and says the open pull requests were not checked. Every other part is filled as usual. Set `pr.number` once the pull request is open and run `context` again. That run fills `concurrent` and takes the row out.
+A pull request's files come from GitHub, so `context` cannot look for concurrent pull requests, or for the one this one is stacked on, until `pr.number` is set. Until then it leaves `concurrent` empty and `builds_on` with the merged ones alone. When another pull request is open, it also adds a row to `heads_up` that opens with `context:` and says the open pull requests were not checked. Every other part is filled as usual. Set `pr.number` once the pull request is open and run `context` again. That run fills both lists and takes the row out.
 
 A generator's `heads_up` row takes the place of a `None.` entry. When the row goes and no other entry is left, `None.` comes back.
 
@@ -100,7 +104,7 @@ The row behaves as the rows above do. The next run that finds the latest round t
 
 ## Running again
 
-A second run over unchanged sources leaves the file byte for byte as it was. Run a generator again when its sources change. That is when the pull request opens, when a sibling item closes or a sibling pull request merges, when new work is filed, and when a review round is posted or answered. Run `campaign` again when the pull request's head or its base branch moves, because either can end a terminal-clean state.
+A second run over unchanged sources leaves the file byte for byte as it was. Run a generator again when its sources change. That is when the pull request opens, when a sibling item opens or closes, when an item that blocks the work item closes or its pull request merges, when new work is filed, and when a review round is posted or answered. Run `campaign` again when the pull request's head or its base branch moves, because either can end a terminal-clean state.
 
 A hand edit of a generated part fails `lint` under `stale-stamp`. Running the part's generator again replaces the edit and clears the finding.
 
@@ -110,12 +114,15 @@ A hand edit of a generated part fails `lint` under `stale-stamp`. Running the pa
 
 1. `work --format json show ID`, once for the work item and once for each item above it
 2. `work --format json list --parent ID`, for the owning item
-3. `gh api "repos/{owner}/{repo}/pulls?state=open&per_page=100&page=N"`, from page 1 until a page is empty
-4. `gh repo view --json nameWithOwner,url`, once, when a closed child's delivery names a repository
-5. `gh pr view NUMBER --json number,state,title`, once for each pull request of this repository that a closed child was delivered by
-6. `gh api "repos/{owner}/{repo}/pulls/NUMBER/files?per_page=100&page=N"`, from page 1 until a page is empty, for the record's pull request and then for each other open one
+3. `work --format json dep list ID`, for the work item
+4. `work --format json show ID ...`, once, for every item that blocks the work item together
+5. `work --format json list --parent ID`, for the root, when the work item is directly under it
+6. `gh api "repos/{owner}/{repo}/pulls?state=open&per_page=100&page=N"`, from page 1 until a page is empty
+7. `gh repo view --json nameWithOwner,url`, once, when a closed blocking item's delivery names a repository
+8. `gh pr view NUMBER --json number,state,title`, once for each pull request of this repository that a closed blocking item was delivered by
+9. `gh api "repos/{owner}/{repo}/pulls/NUMBER/files?per_page=100&page=N"`, from page 1 until a page is empty, for the record's pull request and then for each other open one
 
-`context` skips step 6 when the record has no number or no other pull request is open.
+`context` skips step 4 when no item blocks the work item. It skips step 9 when the record has no number or no other pull request is open.
 
 `discovered` makes these, in order:
 

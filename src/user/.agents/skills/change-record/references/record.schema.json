@@ -109,13 +109,35 @@
         },
         "builds_on": {
           "type": "array",
-          "description": "Merged pull requests this one depends on.",
+          "description": "The pull requests this one depends on directly: the merged ones that delivered the items blocking its work item, then the open one its branch is stacked on.",
           "items": {"$ref": "#/$defs/pull_request_reference"}
         },
         "concurrent": {
           "type": "array",
           "description": "Open pull requests that touch a path this one touches.",
           "items": {"$ref": "#/$defs/pull_request_reference"}
+        },
+        "upcoming": {
+          "type": "object",
+          "description": "The work item's open siblings, the ones it blocks first. The field may be absent, and the body then shows no upcoming work.",
+          "additionalProperties": false,
+          "required": ["items"],
+          "properties": {
+            "items": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "title"],
+                "properties": {
+                  "id": {"type": "string", "minLength": 1},
+                  "title": {"type": "string"}
+                }
+              }
+            },
+            "more": {"type": "integer", "minimum": 1, "description": "How many open siblings the list leaves out."}
+          }
         },
         "scope": {
           "type": "array",

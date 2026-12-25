@@ -5,10 +5,28 @@ ${summary}
 
 {{#pr.type=feat,fix,perf,refactor,spec,test}}
 ## Where this fits
-${where_this_fits.ancestry[].id}  ${where_this_fits.ancestry[].title} (${where_this_fits.ancestry[].type})
-    this PR: ${work_item.slice}
+```text
+${where_this_fits.ancestry[].branch}${where_this_fits.ancestry[].title} (${where_this_fits.ancestry[].id}, ${where_this_fits.ancestry[].type})
+${this_item.branch}▶ THIS PR: ${work_item.slice}
+{{#this_item.id}}
+${this_item.stem}${this_item.title} (${this_item.id}, ${this_item.type})
+{{/this_item.id}}
+{{#where_this_fits.upcoming.items}}
+${this_item.indent}└─ Up next
+${where_this_fits.upcoming.items[].branch}${where_this_fits.upcoming.items[].title} (${where_this_fits.upcoming.items[].id})
+{{#where_this_fits.upcoming.more}}
+${this_item.indent}   └─ … and ${where_this_fits.upcoming.more} more open
+{{/where_this_fits.upcoming.more}}
+{{/where_this_fits.upcoming.items}}
+```
 {{#where_this_fits}}
-Builds on: ${where_this_fits.builds_on}. Concurrent: ${where_this_fits.concurrent}.
+
+Builds on:
+- ${where_this_fits.builds_on[]}
+
+Concurrent:
+- ${where_this_fits.concurrent[]}
+
 {{/where_this_fits}}
 {{#where_this_fits.scope}}
 <details><summary>Scope of the owning item</summary>

@@ -79,7 +79,11 @@ REWRITABLE = {
 }
 
 # Places a template fills from something other than one record field.
-COMPUTED_SLOTS = {"commit_message", "decisions", "record_comment_url"}
+COMPUTED_SLOTS = {
+    "commit_message", "decisions", "record_comment_url", "where_this_fits.ancestry[].branch",
+    "where_this_fits.upcoming.items[].branch", "this_item.branch", "this_item.stem", "this_item.indent",
+    "this_item.title", "this_item.id", "this_item.type",
+}
 
 SLOT = re.compile(r"\$\{([^}]*)\}")
 
@@ -99,7 +103,11 @@ TEMPLATE_MARKERS = {
     "pr-body.md": [
         "## Heads-up",
         "## Where this fits",
-        "this PR:",
+        "```text",
+        "▶ THIS PR:",
+        "└─ Up next",
+        " more open",
+        "```",
         "Builds on:",
         "Concurrent:",
         "<details><summary>Scope of the owning item</summary>",

@@ -36,7 +36,7 @@ uv run scripts/change_record.py apply-prose record.json response.json
 ```
 
 - `init` starts a record with the author's fields empty. It never replaces a file.
-- `context` fills `where_this_fits` from the tracker and from GitHub. It writes the ancestry, the owning item's scope table, and the pull requests this one builds on and runs beside.
+- `context` fills `where_this_fits` from the tracker and from GitHub. It writes the ancestry, upcoming work, the owning item's scope table, and the pull requests this one builds on and runs beside.
 - `discovered` fills the filed rows of `discovered` from the tracker, and leaves the author's rows in place.
 - `campaign` fills `campaign` from the review verdicts posted on the pull request. It names each review it skips. Run the three generators from inside the pull request's repository, giving the script by its path. `references/generators.md` says how each part is derived.
 - `lint` checks the record against the schema, then against the writing rules a program can decide. It names each fault by field and by rule. `references/lint-rules.md` lists every rule under its code and says how `lint` counts and matches. With `--pr` it also checks the record's reach flag against the pull request's changed paths, and the pull request's body against the newest record posted on it.

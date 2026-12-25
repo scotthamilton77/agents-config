@@ -5,11 +5,23 @@ The grilling board sent a typed answer to its slower expert seat only when the a
 - campaign: No review round has run on this pull request.
 
 ## Where this fits
-agents-config-9k9  Harness rework (milestone)
-agents-config-9k9.315  Grilling board: pending analysis, impact tasks, and the terminal review phase (spec) (feature)
-agents-config-9k9.315.14  grillui: every answer carrying a note or free text is weighed by the expert at the task effort, whether or not it opens anything (feature)
-    this PR: the last item of the seating slice
-Builds on: #808 (feat(9k9.315.3): a decision a ruling in flight may move waits until the ruling lands), #829 (feat(9k9.315.4): an answer in the human's own words holds what it opens, and the expert weighs every task at medium effort), #830 (feat(9k9.315.5): a ruling changes its own decision directly, and everything wider waits in the inbox showing before and after), #833 (feat(9k9.315.6): the map doctor proposes and lands nothing directly), #840 (feat(9k9.315.7): the likely rulings are weighed before the human clicks, and a taken one costs no wait). Concurrent: none.
+```text
+Harness rework (9k9, milestone)
+└─ Grilling board: pending analysis, impact tasks, and the terminal… (9k9.315, feature)
+   └─ ▶ THIS PR: the last item of the seating slice
+        grillui: every answer carrying a note or free text is weighed by the… (9k9.315.14, feature)
+```
+
+Builds on:
+- #808 (feat(9k9.315.3): a decision a ruling in flight may move waits until the ruling lands)
+- #829 (feat(9k9.315.4): an answer in the human's own words holds what it opens, and the expert weighs every task at medium effort)
+- #830 (feat(9k9.315.5): a ruling changes its own decision directly, and everything wider waits in the inbox showing before and after)
+- #833 (feat(9k9.315.6): the map doctor proposes and lands nothing directly)
+- #840 (feat(9k9.315.7): the likely rulings are weighed before the human clicks, and a taken one costs no wait)
+
+Concurrent:
+- none
+
 <details><summary>Scope of the owning item</summary>
 
 | Slice | What it covers | Status |

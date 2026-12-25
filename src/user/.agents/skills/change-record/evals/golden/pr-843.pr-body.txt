@@ -6,10 +6,18 @@ The agent running a review round used to choose each reviewer's effort and tools
 - The 27 raw answers that test the written dispatch rules are on the author's machine, outside the repository.
 
 ## Where this fits
-agents-config-9k9  Harness rework (milestone)
-agents-config-9k9.408  review-panel routing: pin model, effort and tool grant per transport-and-tier slot, the recommender and the checkpoint, as an interim cost control (chore)
-    this PR: slice A of three in the item's acceptance text
-Builds on: none. Concurrent: none.
+```text
+Harness rework (9k9, milestone)
+└─ ▶ THIS PR: slice A of three in the item's acceptance text
+     review-panel routing: pin model, effort and tool grant per… (9k9.408, chore)
+```
+
+Builds on:
+- none
+
+Concurrent:
+- none
+
 <details><summary>Scope of the owning item</summary>
 
 | Slice | What it covers | Status |
