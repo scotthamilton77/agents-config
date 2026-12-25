@@ -85,10 +85,10 @@ PY
 
 # Each stub leads its own process group, exactly as the plugin's detached
 # broker does — the hook declines to signal anything that does not.
-start_stub() { # $1 = name, $2 and $3 = names of vars to receive the pid and socket
+start_stub() { # $1 = name, $2 and $3 = names of vars to receive the pid and socket, $4 = --cwd
   local dir="$WORK/$1"; mkdir -p "$dir"
   local sock="$dir/broker.sock"
-  setsid python3 "$STUB" serve --endpoint "unix:$sock" --cwd "$dir" --pid-file "$dir/broker.pid" \
+  setsid python3 "$STUB" serve --endpoint "unix:$sock" --cwd "${4:-$dir}" --pid-file "$dir/broker.pid" \
     > "$dir/out" 2>&1 &
   wait_until "[ -S '$sock' ]" || echo "stub $1 never bound its socket" >&2
   # The stub's own pid file, not $!. Where setsid is emulated, the job pid is the
@@ -234,6 +234,31 @@ start_stub dryrun DRY_PID DRY_SOCK
 run_hook --dry-run --verbose
 assert_contains "dry run reports the verdict"              "would terminate" "$OUT"
 assert_alive    "dry run leaves the process running"       "$DRY_PID"
+
+# --- an old record does not protect an idle broker in a temp directory ------
+# The age gate for recorded brokers is lowered only for these cases.
+start_stub scratch SCRATCH_PID SCRATCH_SOCK
+record_broker scratch-workspace "$SCRATCH_PID" "$SCRATCH_SOCK"
+start_stub project PROJECT_PID PROJECT_SOCK /usr
+record_broker project-workspace "$PROJECT_PID" "$PROJECT_SOCK"
+start_stub inuse INUSE_PID INUSE_SOCK
+record_broker inuse-workspace "$INUSE_PID" "$INUSE_SOCK"
+python3 -c 'import socket,sys,time
+c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); c.connect(sys.argv[1])
+sys.stdout.write("connected\n"); sys.stdout.flush(); time.sleep(60)' "$INUSE_SOCK" > "$WORK/inuse-out" &
+INUSE_CLIENT=$!
+wait_until "grep -q connected '$WORK/inuse-out' 2>/dev/null" || echo "client never connected" >&2
+CODEX_BROKER_REAPER_IDLE_AGE_SECONDS=0 run_hook --verbose
+assert_contains "idle recorded temp-dir broker is reaped" \
+  "REAP $SCRATCH_PID: idle in a temporary directory" "$OUT"
+assert_dead     "and is gone"                              "$SCRATCH_PID"
+assert_contains "recorded broker outside temp is kept" \
+  "keep $PROJECT_PID: named by a session record" "$OUT"
+assert_alive    "and survives"                             "$PROJECT_PID"
+assert_contains "recorded temp-dir broker in use is kept" \
+  "keep $INUSE_PID: 1 client(s) connected" "$OUT"
+assert_alive    "and survives"                             "$INUSE_PID"
+kill "$INUSE_CLIENT" 2>/dev/null
 
 # --- silence when there is nothing to do -------------------------------------
 record_broker dryrun-workspace "$DRY_PID" "$DRY_SOCK"
