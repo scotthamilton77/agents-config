@@ -149,18 +149,23 @@ def test_managed_binding(repo, monkeypatch):
     spec = importlib.util.spec_from_file_location("consult", SCRIPT)
     consult = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(consult)
-    calls, failing = [], [True]
+    calls, failures = [], ["never started", "lost after the turn started"]
+    recorded = set()
 
     class Fake:
         def call(self, method, **params):
             calls.append((method, params))
             tid = params.get("threadId") or f"t{len(calls)}"
+            if method == "thread/resume" and tid not in recorded:
+                raise RuntimeError(f"no rollout found for thread id {tid}")
             return {"thread": {"id": tid, "status": {"type": "idle"}}}
 
-        def ask(self, tid, prompt, started):
-            if failing[0]:
-                raise RuntimeError("lost before the turn started")
-            started()
+        def ask(self, tid, prompt):
+            failure = failures.pop(0) if failures else None
+            if failure != "never started":
+                recorded.add(tid)
+            if failure:
+                raise RuntimeError(failure)
             return "ok"
 
     @contextmanager
@@ -177,14 +182,20 @@ def test_managed_binding(repo, monkeypatch):
     subprocess.run(["git", "commit", "--allow-empty", "-qm", "initial"], check=True)
     subprocess.run(["git", "worktree", "add", "-q", "peer"], check=True)
     run("new", "arch", "Advise")
-    with pytest.raises(RuntimeError):
-        ask_arch()
-    failing[0] = False
+    for _ in range(2):
+        with pytest.raises(RuntimeError):
+            ask_arch()
     ask_arch()
     monkeypatch.chdir(repo / "peer")
     ask_arch()
-    assert [method for method, _ in calls] == ["thread/start", "thread/start", "thread/resume"]
-    assert calls[2][1]["threadId"] == "t2"
+    # The thread with no turn is replaced. The one that lost its reply is kept.
+    assert [(method, params.get("threadId")) for method, params in calls] == [
+        ("thread/start", None),
+        ("thread/resume", "t1"),
+        ("thread/start", None),
+        ("thread/resume", "t3"),
+        ("thread/resume", "t3"),
+    ]
     for _, params in calls:
         assert (params["sandbox"], params["approvalPolicy"]) == ("read-only", "never")
 
@@ -229,6 +240,11 @@ wire_api = "responses"
                 run("new", name, "Advise")
                 assert run("ask", name, question="Hi").strip() == "first reply"
             assert run("ask", "arch", question="Again").strip() == "follow-up"
+            # Real Codex words the "nothing to resume" error the way the script expects.
+            roster = repo / ".git" / "consult-codex" / "ux.json"
+            entry = json.loads(roster.read_text())
+            roster.write_text(json.dumps(dict(entry, thread="0" * 8 + "-0000-7000-8000-" + "0" * 12)))
+            assert run("ask", "ux", question="Hi").strip() == "first reply"
         finally:
             server.shutdown()
 

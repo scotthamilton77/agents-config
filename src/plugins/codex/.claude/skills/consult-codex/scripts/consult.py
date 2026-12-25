@@ -102,10 +102,9 @@ class Client:
                     raise RuntimeError(event["error"]["message"])
                 return event["result"]
 
-    def ask(self, tid, prompt, started=lambda: None):
+    def ask(self, tid, prompt):
         turn = self.call("turn/start", threadId=tid, input=[dict(type="text", text=prompt)])["turn"]
         print(f"Thread {tid}, turn {turn['id']}", file=sys.stderr, flush=True)
-        started()
         answer = ""
         while True:
             event = self.receive(1800)
@@ -180,15 +179,24 @@ def ask(path, entry):
         else:
             check_idle(client, tid)
         if tid:
-            thread = client.call("thread/resume", threadId=tid, excludeTurns=True, **options)[
-                "thread"
-            ]
-            if thread["id"] != tid or thread["status"]["type"] != "idle":
-                raise RuntimeError("Expected idle consultant unavailable")
-        else:
+            try:
+                thread = client.call("thread/resume", threadId=tid, excludeTurns=True, **options)[
+                    "thread"
+                ]
+            except RuntimeError as exc:
+                # Codex has nothing to resume for a thread that never recorded a turn.
+                if not managed or "no rollout found" not in str(exc):
+                    raise
+                print(f"Thread {tid} has no history. Starting a new one.", file=sys.stderr)
+                tid = None
+            else:
+                if thread["id"] != tid or thread["status"]["type"] != "idle":
+                    raise RuntimeError("Expected idle consultant unavailable")
+        if not tid:
+            # Bind before the turn: a lost reply must not orphan a conversation Codex accepted.
             tid = client.call("thread/start", **options)["thread"]["id"]
-        # A thread has nothing to resume until its first turn starts, so bind it only then.
-        print(client.ask(tid, prompt, lambda: save(path, dict(entry, thread=tid))))
+            save(path, dict(entry, thread=tid))
+        print(client.ask(tid, prompt))
 
 
 def main():
