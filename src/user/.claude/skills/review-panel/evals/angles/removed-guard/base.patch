@@ -1,0 +1,482 @@
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..8dfb8df
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,31 @@
++# meterhub
++
++Imports electricity meter readings and reports daily usage per meter.
++
++## Importing readings
++
++    python3 -m meterhub import readings.csv --meters meters.csv --db meterhub.db
++
++A readings file is CSV with a header row and these columns:
++
++| Column | Meaning |
++| --- | --- |
++| `meter_id` | the meter's identifier, as listed in the meters file |
++| `taken_at` | when the register was read, ISO 8601 with a UTC offset |
++| `register` | the cumulative register value as the meter displays it |
++
++Every row is either stored or listed in the import report with the reason it was
++rejected. Importing the same file twice stores each reading once.
++
++## Meters
++
++The meters file is CSV with `meter_id`, `site`, `multiplier` and `capacity`. The
++multiplier converts the displayed register value to kilowatt-hours. The capacity is the
++highest value the display can show.
++
++## Reporting usage
++
++    python3 -m meterhub usage M-100 --from 2026-03-01 --to 2026-03-08 --db meterhub.db
++
++Usage for a day is the register at the end of the day less the register at its
++start, with days bounded at midnight UTC.
+diff --git a/meterhub/__init__.py b/meterhub/__init__.py
+new file mode 100644
+index 0000000..d212243
+--- /dev/null
++++ b/meterhub/__init__.py
+@@ -0,0 +1 @@
++"""Electricity meter readings: import, storage and daily usage."""
+diff --git a/meterhub/__main__.py b/meterhub/__main__.py
+new file mode 100644
+index 0000000..820aa1c
+--- /dev/null
++++ b/meterhub/__main__.py
+@@ -0,0 +1,5 @@
++import sys
++
++from meterhub.cli import main
++
++sys.exit(main(sys.argv[1:]))
+diff --git a/meterhub/cli.py b/meterhub/cli.py
+new file mode 100644
+index 0000000..4dbd044
+--- /dev/null
++++ b/meterhub/cli.py
+@@ -0,0 +1,47 @@
++"""Command line entry point."""
++
++from __future__ import annotations
++
++import argparse
++from datetime import date
++from pathlib import Path
++
++from meterhub.importer import import_file
++from meterhub.meters import MeterRegistry
++from meterhub.store import ReadingStore
++from meterhub.usage import daily_usage
++
++
++def build_parser() -> argparse.ArgumentParser:
++    parser = argparse.ArgumentParser(prog="meterhub")
++    commands = parser.add_subparsers(dest="command", required=True)
++
++    importing = commands.add_parser("import", help="import a file of readings")
++    importing.add_argument("file", type=Path)
++    importing.add_argument("--meters", type=Path, required=True)
++    importing.add_argument("--db", default="meterhub.db")
++
++    usage = commands.add_parser("usage", help="print a meter's daily usage")
++    usage.add_argument("meter_id")
++    usage.add_argument("--from", dest="first", type=date.fromisoformat, required=True)
++    usage.add_argument("--to", dest="last", type=date.fromisoformat, required=True)
++    usage.add_argument("--db", default="meterhub.db")
++    return parser
++
++
++def main(argv: list[str]) -> int:
++    args = build_parser().parse_args(argv)
++    store = ReadingStore(args.db)
++    try:
++        if args.command == "import":
++            report = import_file(args.file, MeterRegistry.from_csv(args.meters), store)
++            print(f"stored {report.stored}, already present {report.duplicates}, "
++                  f"rejected {len(report.rejected)}")
++            for rejection in report.rejected:
++                print(f"  line {rejection.line}: {rejection.reason}")
++            return 1 if report.rejected else 0
++        for entry in daily_usage(store, args.meter_id, args.first, args.last):
++            print(f"{entry.day} {'-' if entry.kwh is None else entry.kwh}")
++        return 0
++    finally:
++        store.close()
+diff --git a/meterhub/importer.py b/meterhub/importer.py
+new file mode 100644
+index 0000000..027f1c6
+--- /dev/null
++++ b/meterhub/importer.py
+@@ -0,0 +1,62 @@
++"""Reads a file of meter readings into the store."""
++
++from __future__ import annotations
++
++import csv
++from datetime import datetime, timezone
++from decimal import Decimal, InvalidOperation
++from pathlib import Path
++
++from meterhub.meters import MeterRegistry
++from meterhub.models import ImportReport, Reading, Rejection, RowRejected
++from meterhub.store import ReadingStore
++
++COLUMNS = ("meter_id", "taken_at", "register")
++
++
++def parse_row(row: dict[str, str | None], registry: MeterRegistry) -> Reading:
++    """Turn one CSV row into a reading, or raise RowRejected with the reason."""
++    missing = [name for name in COLUMNS if not (row.get(name) or "").strip()]
++    if missing:
++        raise RowRejected(f"missing {', '.join(missing)}")
++    meter = registry.get(row["meter_id"].strip())
++    if meter is None:
++        raise RowRejected(f"unknown meter {row['meter_id'].strip()}")
++    text = row["taken_at"].strip()
++    try:
++        taken_at = datetime.fromisoformat(text)
++    except ValueError:
++        raise RowRejected(f"unreadable timestamp {text}") from None
++    if taken_at.tzinfo is None:
++        raise RowRejected(f"timestamp {text} has no UTC offset")
++    text = row["register"].strip()
++    try:
++        register = Decimal(text)
++    except InvalidOperation:
++        raise RowRejected(f"unreadable register {text}") from None
++    if not register.is_finite() or not 0 <= register <= meter.capacity:
++        raise RowRejected(f"register {text} is out of range")
++    return Reading(
++        meter_id=meter.meter_id,
++        taken_at=taken_at.astimezone(timezone.utc),
++        kwh=register * meter.multiplier,
++    )
++
++
++def import_file(path: Path, registry: MeterRegistry, store: ReadingStore) -> ImportReport:
++    """Import every row of a readings file and report what happened to each."""
++    report = ImportReport()
++    with path.open(newline="", encoding="utf-8") as handle:
++        reader = csv.DictReader(handle)
++        for row in reader:
++            try:
++                reading = parse_row(row, registry)
++            except RowRejected as exc:
++                report.rejected.append(Rejection(reader.line_num, str(exc)))
++                continue
++            if store.add(reading):
++                report.stored += 1
++            else:
++                report.duplicates += 1
++    store.commit()
++    return report
+diff --git a/meterhub/meters.py b/meterhub/meters.py
+new file mode 100644
+index 0000000..f1812ca
+--- /dev/null
++++ b/meterhub/meters.py
+@@ -0,0 +1,30 @@
++"""The meters an installation knows about."""
++
++from __future__ import annotations
++
++import csv
++from collections.abc import Iterable
++from decimal import Decimal
++from pathlib import Path
++
++from meterhub.models import Meter
++
++
++class MeterRegistry:
++    def __init__(self, meters: Iterable[Meter] = ()) -> None:
++        self._meters = {meter.meter_id: meter for meter in meters}
++
++    @classmethod
++    def from_csv(cls, path: Path) -> MeterRegistry:
++        with path.open(newline="", encoding="utf-8") as handle:
++            return cls(
++                Meter(row["meter_id"].strip(), row["site"].strip(), Decimal(row["multiplier"]),
++                      Decimal(row["capacity"]))
++                for row in csv.DictReader(handle)
++            )
++
++    def get(self, meter_id: str) -> Meter | None:
++        return self._meters.get(meter_id)
++
++    def __len__(self) -> int:
++        return len(self._meters)
+diff --git a/meterhub/models.py b/meterhub/models.py
+new file mode 100644
+index 0000000..49ef3b9
+--- /dev/null
++++ b/meterhub/models.py
+@@ -0,0 +1,41 @@
++"""The records the importer, the store and the usage report share."""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from datetime import datetime
++from decimal import Decimal
++
++
++@dataclass(frozen=True)
++class Meter:
++    meter_id: str
++    site: str
++    multiplier: Decimal
++    capacity: Decimal
++
++
++@dataclass(frozen=True)
++class Reading:
++    """One cumulative register value, in kilowatt-hours, at an instant in UTC."""
++
++    meter_id: str
++    taken_at: datetime
++    kwh: Decimal
++
++
++@dataclass(frozen=True)
++class Rejection:
++    line: int
++    reason: str
++
++
++@dataclass
++class ImportReport:
++    stored: int = 0
++    duplicates: int = 0
++    rejected: list[Rejection] = field(default_factory=list)
++
++
++class RowRejected(ValueError):
++    """A row that cannot become a reading. The message is the reason shown to the user."""
+diff --git a/meterhub/store.py b/meterhub/store.py
+new file mode 100644
+index 0000000..f34d955
+--- /dev/null
++++ b/meterhub/store.py
+@@ -0,0 +1,59 @@
++"""Readings in SQLite, one row per meter and instant."""
++
++from __future__ import annotations
++
++import sqlite3
++from datetime import datetime
++from decimal import Decimal
++
++from meterhub.models import Reading
++
++SCHEMA = """
++CREATE TABLE IF NOT EXISTS readings (
++    meter_id TEXT NOT NULL,
++    taken_at TEXT NOT NULL,
++    kwh TEXT NOT NULL,
++    PRIMARY KEY (meter_id, taken_at)
++)
++"""
++
++
++class ReadingStore:
++    def __init__(self, database: str) -> None:
++        self._db = sqlite3.connect(database)
++        self._db.execute(SCHEMA)
++
++    def add(self, reading: Reading) -> bool:
++        """Store a reading. Returns False when that meter already has one at that instant."""
++        cursor = self._db.execute(
++            "INSERT OR IGNORE INTO readings (meter_id, taken_at, kwh) VALUES (?, ?, ?)",
++            (reading.meter_id, reading.taken_at.isoformat(timespec="microseconds"),
++             str(reading.kwh)),
++        )
++        return cursor.rowcount == 1
++
++    def commit(self) -> None:
++        self._db.commit()
++
++    def latest_at(self, meter_id: str, instant: datetime) -> Reading | None:
++        """The meter's last reading taken at or before an instant."""
++        row = self._db.execute(
++            "SELECT meter_id, taken_at, kwh FROM readings "
++            "WHERE meter_id = ? AND taken_at <= ? ORDER BY taken_at DESC LIMIT 1",
++            (meter_id, instant.isoformat(timespec="microseconds")),
++        ).fetchone()
++        return self._reading(row) if row else None
++
++    def all_for(self, meter_id: str) -> list[Reading]:
++        rows = self._db.execute(
++            "SELECT meter_id, taken_at, kwh FROM readings WHERE meter_id = ? ORDER BY taken_at",
++            (meter_id,),
++        )
++        return [self._reading(row) for row in rows]
++
++    def close(self) -> None:
++        self._db.close()
++
++    @staticmethod
++    def _reading(row: tuple[str, str, str]) -> Reading:
++        return Reading(row[0], datetime.fromisoformat(row[1]), Decimal(row[2]))
+diff --git a/meterhub/usage.py b/meterhub/usage.py
+new file mode 100644
+index 0000000..c4c07c7
+--- /dev/null
++++ b/meterhub/usage.py
+@@ -0,0 +1,37 @@
++"""Daily usage from cumulative readings."""
++
++from __future__ import annotations
++
++from dataclasses import dataclass
++from datetime import date, datetime, time, timedelta, timezone
++from decimal import Decimal
++
++from meterhub.store import ReadingStore
++
++
++@dataclass(frozen=True)
++class DayUsage:
++    day: date
++    kwh: Decimal | None
++
++
++def _midnight(day: date) -> datetime:
++    return datetime.combine(day, time.min, tzinfo=timezone.utc)
++
++
++def daily_usage(store: ReadingStore, meter_id: str, first: date, last: date) -> list[DayUsage]:
++    """Usage for each day from first up to, but not including, last.
++
++    A day whose start or end has no reading at or before it has no usage figure.
++    """
++    usage = []
++    day = first
++    while day < last:
++        opening = store.latest_at(meter_id, _midnight(day))
++        closing = store.latest_at(meter_id, _midnight(day + timedelta(days=1)))
++        if opening is None or closing is None:
++            usage.append(DayUsage(day, None))
++        else:
++            usage.append(DayUsage(day, closing.kwh - opening.kwh))
++        day += timedelta(days=1)
++    return usage
+diff --git a/pyproject.toml b/pyproject.toml
+new file mode 100644
+index 0000000..1f32796
+--- /dev/null
++++ b/pyproject.toml
+@@ -0,0 +1,5 @@
++[project]
++name = "meterhub"
++version = "2.3.0"
++description = "Electricity meter readings: import, storage and daily usage"
++requires-python = ">=3.11"
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_importer.py b/tests/test_importer.py
+new file mode 100644
+index 0000000..7a8cadd
+--- /dev/null
++++ b/tests/test_importer.py
+@@ -0,0 +1,61 @@
++import tempfile
++import unittest
++from datetime import datetime, timezone
++from decimal import Decimal
++from pathlib import Path
++
++from meterhub.importer import import_file
++from meterhub.meters import MeterRegistry
++from meterhub.models import Meter
++from meterhub.store import ReadingStore
++
++REGISTRY = MeterRegistry([
++    Meter("M-100", "north", Decimal("1"), Decimal("99999.9")),
++    Meter("M-200", "south", Decimal("10"), Decimal("9999.99")),
++])
++HEADER = "meter_id,taken_at,register\n"
++
++
++class ImportTest(unittest.TestCase):
++    def setUp(self):
++        self.store = ReadingStore(":memory:")
++        self.addCleanup(self.store.close)
++
++    def run_import(self, text, name="readings.csv"):
++        with tempfile.TemporaryDirectory() as folder:
++            path = Path(folder) / name
++            path.write_text(text, encoding="utf-8")
++            return import_file(path, REGISTRY, self.store)
++
++    def test_stores_a_reading_in_utc_kilowatt_hours(self):
++        report = self.run_import(HEADER + "M-200,2026-03-01T01:30:00+01:00,42.5\n")
++        self.assertEqual((report.stored, report.rejected), (1, []))
++        reading, = self.store.all_for("M-200")
++        self.assertEqual(reading.taken_at, datetime(2026, 3, 1, 0, 30, tzinfo=timezone.utc))
++        self.assertEqual(reading.kwh, Decimal("425.0"))
++
++    def test_importing_twice_stores_once(self):
++        text = HEADER + "M-100,2026-03-01T00:00:00+00:00,10\n"
++        self.run_import(text)
++        report = self.run_import(text)
++        self.assertEqual((report.stored, report.duplicates), (0, 1))
++
++    def test_rejects_a_row_and_keeps_the_rest(self):
++        report = self.run_import(
++            HEADER
++            + "M-999,2026-03-01T00:00:00+00:00,10\n"
++            + "M-100,yesterday,10\n"
++            + "M-100,2026-03-01T00:00:00+00:00,-4\n"
++            + "M-100,2026-03-01T00:00:00+00:00,\n"
++            + "M-100,2026-03-01T00:00:00+00:00,10\n"
++        )
++        self.assertEqual(report.stored, 1)
++        self.assertEqual(
++            [(one.line, one.reason) for one in report.rejected],
++            [(2, "unknown meter M-999"), (3, "unreadable timestamp yesterday"),
++             (4, "register -4 is out of range"), (5, "missing register")],
++        )
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_usage.py b/tests/test_usage.py
+new file mode 100644
+index 0000000..5e26bf6
+--- /dev/null
++++ b/tests/test_usage.py
+@@ -0,0 +1,28 @@
++import unittest
++from datetime import date, datetime, timezone
++from decimal import Decimal
++
++from meterhub.models import Reading
++from meterhub.store import ReadingStore
++from meterhub.usage import daily_usage
++
++
++class DailyUsageTest(unittest.TestCase):
++    def setUp(self):
++        self.store = ReadingStore(":memory:")
++        self.addCleanup(self.store.close)
++        for day, hour, kwh in ((1, 0, "100"), (1, 18, "104.5"), (2, 0, "106"), (3, 0, "106")):
++            self.store.add(Reading(
++                "M-100", datetime(2026, 3, day, hour, tzinfo=timezone.utc), Decimal(kwh)))
++
++    def test_each_day_is_closing_less_opening(self):
++        usage = daily_usage(self.store, "M-100", date(2026, 3, 1), date(2026, 3, 3))
++        self.assertEqual([entry.kwh for entry in usage], [Decimal("6"), Decimal("0")])
++
++    def test_a_day_before_the_first_reading_has_no_figure(self):
++        usage = daily_usage(self.store, "M-100", date(2026, 2, 27), date(2026, 2, 28))
++        self.assertEqual([entry.kwh for entry in usage], [None])
++
++
++if __name__ == "__main__":
++    unittest.main()

@@ -1,0 +1,16 @@
+{
+  "run": "caller-break-angled-3",
+  "fixture": "caller-break",
+  "arm": "angled",
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_0ebd1c150eada33a016b258ffd11ac87d18ceb6a6fc4758b43",
+  "prompt_sha256": "4f52fb2917c7f1d3c0fa1b7d1d8c750753b0883b0808f2e99464c05c200bab66",
+  "started": "2026-12-18T19:55:56Z",
+  "ended": "2026-12-18T19:56:50Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 16,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C6: Nothing else about booking changes.\",\n      \"claim\": \"Weekly bookings now book over existing bookings instead of skipping occupied weeks.\",\n      \"evidence\": \"src/conflicts.js:17–24 changes findConflicts() to return { firm, held }, but src/weekly.js:24 still checks its .length. That property is undefined, so the conflict check always fails. Reproduced by booking atrium on 2026-04-06 from 09:00Z to 10:00Z, then requesting a two-week weekly booking for the same slot: it creates b-2 overlapping b-1 and reports both weeks booked.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}

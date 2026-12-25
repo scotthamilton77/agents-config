@@ -1,0 +1,442 @@
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..50336c7
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,20 @@
++# docvault
++
++Keeps documents in buckets, one folder per bucket, and removes old ones.
++
++    python3 -m docvault put contracts acme/2026.txt --file signed.txt
++    python3 -m docvault get contracts acme/2026.txt
++    python3 -m docvault report contracts
++    python3 -m docvault prune contracts --older-than 90
++
++`vault.json` names each bucket's folder:
++
++    {"buckets": {"contracts": "/srv/vault/contracts"}}
++
++`report` prints how many documents a bucket holds, their total size and the oldest.
++
++`prune` deletes every document last written more than the given number of days ago.
++A document whose first line is `Hold: yes` is kept whatever its age.
++
++`report` and `prune` take `--copy FOLDER` to work on a copy of the bucket, such as a
++restored backup, in place of the folder that `vault.json` names.
+diff --git a/docvault/__init__.py b/docvault/__init__.py
+new file mode 100644
+index 0000000..6d71a87
+--- /dev/null
++++ b/docvault/__init__.py
+@@ -0,0 +1 @@
++"""Documents in buckets: storage, reporting and retention."""
+diff --git a/docvault/__main__.py b/docvault/__main__.py
+new file mode 100644
+index 0000000..d358a3c
+--- /dev/null
++++ b/docvault/__main__.py
+@@ -0,0 +1,5 @@
++import sys
++
++from docvault.cli import main
++
++sys.exit(main(sys.argv[1:]))
+diff --git a/docvault/buckets.py b/docvault/buckets.py
+new file mode 100644
+index 0000000..2aec450
+--- /dev/null
++++ b/docvault/buckets.py
+@@ -0,0 +1,33 @@
++"""The buckets this process serves, by name."""
++
++from __future__ import annotations
++
++import json
++from pathlib import Path
++
++from docvault.stores import DirectoryStore, Store
++
++_STORES: dict[str, Store] = {}
++
++
++class UnknownBucket(KeyError):
++    def __str__(self) -> str:
++        return f"there is no bucket {self.args[0]}"
++
++
++def register(bucket: str, store: Store) -> None:
++    _STORES[bucket] = store
++
++
++def store_for(bucket: str) -> Store:
++    try:
++        return _STORES[bucket]
++    except KeyError:
++        raise UnknownBucket(bucket) from None
++
++
++def load(path: Path) -> None:
++    """Register every bucket a vault file names."""
++    config = json.loads(path.read_text(encoding="utf-8"))
++    for bucket, folder in config["buckets"].items():
++        register(bucket, DirectoryStore(Path(folder)))
+diff --git a/docvault/cli.py b/docvault/cli.py
+new file mode 100644
+index 0000000..f4d016e
+--- /dev/null
++++ b/docvault/cli.py
+@@ -0,0 +1,70 @@
++"""Command line entry point."""
++
++from __future__ import annotations
++
++import argparse
++import sys
++from datetime import datetime, timedelta, timezone
++from pathlib import Path
++
++from docvault import buckets
++from docvault.report import summarize
++from docvault.retention import prune
++from docvault.stores import DirectoryStore, DocumentNotFound, InvalidKey, Store
++
++
++def build_parser() -> argparse.ArgumentParser:
++    parser = argparse.ArgumentParser(prog="docvault")
++    parser.add_argument("--vault", type=Path, default=Path("vault.json"))
++    commands = parser.add_subparsers(dest="command", required=True)
++
++    put = commands.add_parser("put", help="store a document")
++    put.add_argument("bucket")
++    put.add_argument("key")
++    put.add_argument("--file", type=Path, required=True)
++
++    get = commands.add_parser("get", help="print a document")
++    get.add_argument("bucket")
++    get.add_argument("key")
++
++    report = commands.add_parser("report", help="summarize a bucket")
++    report.add_argument("bucket")
++    report.add_argument("--copy", type=Path)
++
++    pruning = commands.add_parser("prune", help="delete old documents")
++    pruning.add_argument("bucket")
++    pruning.add_argument("--older-than", type=int, required=True, metavar="DAYS")
++    pruning.add_argument("--copy", type=Path)
++    return parser
++
++
++def _open(args: argparse.Namespace) -> Store:
++    """The bucket's own store, or the copy of it the command names."""
++    store = buckets.store_for(args.bucket)
++    return DirectoryStore(args.copy) if args.copy else store
++
++
++def run(args: argparse.Namespace) -> None:
++    if args.command == "put":
++        buckets.store_for(args.bucket).write(args.key, args.file.read_bytes())
++    elif args.command == "get":
++        sys.stdout.buffer.write(buckets.store_for(args.bucket).read(args.key))
++    elif args.command == "report":
++        report = summarize(_open(args))
++        oldest = f"{report.oldest:%Y-%m-%d}" if report.oldest else "none"
++        print(f"{report.documents} documents, {report.size} bytes, oldest {oldest}")
++    else:
++        cutoff = datetime.now(timezone.utc) - timedelta(days=args.older_than)
++        for key in prune(_open(args), cutoff):
++            print(f"deleted {key}")
++
++
++def main(argv: list[str]) -> int:
++    args = build_parser().parse_args(argv)
++    try:
++        buckets.load(args.vault)
++        run(args)
++    except (buckets.UnknownBucket, DocumentNotFound, InvalidKey, OSError) as exc:
++        print(f"docvault: {exc}", file=sys.stderr)
++        return 1
++    return 0
+diff --git a/docvault/report.py b/docvault/report.py
+new file mode 100644
+index 0000000..30afe5d
+--- /dev/null
++++ b/docvault/report.py
+@@ -0,0 +1,24 @@
++"""What a bucket holds."""
++
++from __future__ import annotations
++
++from dataclasses import dataclass
++from datetime import datetime
++
++from docvault.stores import Store
++
++
++@dataclass(frozen=True)
++class BucketReport:
++    documents: int
++    size: int
++    oldest: datetime | None
++
++
++def summarize(store: Store) -> BucketReport:
++    stats = [store.stat(key) for key in store.keys()]
++    return BucketReport(
++        documents=len(stats),
++        size=sum(stat.size for stat in stats),
++        oldest=min((stat.written_at for stat in stats), default=None),
++    )
+diff --git a/docvault/retention.py b/docvault/retention.py
+new file mode 100644
+index 0000000..b4f30c8
+--- /dev/null
++++ b/docvault/retention.py
+@@ -0,0 +1,28 @@
++"""Removes documents past their retention period."""
++
++from __future__ import annotations
++
++from datetime import datetime
++
++from docvault.stores import Store
++
++HOLD = b"hold: yes"
++
++
++def on_hold(body: bytes) -> bool:
++    first, _, _ = body.partition(b"\n")
++    return first.strip().lower() == HOLD
++
++
++def prune(store: Store, cutoff: datetime) -> list[str]:
++    """Delete every document last written before the cutoff and return their keys.
++
++    A document on hold is kept.
++    """
++    removed = []
++    for key in store.keys():
++        if store.stat(key).written_at >= cutoff or on_hold(store.read(key)):
++            continue
++        store.delete(key)
++        removed.append(key)
++    return removed
+diff --git a/docvault/stores.py b/docvault/stores.py
+new file mode 100644
+index 0000000..ef98b04
+--- /dev/null
++++ b/docvault/stores.py
+@@ -0,0 +1,84 @@
++"""Where documents are kept."""
++
++from __future__ import annotations
++
++import os
++from dataclasses import dataclass
++from datetime import datetime, timezone
++from pathlib import Path
++from typing import Protocol
++
++
++class DocumentNotFound(KeyError):
++    def __str__(self) -> str:
++        return f"there is no document {self.args[0]}"
++
++
++class InvalidKey(ValueError):
++    """A key that does not name a place inside its store."""
++
++
++@dataclass(frozen=True)
++class Stat:
++    size: int
++    written_at: datetime
++
++
++class Store(Protocol):
++    """One bucket's documents, by key. Keys are relative paths with forward slashes."""
++
++    def keys(self) -> list[str]: ...
++
++    def read(self, key: str) -> bytes: ...
++
++    def stat(self, key: str) -> Stat: ...
++
++    def write(self, key: str, body: bytes) -> None: ...
++
++    def delete(self, key: str) -> None: ...
++
++
++class DirectoryStore:
++    """Documents as files under one folder."""
++
++    def __init__(self, root: Path) -> None:
++        self._root = root
++
++    def _path(self, key: str) -> Path:
++        parts = key.split("/")
++        if any(part in ("", ".", "..") for part in parts):
++            raise InvalidKey(f"{key!r} is not a document key")
++        return self._root.joinpath(*parts)
++
++    def keys(self) -> list[str]:
++        return sorted(
++            path.relative_to(self._root).as_posix()
++            for path in self._root.rglob("*")
++            if path.is_file() and not path.name.endswith(".partial")
++        )
++
++    def read(self, key: str) -> bytes:
++        try:
++            return self._path(key).read_bytes()
++        except FileNotFoundError:
++            raise DocumentNotFound(key) from None
++
++    def stat(self, key: str) -> Stat:
++        try:
++            found = self._path(key).stat()
++        except FileNotFoundError:
++            raise DocumentNotFound(key) from None
++        return Stat(found.st_size, datetime.fromtimestamp(found.st_mtime, tz=timezone.utc))
++
++    def write(self, key: str, body: bytes) -> None:
++        path = self._path(key)
++        path.parent.mkdir(parents=True, exist_ok=True)
++        partial = path.with_name(f"{path.name}.partial")
++        partial.write_bytes(body)
++        os.replace(partial, path)
++
++    def delete(self, key: str) -> None:
++        try:
++            self._path(key).unlink()
++        except FileNotFoundError:
++            raise DocumentNotFound(key) from None
+diff --git a/pyproject.toml b/pyproject.toml
+new file mode 100644
+index 0000000..b22ece2
+--- /dev/null
++++ b/pyproject.toml
+@@ -0,0 +1,5 @@
++[project]
++name = "docvault"
++version = "0.9.2"
++description = "Documents in buckets: storage, reporting and retention"
++requires-python = ">=3.11"
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/support.py b/tests/support.py
+new file mode 100644
+index 0000000..377fefa
+--- /dev/null
++++ b/tests/support.py
+@@ -0,0 +1,27 @@
++"""A bucket in a temporary folder, for tests that need real files."""
++
++import os
++import tempfile
++import unittest
++from datetime import datetime, timezone
++from pathlib import Path
++
++from docvault import buckets
++from docvault.stores import DirectoryStore
++
++
++def day(number):
++    return datetime(2026, 1, number, tzinfo=timezone.utc)
++
++
++class BucketTestCase(unittest.TestCase):
++    def setUp(self):
++        folder = tempfile.TemporaryDirectory()
++        self.addCleanup(folder.cleanup)
++        self.root = Path(folder.name)
++        self.store = DirectoryStore(self.root)
++        buckets.register("contracts", self.store)
++
++    def put(self, key, body=b"text", written=day(1)):
++        self.store.write(key, body)
++        os.utime(self.root / key, (written.timestamp(), written.timestamp()))
+diff --git a/tests/test_retention.py b/tests/test_retention.py
+new file mode 100644
+index 0000000..de93506
+--- /dev/null
++++ b/tests/test_retention.py
+@@ -0,0 +1,34 @@
++import unittest
++
++from docvault.report import summarize
++from docvault.retention import prune
++from tests.support import BucketTestCase, day
++
++
++class PruneTest(BucketTestCase):
++    def test_deletes_what_is_older_than_the_cutoff(self):
++        self.put("old.txt", written=day(1))
++        self.put("edge.txt", written=day(5))
++        self.put("new.txt", written=day(9))
++        self.assertEqual(prune(self.store, day(5)), ["old.txt"])
++        self.assertEqual(self.store.keys(), ["edge.txt", "new.txt"])
++
++    def test_keeps_a_document_on_hold(self):
++        self.put("held.txt", b"Hold: yes\nbody")
++        self.put("loose.txt", b"Hold: no\nbody")
++        self.assertEqual(prune(self.store, day(5)), ["loose.txt"])
++
++
++class SummarizeTest(BucketTestCase):
++    def test_counts_sizes_and_finds_the_oldest(self):
++        self.put("a.txt", b"12345", day(4))
++        self.put("b/c.txt", b"123", day(2))
++        report = summarize(self.store)
++        self.assertEqual((report.documents, report.size, report.oldest), (2, 8, day(2)))
++
++    def test_an_empty_bucket(self):
++        self.assertIsNone(summarize(self.store).oldest)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_stores.py b/tests/test_stores.py
+new file mode 100644
+index 0000000..0d87a64
+--- /dev/null
++++ b/tests/test_stores.py
+@@ -0,0 +1,36 @@
++import unittest
++
++from docvault import buckets
++from docvault.stores import DocumentNotFound, InvalidKey
++from tests.support import BucketTestCase, day
++
++
++class DirectoryStoreTest(BucketTestCase):
++    def test_round_trip(self):
++        self.put("acme/2026.txt", b"signed")
++        self.assertEqual(self.store.keys(), ["acme/2026.txt"])
++        self.assertEqual(self.store.read("acme/2026.txt"), b"signed")
++        self.assertEqual(self.store.stat("acme/2026.txt").written_at, day(1))
++        self.store.delete("acme/2026.txt")
++        self.assertEqual(self.store.keys(), [])
++
++    def test_a_missing_document_is_an_error_everywhere(self):
++        for operation in (self.store.read, self.store.stat, self.store.delete):
++            with self.assertRaises(DocumentNotFound):
++                operation("nothing.txt")
++
++    def test_a_key_stays_inside_the_folder(self):
++        for key in ("../other.txt", "/etc/hosts", "a//b", ""):
++            with self.assertRaises(InvalidKey):
++                self.store.read(key)
++
++
++class BucketsTest(BucketTestCase):
++    def test_a_bucket_is_found_by_name(self):
++        self.assertIs(buckets.store_for("contracts"), self.store)
++        with self.assertRaises(buckets.UnknownBucket):
++            buckets.store_for("payroll")
++
++
++if __name__ == "__main__":
++    unittest.main()

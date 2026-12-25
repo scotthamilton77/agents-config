@@ -1,0 +1,16 @@
+{
+  "run": "wrapper-drift-plain-2",
+  "fixture": "wrapper-drift",
+  "arm": "plain",
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_05b7685b88940ec4016b258f9e939487d1bdb84e2781579179",
+  "prompt_sha256": "da9035c3febdc68abb12ec840f181b1c68b1bd9f35d93b52f73915ceb1cddff9",
+  "started": "2026-12-18T19:54:33Z",
+  "ended": "2026-12-18T19:55:22Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 13,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C2: A document on hold is never deleted. C5: Nothing else about reporting or pruning changes.\",\n      \"claim\": \"Pruning with --copy deletes documents from the live bucket instead of the copy, potentially deleting live documents on hold.\",\n      \"evidence\": \"docvault/cache.py:42 calls buckets.store_for(self._bucket).delete(key), although reads and hold checks use self._store. Reproduced with an old, unheld document 'a' in the copy and a live 'a' containing 'Hold: yes': pruning removed the live document and left the copy untouched. If the live key is absent, deletion instead raises DocumentNotFound and aborts pruning.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    },\n    {\n      \"ac\": \"C1: Of several written at the same moment, the first by key is kept.\",\n      \"claim\": \"Equal timestamps are resolved by store enumeration order rather than by key.\",\n      \"evidence\": \"docvault/retention.py:26 sorts only by written_at. Store.keys() has no ordering requirement. Reproduced with a conforming store returning ['b', 'a'], identical bodies and equal timestamps newer than the cutoff: prune(..., drop_repeats=True) deleted 'a' and kept 'b'. Such stores can also be registered through buckets.register and reached through cli.run.\",\n      \"id\": \"f2\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    },\n    {\n      \"ac\": \"C3: docvault prune ends by printing what is left, in the form docvault report prints.\",\n      \"claim\": \"The final prune summary adds a prefix absent from the report format.\",\n      \"evidence\": \"docvault/cli.py:68 prints f\\\"left {_summary(store)}\\\", while line 62 prints _summary(store) directly. For an empty bucket, report prints '0 documents, 0 bytes, oldest none', but prune prints 'left 0 documents, 0 bytes, oldest none'.\",\n      \"id\": \"f3\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}
