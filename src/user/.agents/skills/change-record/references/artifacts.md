@@ -31,7 +31,7 @@ Write what this reader needs for this decision, then stop. When a section needs 
 - A blank line of a template is left out where the line before it is blank. Lines that vanish between two blank lines therefore leave one blank line behind.
 - Text in parentheses is left out, parentheses included, when the record holds a value for none of the slots inside them.
 
-Three slots name no record field. `${commit_message}` is the rendered commit message. `${decisions}` is the decisions block carried over from the pull request's existing body. `${record_comment_url}` is the comment the record is posted in.
+Some slots name no record field. The slots under `this_item`, and each slot that ends in `.branch`, draw the tree of the "Where this fits" section. `render` works them out from the ancestry and the upcoming items, and it takes the work item out of the ancestry to show it under this pull request's line. `${commit_message}` is the rendered commit message. `${decisions}` is the decisions block carried over from the pull request's existing body. `${record_comment_url}` is the comment the record is posted in.
 
 ## Line breaks
 
@@ -59,7 +59,7 @@ The type decides, and what the record holds does not. A `docs` record that holds
 
 - **Summary.** It has no heading. It gives the problem, then what is true now, then what remains.
 - **Heads-up.** Anything that should lower a reader's confidence. Write `None.` when there is nothing.
-- **Where this fits.** The author writes one line, saying which slice of its parent item this pull request is. The rest comes from the tracker and from GitHub. A fenced block holds a tree with each parent item at its own depth, this pull request marked `▶ THIS PR`, and up to five open sibling items under "Up next" with a count of the rest. The branch is absent when there is none. The tree shows short ids and cuts a title past 72 characters, because the block does not wrap. Under the block, "Builds on" and "Concurrent" are lists with one pull request to a line, and the scope table follows in a fold.
+- **Where this fits.** The author writes one line, saying which slice of its parent item this pull request is. The rest comes from the tracker and from GitHub. A fenced block holds a tree with each parent item at its own depth, this pull request marked `▶ THIS PR` with the work item's title and id under it, and up to five open sibling items under "Up next" with a count of the rest. The branch is absent when there is none. The tree shows short ids and cuts a title past 72 characters, because the block does not wrap. Under the block, "Builds on" and "Concurrent" are lists with one pull request to a line, and the scope table follows in a fold.
 - **Blast radius.** A fold under the risk table. It shows each diagram the record holds. It then shows the items a spec mints as a table, when the record holds them. An item that is not minted yet has an empty id.
 - **Discovered work.** A row is filed and names its tracker item, or is not filed, or is in flight and names the other pull request. An in-flight row says what this pull request told the other one. Write a single `None.` row when nothing was found.
 - **Verification.** Each gate with its exit status and where it ran, then what was not run and why.
