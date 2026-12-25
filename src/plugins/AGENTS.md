@@ -80,4 +80,4 @@ be discovered, activated, and still install nothing.
 
 | Plugin | Auto-detect footprint | Adapter | What it installs |
 |--------|----------------------|---------|-----------------|
-| `codex` | `~/.codex/` present | generic | `delegating-to-codex` — the task-profile-to-model routing table for a Codex run (admitted, installs into `~/.claude/skills/`) |
+| `codex` | `~/.codex/` present | generic | `delegating-to-codex` — the task-profile-to-model routing table for a Codex run (admitted, installs into `~/.claude/skills/`); `consult-codex` — named, persistent Codex advisors |
