@@ -32,7 +32,8 @@ a question. Ask if several fit and the user hasn't specified whom to ask.
   titles, worktrees, last update, status and IDs. Exclude IDs already on the
   roster. Have the user pick an idle thread unless they already identified it
   unambiguously. Explain that questions enter that conversation's history
-  and it retains its own permissions. Run `attach NAME ID 'ROLE'`.
+  and it retains its own permissions.
+  A question that lands just as that thread starts other work joins that turn. Run `attach NAME ID 'ROLE'`.
   Discovery covers saved, loaded project conversations on the local Codex
   daemon. If absent, have the user open the intended thread there and finish
   its first turn, then rescan. Never substitute another thread.

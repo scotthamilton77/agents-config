@@ -26,44 +26,57 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
-def candidates(client):
-    roots = {
-        Path(line[9:]).resolve()
-        for line in git("worktree", "list", "--porcelain", "-z").split("\0")
-        if line.startswith("worktree ")
-    }
+def repository(folder):
+    return Path(git("-C", str(folder), "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+
+def loaded(client):
     cursor = None
     while True:
         page = client.call("thread/loaded/list", cursor=cursor)
-        for tid in page["data"]:
-            try:
-                thread = client.call("thread/read", threadId=tid)["thread"]
-            except RuntimeError as exc:
-                print(f"Skipping {tid}: {exc}", file=sys.stderr)
-                continue
-            if (
-                thread["source"] in ("cli", "vscode", "appServer")
-                and not thread.get("parentThreadId")
-                and not thread.get("ephemeral")
-                and thread.get("canAcceptDirectInput", True)
-                and thread.get("path")
-                and Path(thread["path"]).is_file()
-                and thread["status"]["type"] in ("idle", "active")
-                and any(Path(thread["cwd"]).resolve().is_relative_to(root) for root in roots)
-            ):
-                yield thread
+        yield from page["data"]
         cursor = page.get("nextCursor")
         if not cursor:
             break
 
 
+def eligible(client, tid):
+    """The thread, if it is a live conversation of this repository, else None."""
+    try:
+        thread = client.call("thread/read", threadId=tid)["thread"]
+    except RuntimeError as exc:
+        print(f"Skipping {tid}: {exc}", file=sys.stderr)
+        return None
+    if not (
+        thread["source"] in ("cli", "vscode", "appServer")
+        and not thread.get("parentThreadId")
+        and not thread.get("ephemeral")
+        and thread.get("canAcceptDirectInput", True)
+        and thread.get("path")
+        and Path(thread["path"]).is_file()
+        and thread["status"]["type"] in ("idle", "active")
+    ):
+        return None
+    # Identity, not path containment: a separate clone nested in a worktree is another project.
+    try:
+        same = repository(thread["cwd"]) == repository(".")
+    except subprocess.CalledProcessError:
+        return None
+    return thread if same else None
+
+
+def candidates(client):
+    for tid in loaded(client):
+        if thread := eligible(client, tid):
+            yield thread
+
+
 def check_idle(client, tid):
-    for thread in candidates(client):
-        if thread["id"] == tid:
-            if thread["status"]["type"] != "idle":
-                raise RuntimeError("Consultant is busy. Wait for it to finish.")
-            return
-    raise RuntimeError("No matching live project thread. Run candidates again.")
+    thread = eligible(client, tid) if tid in loaded(client) else None
+    if not thread:
+        raise RuntimeError("No matching live project thread. Run candidates again.")
+    if thread["status"]["type"] != "idle":
+        raise RuntimeError("Consultant is busy. Wait for it to finish.")
 
 
 class Client:
@@ -89,9 +102,10 @@ class Client:
                     raise RuntimeError(event["error"]["message"])
                 return event["result"]
 
-    def ask(self, tid, prompt):
+    def ask(self, tid, prompt, started=lambda: None):
         turn = self.call("turn/start", threadId=tid, input=[dict(type="text", text=prompt)])["turn"]
         print(f"Thread {tid}, turn {turn['id']}", file=sys.stderr, flush=True)
+        started()
         answer = ""
         while True:
             event = self.receive(1800)
@@ -173,9 +187,8 @@ def ask(path, entry):
                 raise RuntimeError("Expected idle consultant unavailable")
         else:
             tid = client.call("thread/start", **options)["thread"]["id"]
-            save(path, dict(entry, thread=tid))
-        answer = client.ask(tid, prompt)
-        print(answer)
+        # A thread has nothing to resume until its first turn starts, so bind it only then.
+        print(client.ask(tid, prompt, lambda: save(path, dict(entry, thread=tid))))
 
 
 def main():

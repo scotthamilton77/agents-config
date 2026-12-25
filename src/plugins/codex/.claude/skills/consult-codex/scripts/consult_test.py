@@ -3,11 +3,14 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["pytest>=8", "websockets==17.4"]
 # ///
+import importlib.util
+import io
 import json
 import shutil
 import subprocess
 import sys
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -61,8 +64,10 @@ def test_live(repo, monkeypatch):
         "blocked": ("idle", repo, "cli"),
         "other": ("idle", repo.parent, "cli"),
         "child": ("idle", repo, {"subAgent": {}}),
+        "nested": ("idle", repo / "vendor", "cli"),
     }
     questions = []
+    subprocess.run(["git", "init", "-q", "vendor"], check=True)
 
     def respond(ws):
         for raw in ws:
@@ -121,11 +126,14 @@ def test_live(repo, monkeypatch):
             found = run("candidates")
             assert "ux" in found and "busy" in found
             assert "other" not in found and "child" not in found
-            for invalid in ("other", "child", "busy", "gone", "empty", "blocked"):
+            assert "nested" not in found
+            for invalid in ("other", "child", "nested", "busy", "gone", "empty", "blocked"):
                 run("attach", "design", invalid, "Check flows", error=True)
             run("attach", "design", "ux", "Check flows")
             run("attach", "second", "ux", "Code", error=True)
             assert run("ask", "design", question="Navigation?").strip() == "right"
+            threads["ux"] = threads["other"]
+            run("ask", "design", question="Moved?", error=True)
             threads["ux"] = threads["busy"]
             run("ask", "design", question="Busy?", error=True)
             del threads["ux"]
@@ -134,6 +142,51 @@ def test_live(repo, monkeypatch):
             tid, body = questions[0]
             assert tid == "ux" and "Navigation?" in body and "Check flows" in body
             run("remove", "design")
+
+
+def test_managed_binding(repo, monkeypatch):
+    """Thread options, first-turn failure and cross-worktree follow-up, without Codex."""
+    spec = importlib.util.spec_from_file_location("consult", SCRIPT)
+    consult = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(consult)
+    calls, failing = [], [True]
+
+    class Fake:
+        def call(self, method, **params):
+            calls.append((method, params))
+            tid = params.get("threadId") or f"t{len(calls)}"
+            return {"thread": {"id": tid, "status": {"type": "idle"}}}
+
+        def ask(self, tid, prompt, started):
+            if failing[0]:
+                raise RuntimeError("lost before the turn started")
+            started()
+            return "ok"
+
+    @contextmanager
+    def connect(managed=False):
+        yield Fake()
+
+    monkeypatch.setattr(consult, "connect", connect)
+
+    def ask_arch():
+        monkeypatch.setattr(sys, "stdin", io.StringIO("Question?"))
+        monkeypatch.setattr(sys, "argv", ["consult.py", "ask", "arch"])
+        consult.main()
+
+    subprocess.run(["git", "commit", "--allow-empty", "-qm", "initial"], check=True)
+    subprocess.run(["git", "worktree", "add", "-q", "peer"], check=True)
+    run("new", "arch", "Advise")
+    with pytest.raises(RuntimeError):
+        ask_arch()
+    failing[0] = False
+    ask_arch()
+    monkeypatch.chdir(repo / "peer")
+    ask_arch()
+    assert [method for method, _ in calls] == ["thread/start", "thread/start", "thread/resume"]
+    assert calls[2][1]["threadId"] == "t2"
+    for _, params in calls:
+        assert (params["sandbox"], params["approvalPolicy"]) == ("read-only", "never")
 
 
 @pytest.mark.skipif(not shutil.which("codex"), reason="needs the codex CLI")
