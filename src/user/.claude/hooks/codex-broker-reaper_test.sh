@@ -260,6 +260,37 @@ assert_contains "recorded temp-dir broker in use is kept" \
 assert_alive    "and survives"                             "$INUSE_PID"
 kill "$INUSE_CLIENT" 2>/dev/null
 
+# --- a recorded broker whose socket file is gone may still have a client -----
+start_stub unlinked UNLINKED_PID UNLINKED_SOCK
+record_broker unlinked-workspace "$UNLINKED_PID" "$UNLINKED_SOCK"
+rm -f "$UNLINKED_SOCK"
+CODEX_BROKER_REAPER_IDLE_AGE_SECONDS=0 run_hook --verbose
+assert_contains "recorded broker with no socket file is kept" \
+  "keep $UNLINKED_PID: recorded, socket removed" "$OUT"
+assert_alive    "and survives"                             "$UNLINKED_PID"
+
+# --- /var/tmp counts as temporary --------------------------------------------
+start_stub vartmp VARTMP_PID VARTMP_SOCK /var/tmp
+record_broker vartmp-workspace "$VARTMP_PID" "$VARTMP_SOCK"
+CODEX_BROKER_REAPER_IDLE_AGE_SECONDS=0 run_hook --verbose
+assert_contains "recorded broker under /var/tmp is reaped" "REAP $VARTMP_PID" "$OUT"
+
+# --- the default idle age is six hours, inclusive ----------------------------
+# A process cannot be aged in a test, so the verdict is asked directly.
+BOUNDARY="$(python3 - "$HOOK" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("reaper", sys.argv[1])
+reaper = importlib.util.module_from_spec(spec); spec.loader.exec_module(reaper)
+reaper.is_group_leader = lambda pid: True
+reaper.socket_holders = lambda path: 1
+for age in (21599, 21600):
+    broker = {"pid": 2, "age": age, "socket": "/", "cmdline": "x --cwd /tmp/w --pid-file p"}
+    print(age, reaper.should_reap(broker, {2: {"/"}})[0])
+PY
+)"
+assert_contains "under six hours is kept"                  "21599 False" "$BOUNDARY"
+assert_contains "six hours is reaped"                      "21600 True" "$BOUNDARY"
+
 # --- silence when there is nothing to do -------------------------------------
 record_broker dryrun-workspace "$DRY_PID" "$DRY_SOCK"
 run_hook

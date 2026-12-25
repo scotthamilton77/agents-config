@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Session hook: terminate Codex broker processes nothing can reach any more.
+"""Session hook: terminate Codex broker processes that are unreachable or abandoned.
 
 The Codex plugin runs one long-lived broker per workspace, fronting a `codex
 app-server` child, and records it in a `broker.json` under its state directory.
@@ -13,14 +13,14 @@ A third path leaves a broker recorded but forgotten: the plugin keeps one broker
 per working directory and shuts down only the one for the session's own, so a
 broker started from a scratch directory outlives every session.
 
-A broker is only terminated here when both proofs hold:
+A broker is only terminated here when both of these hold:
 
-  1. No `broker.json` under any state root names both its pid and its own
-     endpoint socket. `broker.json` is the sole route to a broker — nothing
+  1. It is unreachable or abandoned. It is unreachable when no `broker.json`
+     under any state root names both its pid and its own endpoint socket. `broker.json` is the sole route to a broker — nothing
      sets the endpoint environment variable — so a broker no record names
-     this way is unreachable by construction. A broker that is named, but works
-     from a temporary directory and has run for hours, passes too: the plugin
-     starts a replacement when a recorded broker is gone. Pid alone is not enough: pids recycle, and a
+     this way is unreachable by construction. It counts as abandoned when it is
+     named but works from a temporary directory and has run for hours, because
+     the plugin starts a replacement when a recorded broker is gone. Pid alone is not enough: pids recycle, and a
      record long dead can still name the pid a live, unrelated broker now
      holds. The endpoint is the part that can't coincide by accident, so a
      record only protects the broker whose live socket it actually names.
@@ -56,7 +56,8 @@ DEFAULT_MIN_AGE_SECONDS = 60
 
 # How old a recorded broker in a temporary directory must be before its record
 # stops protecting it. A live session has no client connected between Codex calls,
-# so this keeps the hook from restarting brokers that are in regular use.
+# so the age limit spares recently started brokers. It measures time since start,
+# not since last use, so an older broker in use can be restarted between calls.
 DEFAULT_IDLE_AGE_SECONDS = 6 * 60 * 60
 
 # Narrows the hook to brokers whose command line contains this string. Empty
@@ -115,7 +116,7 @@ def in_temp_dir(cmdline: str) -> bool:
     if not match:
         return False
     cwd = Path(os.path.realpath(match.group(1)))
-    roots = ("/tmp", "/var/folders", os.environ.get("TMPDIR", "/tmp"))
+    roots = ("/tmp", "/var/tmp", "/var/folders", os.environ.get("TMPDIR", "/tmp"))
     return any(cwd.is_relative_to(os.path.realpath(root)) for root in roots)
 
 
@@ -237,6 +238,10 @@ def should_reap(broker: dict, referenced: dict[int, set[str | None]]) -> tuple[b
     if socket_path is None:
         return False, "no inspectable socket"
     if not Path(socket_path).exists():
+        # A removed socket file leaves connected clients connected, and lsof
+        # cannot count them by path. A recorded broker may still have one.
+        if recorded:
+            return False, "recorded, socket removed, clients unknown"
         # The socket is gone, so no client can reach it and none can arrive.
         return True, "unreferenced, socket removed"
 
