@@ -104,7 +104,7 @@ The row behaves as the rows above do. The next run that finds the latest round t
 
 ## Running again
 
-A second run over unchanged sources leaves the file byte for byte as it was. Run a generator again when its sources change. That is when the pull request opens, when a sibling item opens or closes, when an item that blocks the work item closes or its pull request merges, when new work is filed, and when a review round is posted or answered. Run `campaign` again when the pull request's head or its base branch moves, because either can end a terminal-clean state.
+A second run over unchanged sources leaves the file byte for byte as it was. Run a generator again when its sources change. That is when the pull request opens, when a sibling item opens or closes, when an item that blocks the work item closes or its pull request merges, when a blocking link is added or removed, when this pull request's base branch changes, when the pull request it is stacked on closes or merges, when new work is filed, and when a review round is posted or answered. Run `campaign` again when the pull request's head or its base branch moves, because either can end a terminal-clean state.
 
 A hand edit of a generated part fails `lint` under `stale-stamp`. Running the part's generator again replaces the edit and clears the finding.
 
