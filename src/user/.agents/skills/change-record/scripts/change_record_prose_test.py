@@ -444,6 +444,7 @@ INVENTED = {
     "tracker-id": ("It closes zq-7x.2.", "zq-7x.2"),
     "tracker-id-by-prefix": ("It sits under agents-config-7zz7.", "agents-config-7zz7"),
     "criterion-id": ("It meets QQ-W77.", "QQ-W77"),
+    "decision-id": ("It follows D999.", "D999"),
     "pr-number": ("It builds on #90210.", "#90210"),
     "url": ("See https://example.com/zz.", "https://example.com/zz"),
     "sha": ("It landed in 3550f20dbeef.", "3550f20dbeef"),
@@ -494,6 +495,14 @@ class TestAddedValues:
         ran = desk.apply(self.reworded(desk, added))
         assert ran.code == 0, ran.err
         assert added in desk.record()["summary"]
+
+    def test_a_digest_the_record_holds_is_not_an_added_value_and_its_digits_vouch_for_nothing(self, desk: Desk):
+        digest = desk.record()["where_this_fits"]["digest"]
+        assert "57882" in digest
+        (finding,) = desk.refuse(self.reworded(desk, "The limit is 57882 characters."))
+        assert finding["code"] == "added-value"
+        ran = desk.apply(self.reworded(desk, f"Its stamp is `{digest}`."))
+        assert ran.code == 0, ran.err
 
     def test_the_authors_wording_is_the_one_judged(self, desk: Desk):
         clean, invented = desk.record()["summary"], f"{desk.record()['summary']} The limit is 65,519 characters."

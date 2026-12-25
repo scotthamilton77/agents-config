@@ -3103,8 +3103,9 @@ def invented_values(old: str, new: str, path: str, record: dict[str, Any]) -> li
     if not added:
         return []
     texts = json.loads(json.dumps(record), parse_int=lambda number: f"{number} #{number}")
-    everything = "\n".join(text for _, text in _strings(texts) if not DIGEST.fullmatch(text))
-    held = protected_values(everything, "", record)
+    strings = [text for _, text in _strings(texts)]
+    held = protected_values("\n".join(text for text in strings if not DIGEST.fullmatch(text)), "", record)
+    everything = "\n".join(strings)
     return sorted(
         value for value in added - held
         if not re.search(r"(?<!\w)" + re.escape(value.strip("`")) + r"(?!\w)", everything)
@@ -3305,7 +3306,7 @@ def add_prose(commands: Any) -> None:
         "dispatch-prose",
         help="run the editor on a request and write its response",
         description="Send a request to the editor through the claude executable, at the model and the effort the "
-        "skill's pin file names, and write the reply as a response apply-prose accepts. Each run is one paid model "
+        "skill's pin file names, and write the reply as the response file apply-prose reads. Each run is one paid model "
         "call. A failed run writes nothing, and gets the JSON result on stderr. "
         "Exit 0 written, 1 the reply is refused, 2 the claude executable is missing, fails or runs past its time "
         "limit, or a file cannot be read or written.",
