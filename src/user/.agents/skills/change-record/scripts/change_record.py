@@ -390,6 +390,8 @@ def _body_scope(record: dict[str, Any]) -> Iterator[tuple[str | None, str]]:
     for item in fits.get("ancestry", []):
         yield None, item["id"]
     yield "/work_item/slice", record["work_item"]["slice"]
+    for item in fits.get("upcoming", {}).get("items", []):
+        yield None, item["id"]
     for reference in fits.get("builds_on", []) + fits.get("concurrent", []):
         yield None, f"#{reference['pr']}"
     for part in fits.get("scope", []):
@@ -1369,13 +1371,17 @@ NO_NUMBER = "The record names no pull request yet, so the other open pull reques
 
 # The line the tracker adds to an item's notes when the item is delivered, and
 # the evidence it was given. The tracker writes the evidence as the caller
-# gave it and checks nothing.
-DELIVERED = re.compile(r"\[work\] delivered:[ \t]*(?P<evidence>.*)")
+# gave it and checks nothing. The tracker may set a digest of its own before
+# the evidence, as a `#` and sixty-four hex characters.
+DELIVERED = re.compile(r"\[work\] delivered:[ \t]*(?:#[0-9a-f]{64}[ \t]+)?(?P<evidence>.*)")
 
 # Evidence that names a pull request: a number alone, a number after a `#`, or
 # a pull request's URL. The URL names a repository, and so does a `#` with an
 # owner and a name before it. Evidence of any other kind names no pull request.
 PULL_EVIDENCE = re.compile(r"(?:(?:.*[ \t])?(?:(?P<url>\S+)/pull/|(?P<before>[^\s#]*)#))?(?P<number>\d+)(?:[/#?]\S*)?")
+
+# The most upcoming items a record names. The rest are counted.
+UPCOMING_SHOWN = 5
 
 # The heading of the triage record the tracker writes at the end of a
 # discovered item's description, and the scope line under it with the reason
@@ -1453,8 +1459,8 @@ def tracked_items(ids: list[str], fields: dict[str, Any]) -> list[dict[str, Any]
 
 
 def _children(owner_id: str) -> list[dict[str, Any]]:
-    """Return the tracker's children of ``owner_id`` in id order, each with its title, status, notes and parent."""
-    child = holding({"id": NAME, "title": TEXT, "status": TEXT, "notes": TEXT_OR_NONE, "parent": TEXT_OR_NONE})
+    """Return the tracker's children of ``owner_id`` in id order, each with its title, status and parent."""
+    child = holding({"id": NAME, "title": TEXT, "status": TEXT, "parent": TEXT_OR_NONE})
     children = tracker("list", "--parent", owner_id, shape=holding({"items": listing(child)}))["items"]
     ids = [child["id"] for child in children]
     strangers = [child["id"] for child in children if child["parent"] != owner_id]
@@ -1517,8 +1523,21 @@ def _scope(
     return rows or [{"slice": work_item["id"], "covers": inert(work_item["title"]), "status": "this PR"}]
 
 
-def _delivering_pulls(children: list[dict[str, Any]]) -> set[int]:
-    """Return the numbers of this repository's pull requests that the deliveries of closed ``children`` name.
+def _upcoming(work_item_id: str, siblings: list[dict[str, Any]], blocked: set[str]) -> dict[str, Any]:
+    """Return the ``siblings`` of the work item still to come, the ones it blocks first and each part in id order.
+
+    ``blocked`` holds the ids of the items the work item blocks directly. The
+    items past the first ``UPCOMING_SHOWN`` are counted and not named.
+    """
+    waiting = [item for item in siblings if item["id"] != work_item_id and item["status"] not in ("closed", "deferred")]
+    waiting.sort(key=lambda item: item["id"] not in blocked)
+    named = [{"id": item["id"], "title": inert(item["title"])} for item in waiting[:UPCOMING_SHOWN]]
+    more = len(waiting) - len(named)
+    return {"items": named, **({"more": more} if more else {})}
+
+
+def _delivering_pulls(blockers: list[dict[str, Any]]) -> set[int]:
+    """Return the numbers of this repository's pull requests that the deliveries of closed ``blockers`` name.
 
     A delivery that names no repository is a pull request of this one. A
     delivery that names a repository counts only when it names the working
@@ -1529,10 +1548,10 @@ def _delivering_pulls(children: list[dict[str, Any]]) -> set[int]:
     """
     numbers: set[int] = set()
     this: dict[str, str] = {}
-    for child in children:
-        if child["status"] != "closed":
+    for blocker in blockers:
+        if blocker["status"] != "closed":
             continue
-        for line in LINE_END.split(child["notes"] or ""):
+        for line in LINE_END.split(blocker["notes"] or ""):
             marker = DELIVERED.fullmatch(line.strip())
             evidence = marker and PULL_EVIDENCE.fullmatch(marker["evidence"])
             if not evidence:
@@ -1548,16 +1567,16 @@ def _delivering_pulls(children: list[dict[str, Any]]) -> set[int]:
     return numbers
 
 
-def _builds_on(children: list[dict[str, Any]], apart_from: int | None) -> list[dict[str, Any]]:
-    """Return the merged pull requests that delivered ``children``, lowest number first, each with its title.
+def _builds_on(blockers: list[dict[str, Any]], apart_from: int | None) -> list[dict[str, Any]]:
+    """Return the merged pull requests that delivered ``blockers``, lowest number first, each with its title.
 
-    The number comes from the delivery the tracker recorded on a closed child.
+    The number comes from the delivery the tracker recorded on a closed item.
     The tracker records it as the caller gave it and checks nothing, so GitHub
     is asked whether each one merged, and one that closed without merging is
     left out. ``apart_from`` is the record's own pull request, which is never
     something it builds on.
     """
-    numbers = _delivering_pulls(children)
+    numbers = _delivering_pulls(blockers)
     merged = []
     for number in sorted(numbers - {apart_from}):
         asked_for = holding({"number": {"const": number}, "state": TEXT, "title": TEXT})
@@ -1565,6 +1584,19 @@ def _builds_on(children: list[dict[str, Any]], apart_from: int | None) -> list[d
         if pull["state"] == "MERGED":
             merged.append({"pr": number, "gloss": inert(pull["title"])})
     return merged
+
+
+def _stacked_on(own: dict[str, Any] | None, others: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the open pull request whose branch the pull request ``own`` merges into, as a list of one or none.
+
+    GitHub's label for a branch names its owner as well, so a branch of the
+    same name in a fork is not taken for it.
+    """
+    return [
+        {"pr": pull["number"], "gloss": inert(pull["title"])}
+        for pull in others
+        if own and pull["head"]["label"] == own["base"]["label"]
+    ]
 
 
 def _concurrent(number: int, others: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1588,20 +1620,31 @@ def fill_context(record: dict[str, Any]) -> None:
 
     The owning item is the work item's parent. A work item at the root of its
     tree, or directly under the root, is its own owning item, because the
-    children of a root are every piece of work in the project.
+    children of a root are every piece of work in the project. The upcoming
+    items are the work item's siblings even there, because the list is short.
     """
     number = record["pr"]["number"]
     chain = _ancestors(record["work_item"]["id"])
     owner = chain[-1] if len(chain) <= 2 else chain[-2]
     children = _children(owner["id"])
+    edges = listing(holding({"id": NAME, "type": TEXT}))
+    linked = tracker("dep", "list", chain[-1]["id"], shape=holding({"depends_on": edges, "dependents": edges}))
+    blocking, blocked = (
+        {edge["id"] for edge in linked[way] if edge["type"] == "blocks"} for way in ("depends_on", "dependents")
+    )
+    blockers = tracked_items(sorted(blocking, key=_in_id_order), {"status": TEXT, "notes": TEXT_OR_NONE}) if blocking else []
+    siblings = children if len(chain) > 2 else _children(chain[0]["id"]) if len(chain) == 2 else []
     # A pull request that opens or closes while the pages are read moves the
     # ones after it, so one can come back on two pages. It is kept once.
-    open_pulls = {pull["number"]: pull for pull in gh_pages(OPEN_PULLS, holding({"number": COUNT, "title": TEXT}))}
+    branch = holding({"label": TEXT_OR_NONE})
+    listed = holding({"number": COUNT, "title": TEXT, "head": branch, "base": branch})
+    open_pulls = {pull["number"]: pull for pull in gh_pages(OPEN_PULLS, listed)}
     others = [open_pulls[other] for other in sorted(open_pulls) if other != number]
     fits = {
         "ancestry": [{"id": item["id"], "title": inert(item["title"]), "type": inert(item["type"])} for item in chain],
-        "builds_on": _builds_on([child for child in children if child["id"] != chain[-1]["id"]], number),
+        "builds_on": _builds_on(blockers, number) + _stacked_on(open_pulls.get(number), others),
         "concurrent": [] if number is None else _concurrent(number, others),
+        "upcoming": _upcoming(chain[-1]["id"], siblings, blocked),
         "scope": _scope(chain[-1], children, others),
     }
     record["where_this_fits"] = {**fits, "digest": stamp(fits)}
@@ -2081,6 +2124,10 @@ WORD = re.compile(r"(?:" + CODE_SPAN.pattern + r"|\S)+")
 # The most columns a line of commit prose takes, which is the width a log is read at.
 WRAP_COLUMN = 72
 
+# The most characters of a title the tracker tree shows. A fenced block does
+# not wrap, so a longer title would push its id out of sight.
+TREE_TITLE = 72
+
 # A line that opens or closes a block of a template. An opening line may name
 # the values its path takes, after an equals sign and with commas between them.
 _SECTION = re.compile(r"\{\{([#/])([a-z_.]+)(?:=([a-z,]+))?\}\}")
@@ -2139,8 +2186,8 @@ def _one_line(text: str) -> str:
 def _shown(value: Any) -> str:
     """Return a field's value as a reader sees it.
 
-    A list reaches here only from a slot that names it whole, which the
-    templates do for references to other pull requests.
+    A list reaches here only as references to other pull requests, and an
+    empty one reads ``none``.
     """
     if isinstance(value, list):
         return ", ".join(f"#{ref['pr']} ({ref['gloss']})" for ref in value) or "none"
@@ -2315,6 +2362,45 @@ def _outcome(finding: dict[str, Any], replies: list[dict[str, Any]]) -> str:
     return OUTCOME_OF.get(finding.get("disposition", ""), "")
 
 
+def _tree(fits: dict[str, Any]) -> dict[str, Any]:
+    """Return the template's view of ``fits`` with each item of the tracker tree at its own depth.
+
+    The result holds ``where_this_fits``, whose ancestry stops above the work
+    item, and ``this_item``, which is the work item and the places around it.
+    Each line of the tree opens with its ``branch``. The template holds every
+    word of the tree, and a title is always followed by its id on one line, so
+    no title can close the fence around the tree. Each list of pull requests
+    becomes a list of lists, which gives the template one line per pull
+    request and one line that reads ``none`` when there is none.
+    """
+
+    def shown(item: dict[str, Any], branch: str) -> dict[str, Any]:
+        title = _one_line(item["title"])
+        if len(title) > TREE_TITLE:
+            title = title[: TREE_TITLE - 1].rsplit(" ", 1)[0].rstrip() + "…"
+        return {**item, "id": short_id(item["id"]), "title": title, "branch": branch}
+
+    *above, own = fits.get("ancestry") or [None]
+    upcoming = fits.get("upcoming", {})
+    coming = upcoming.get("items", [])
+    # The outermost line has no branch, and each line below it sits three columns deeper.
+    indent = "   " * (len(above) - 1)
+    fork, line = ("├─ ", "│  ") if coming else ("└─ ", "   ")
+    this_item = {"indent": indent, "branch": indent + fork if above else "", "stem": (indent + line if above else "") + "  "}
+    last = None if "more" in upcoming else len(coming) - 1
+    ancestry = [shown(item, "   " * (depth - 1) + "└─ " if depth else "") for depth, item in enumerate(above)]
+    items = [shown(item, f"{indent}   {'└─ ' if index == last else '├─ '}") for index, item in enumerate(coming)]
+    return {
+        "where_this_fits": {
+            **fits,
+            "ancestry": ancestry,
+            "upcoming": {**upcoming, "items": items},
+            **{name: [[ref] for ref in fits[name]] or [[]] for name in ("builds_on", "concurrent") if name in fits},
+        },
+        "this_item": {**(shown(own, "") if own else {}), **this_item},
+    }
+
+
 def render_body(record: dict[str, Any], existing_body: str = "", comment_url: str = "") -> str:
     """Return the pull request body for a record.
 
@@ -2324,6 +2410,7 @@ def render_body(record: dict[str, Any], existing_body: str = "", comment_url: st
     """
     view = {
         **record,
+        **_tree(record.get("where_this_fits", {})),
         # The summary stands alone on its template line and is one paragraph.
         "summary": _one_line(record["summary"]),
         "commit_message": render_commit_message(record).rstrip("\n"),

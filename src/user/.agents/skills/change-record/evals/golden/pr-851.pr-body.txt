@@ -8,10 +8,18 @@ Agents write pull request descriptions, commit messages and review replies with 
 - The author posted no reply on a finding, so the findings table names no commit.
 
 ## Where this fits
-agents-config-9k9  Harness rework (milestone)
-agents-config-9k9.484  Change records: PR descriptions, commit messages and review replies rendered from a linted machine-readable record (feature)
-    this PR: the spec itself
-Builds on: none. Concurrent: #865 (feat(change-record): campaign fills the review campaign from posted review verdicts [9k9.484.2.4]).
+```text
+Harness rework (9k9, milestone)
+└─ ▶ THIS PR: the spec itself
+     Change records: PR descriptions, commit messages and review replies… (9k9.484, feature)
+```
+
+Builds on:
+- none
+
+Concurrent:
+- #865 (feat(change-record): campaign fills the review campaign from posted review verdicts [9k9.484.2.4])
+
 <details><summary>Scope of the owning item</summary>
 
 | Slice | What it covers | Status |

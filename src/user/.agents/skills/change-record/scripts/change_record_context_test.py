@@ -28,7 +28,7 @@ import re
 import shlex
 import subprocess
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -152,14 +152,18 @@ def answered(data: Any) -> dict[str, Any]:
     return {"stdout": SHOWN | {"data": data}}
 
 
-def tracker(*items: dict[str, Any], discovered: dict[str, list[str]] | None = None) -> dict[str, Any]:
+def tracker(
+    *items: dict[str, Any], discovered: dict[str, list[str]] | None = None,
+    blocking: Sequence[dict[str, Any]] = (), blocked: Sequence[dict[str, Any]] = (),
+) -> dict[str, Any]:
     """Return the answers ``work`` gives about ``items``.
 
     Each item is answered for ``show``, for ``list --parent`` and for
     ``dep list``. A listed child carries only the fields a recorded listing
     carries, and the listing comes newest first, as the recorded one does.
     ``discovered`` maps an item to the items found while working on it, in
-    the order one ``show`` call asks for them.
+    the order one ``show`` call asks for them. ``blocking`` are the items that
+    block the record's work item, in id order, and ``blocked`` the ones it blocks.
     """
     by_id = {entry["id"]: entry for entry in items}
     answers = {}
@@ -170,12 +174,19 @@ def tracker(*items: dict[str, Any], discovered: dict[str, list[str]] | None = No
         listed = [{name: child[name] for name in LISTED} | unknown for child in children]
         found = (discovered or {}).get(entry["id"], [])
         edges = [{"id": other, "type": "discovered-from", "status": by_id[other]["status"]} for other in found]
-        blocked = [edge for edge in EDGES["dependents"] if edge["type"] == "blocks"]
+        # Edges the generators pass over: what the item is a part of, and items outside the family it blocks.
+        above = [edge for edge in EDGES["depends_on"] if edge["type"] == "parent-child"]
+        elsewhere = [edge for edge in EDGES["dependents"] if edge["type"] == "blocks"]
+        if entry["id"] == WORK_ITEM:
+            above += [{"id": other["id"], "type": "blocks", "status": other["status"]} for other in blocking]
+            elsewhere += [{"id": other["id"], "type": "blocks", "status": other["status"]} for other in blocked]
         answers[f"--format json show {entry['id']}"] = answered({"items": [shown]})
         answers[f"--format json list --parent {entry['id']}"] = answered({"items": listed})
-        answers[f"--format json dep list {entry['id']}"] = answered({"depends_on": [], "dependents": edges + blocked})
+        answers[f"--format json dep list {entry['id']}"] = answered({"depends_on": above, "dependents": edges + elsewhere})
         if found:
             answers[f"--format json show {' '.join(found)}"] = answered({"items": [by_id[other] for other in found]})
+    if blocking:
+        answers[f"--format json show {' '.join(other['id'] for other in blocking)}"] = answered({"items": list(blocking)})
     return answers
 
 
@@ -319,7 +330,7 @@ class TestCrX2Scope:
     def test_cr_x2_the_scope_table_gives_each_child_its_title_and_one_of_the_four_statuses(
         self, shim_dir: Path, tmp_path: Path
     ):
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         shim(shim_dir, tmp_path, "gh", github([[OTHER]], [ROUTING], {NUMBER: OWN_PATHS, 850: APART}))
         record = filled("context", written(tmp_path, example()))
         assert scope_of(record) == [
@@ -345,7 +356,7 @@ class TestCrX2Scope:
     def test_cr_x2_an_open_pull_request_names_an_item_by_the_bracketed_id_that_closes_its_title(
         self, title: str, status: str, shim_dir: Path, tmp_path: Path
     ):
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         shim(shim_dir, tmp_path, "gh", github([[pull(850, title)]], [ROUTING], {NUMBER: OWN_PATHS, 850: APART}))
         record = filled("context", written(tmp_path, example()))
         row = scope_of(record)[2]
@@ -354,7 +365,7 @@ class TestCrX2Scope:
 
     def test_cr_x2_a_closed_child_is_done_though_an_open_pull_request_names_it(self, shim_dir: Path, tmp_path: Path):
         late = pull(851, "fix(routing): the table drops a retired model [9k9.401]")
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         shim(shim_dir, tmp_path, "gh", github([[late]], [ROUTING], {NUMBER: OWN_PATHS, 851: APART}))
         record = filled("context", written(tmp_path, example()))
         assert scope_of(record)[0] == {"slice": DONE["id"], "covers": DONE["title"], "status": "done"}
@@ -392,7 +403,7 @@ class TestCrX2Scope:
         self, shim_dir: Path, tmp_path: Path
     ):
         later = pull(853, "test(review-panel): the read-evidence gate has a negative control [9k9.409]")
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         shim(shim_dir, tmp_path, "gh", github([[later, OTHER]], [ROUTING], {NUMBER: OWN_PATHS, 850: APART, 853: APART}))
         record = filled("context", written(tmp_path, example()))
         assert scope_of(record)[2]["pr"] == 850
@@ -406,7 +417,7 @@ class TestCrX2Scope:
         full = pull(by_full_id, "test(review-panel): the gate has a negative control [agents-config-9k9.409]")
         short = pull(by_short_id, "feat(review-panel): a clean report shows its reviewer opened the change [9k9.409]")
         files = {NUMBER: OWN_PATHS, by_full_id: APART, by_short_id: APART}
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         shim(shim_dir, tmp_path, "gh", github([[full, short]], [ROUTING], files))
         record = filled("context", written(tmp_path, example()))
         assert scope_of(record)[2] == {
@@ -421,16 +432,16 @@ def delivered(suffix: str, evidence: str, status: str = "closed") -> dict[str, A
 
 
 class TestCrX3BuildsOn:
-    def test_cr_x3_builds_on_lists_the_merged_pull_requests_of_closed_children_and_leaves_out_one_closed_unmerged(
+    def test_cr_x3_builds_on_lists_the_merged_pull_requests_of_closed_blockers_and_leaves_out_one_closed_unmerged(
         self, shim_dir: Path, tmp_path: Path
     ):
-        children = (delivered("402", "812"), delivered("401", "803"), delivered("403", "820"))
+        children = (delivered("401", "803"), delivered("402", "812"), delivered("403", "820"))
         views = [
             viewed(803, "feat(routing): one table names the model behind each tier [9k9.401]"),
             viewed(812, "feat(review-panel): every seat reads its pin from the table [9k9.402]"),
             viewed(820, "feat(review-panel): a seat may override its pin [9k9.403]", state="CLOSED"),
         ]
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, *children, THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=children))
         shim(shim_dir, tmp_path, "gh", github([], views))
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == [
@@ -453,24 +464,25 @@ class TestCrX3BuildsOn:
             "https://github.com/example/repo/pull/803/files",
             "https://github.com/example/repo/pull/803#issuecomment-1",
             "example/repo#803",
+            f"#{'0a1b' * 16} 803",
         ],
     )
     def test_cr_x3_a_delivery_names_its_pull_request_by_number_or_by_url(
         self, evidence: str, shim_dir: Path, tmp_path: Path
     ):
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, delivered("401", evidence), THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[delivered("401", evidence)]))
         shim(shim_dir, tmp_path, "gh", github([], [ROUTING]))
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == [{"pr": 803, "gloss": ROUTING["title"]}]
 
     @pytest.mark.parametrize("evidence", ["trivial", "items:agents-config-9k9.12,agents-config-9k9.13"])
     def test_cr_x3_a_delivery_with_no_pull_request_adds_nothing(self, evidence: str, shim_dir: Path, tmp_path: Path):
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, delivered("401", evidence), THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[delivered("401", evidence)]))
         shim(shim_dir, tmp_path, "gh", github())
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == []
 
-    def test_cr_x3_a_pull_request_recorded_on_a_child_that_is_not_closed_is_not_looked_up(
+    def test_cr_x3_a_pull_request_recorded_on_a_blocker_that_is_not_closed_is_not_looked_up(
         self, shim_dir: Path, tmp_path: Path
     ):
         # An item delivered by several pull requests stays open until the last, and its notes may name the earlier ones.
@@ -479,15 +491,15 @@ class TestCrX3BuildsOn:
             "agents-config-9k9.405", "The pins are documented", EPIC["id"], status="closed",
             notes="Superseded by PR #831\nSee https://github.com/example/repo/pull/832\n[work] deferred: 833",
         )
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, ongoing, mentioned, THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[ongoing, mentioned]))
         shim(shim_dir, tmp_path, "gh", github())
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == []
         assert calls(tmp_path, "gh") == [OPEN_PULLS + "1"]
 
-    def test_cr_x3_one_pull_request_that_delivered_two_children_is_listed_once(self, shim_dir: Path, tmp_path: Path):
+    def test_cr_x3_one_pull_request_that_delivered_two_blockers_is_listed_once(self, shim_dir: Path, tmp_path: Path):
         twice = (delivered("401", "803"), delivered("402", "#803"))
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, *twice, THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=twice))
         shim(shim_dir, tmp_path, "gh", github([], [ROUTING]))
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == [{"pr": 803, "gloss": ROUTING["title"]}]
@@ -496,7 +508,7 @@ class TestCrX3BuildsOn:
     def test_cr_x3_a_delivery_that_names_no_repository_is_looked_up_without_asking_which_one_this_is(
         self, shim_dir: Path, tmp_path: Path
     ):
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, delivered("401", "PR #803"), THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[delivered("401", "PR #803")]))
         shim(shim_dir, tmp_path, "gh", github([], [ROUTING]))
         filled("context", written(tmp_path, example()))
         assert calls(tmp_path, "gh") == [OPEN_PULLS + "1", VIEW_ROUTING]
@@ -514,7 +526,7 @@ class TestCrX3BuildsOn:
         self, evidence: str, shim_dir: Path, tmp_path: Path
     ):
         twice = (delivered("401", evidence), delivered("402", evidence))
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, *twice, THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=twice))
         shim(shim_dir, tmp_path, "gh", github([], [ROUTING]))
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == [{"pr": 803, "gloss": ROUTING["title"]}]
@@ -537,7 +549,7 @@ class TestCrX3BuildsOn:
         self, evidence: str, shim_dir: Path, tmp_path: Path
     ):
         # Pull request 803 of this repository exists and merged. It is not the one the delivery names.
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, delivered("401", evidence), THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[delivered("401", evidence)]))
         shim(shim_dir, tmp_path, "gh", github([], [ROUTING]))
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == []
@@ -550,7 +562,7 @@ class TestCrX3BuildsOn:
         views = [
             ROUTING, viewed(812, "feat(other): twelve"), viewed(820, "feat(review-panel): a seat reads its pin [9k9.403]")
         ]
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, *children, THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=children))
         shim(shim_dir, tmp_path, "gh", github([], views))
         record = filled("context", written(tmp_path, example()))
         assert [entry["pr"] for entry in record["where_this_fits"]["builds_on"]] == [803, 820]
@@ -559,7 +571,7 @@ class TestCrX3BuildsOn:
     def test_cr_x3_an_answer_that_does_not_say_which_repository_this_is_fails_the_run(
         self, answer: Any, shim_dir: Path, tmp_path: Path
     ):
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, delivered("401", "example/repo#803"), THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[delivered("401", "example/repo#803")]))
         shim(shim_dir, tmp_path, "gh", github([], [ROUTING]) | {WHICH_REPOSITORY: {"stdout": answer}})
         proc = unchanged_by("context", written(tmp_path, copy.deepcopy(EXAMPLE)))
         assert proc.returncode == 2 and f"`gh {WHICH_REPOSITORY}`" in proc.stderr
@@ -570,18 +582,76 @@ class TestCrX3BuildsOn:
     ):
         notes = ending.join(["Claimed for the routing work.", "[work] delivered: 803", "Reviewed in one round.", ""])
         done = DONE | {"notes": notes}
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, done, THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[done]))
         shim(shim_dir, tmp_path, "gh", github([], [ROUTING]))
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == [{"pr": 803, "gloss": ROUTING["title"]}]
 
-    def test_cr_x3_a_sibling_that_this_same_pull_request_delivered_is_not_something_it_builds_on(
+    def test_cr_x3_a_blocker_that_this_same_pull_request_delivered_is_not_something_it_builds_on(
         self, shim_dir: Path, tmp_path: Path
     ):
-        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, delivered("401", str(NUMBER)), THIS))
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[delivered("401", str(NUMBER))]))
         shim(shim_dir, tmp_path, "gh", github())
         record = filled("context", written(tmp_path, example()))
         assert record["where_this_fits"]["builds_on"] == []
+
+
+    def test_a_closed_sibling_that_does_not_block_the_work_item_adds_nothing(self, shim_dir: Path, tmp_path: Path):
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, delivered("401", "803"), THIS))
+        shim(shim_dir, tmp_path, "gh", github())
+        assert filled("context", written(tmp_path, example()))["where_this_fits"]["builds_on"] == []
+
+    def test_the_open_pull_request_whose_branch_this_one_is_stacked_on_follows_the_merged_ones(
+        self, shim_dir: Path, tmp_path: Path
+    ):
+        own = pull(NUMBER, EXAMPLE["pr"]["title"]) | {"head": {"label": "example:upper"}, "base": {"label": "example:lower"}}
+        below = pull(841, "feat(review-panel): the lower half [9k9.402]") | {"head": {"label": "example:lower"}}
+        # A fork may hold a branch of the same name, and GitHub gives no label for a fork that is gone.
+        fork = pull(842, "docs: a fork's change") | {"head": {"label": "stranger:lower"}}
+        gone = pull(844, "docs: a deleted fork's change") | {"head": {"label": None}}
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, blocking=[DONE]))
+        files = {number: APART for number in (841, 842, 844)} | {NUMBER: OWN_PATHS}
+        shim(shim_dir, tmp_path, "gh", github([[own, below, fork, gone]], [ROUTING], files))
+        assert filled("context", written(tmp_path, example()))["where_this_fits"]["builds_on"] == [
+            {"pr": 803, "gloss": ROUTING["title"]}, {"pr": 841, "gloss": below["title"]},
+        ]
+
+
+def siblings(*suffixes: int, status: str = "open") -> list[dict[str, Any]]:
+    """Return one child of the epic for each suffix."""
+    return [item(f"agents-config-9k9.{suffix}", f"Part {suffix}", EPIC["id"], status=status) for suffix in suffixes]
+
+
+class TestUpcoming:
+    def upcoming(self, shim_dir: Path, tmp_path: Path, *family: dict[str, Any], **edges: Any) -> dict[str, Any]:
+        """Fill a record over the epic's children ``family``, check that it passes lint, and return its upcoming work."""
+        shim(shim_dir, tmp_path, "work", tracker(MILESTONE, EPIC, THIS, *family, **edges))
+        shim(shim_dir, tmp_path, "gh", github())
+        path = written(tmp_path, example())
+        record = filled("context", path)
+        assert_passes_lint(path)
+        return record["where_this_fits"]["upcoming"]
+
+    def test_with_no_open_sibling_the_list_is_empty(self, shim_dir: Path, tmp_path: Path):
+        assert self.upcoming(shim_dir, tmp_path, *siblings(501, 502, status="closed")) == {"items": []}
+
+    def test_a_deferred_sibling_is_neither_named_nor_counted(self, shim_dir: Path, tmp_path: Path):
+        found = self.upcoming(shim_dir, tmp_path, *siblings(501), *siblings(*range(502, 509), status="deferred"))
+        assert found == {"items": [{"id": "agents-config-9k9.501", "title": "Part 501"}]}
+
+    def test_up_to_five_open_siblings_are_all_named_and_a_closed_one_is_not(self, shim_dir: Path, tmp_path: Path):
+        found = self.upcoming(shim_dir, tmp_path, *siblings(501, 502, 503, 504, 505), *siblings(500, status="closed"))
+        assert found == {"items": [{"id": f"agents-config-9k9.{n}", "title": f"Part {n}"} for n in range(501, 506)]}
+
+    def test_past_five_the_rest_are_counted_and_the_items_this_one_blocks_come_first(
+        self, shim_dir: Path, tmp_path: Path
+    ):
+        family = siblings(501, 502, 503, 504, 505, 506, 507, 510)
+        done = siblings(499, status="closed")
+        blocked = [*done, family[7], family[5]]
+        found = self.upcoming(shim_dir, tmp_path, *family, *done, blocked=blocked)
+        assert [entry["title"] for entry in found["items"]] == ["Part 506", "Part 510", "Part 501", "Part 502", "Part 503"]
+        assert found["more"] == 3
 
 
 # Two open pull requests beside the record's own. The first changes a path the record's own changes.
@@ -663,7 +733,7 @@ class TestCrX8Concurrent:
         self, shim_dir: Path, tmp_path: Path
     ):
         # A pull request that opens while the pages are read pushes the last entry of one page onto the next.
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         files = {NUMBER: OWN_PATHS, 850: SHARED, 851: APART}
         shim(shim_dir, tmp_path, "gh", github([[ELSEWHERE, OTHER], [OTHER]], [ROUTING], files))
         record = filled("context", written(tmp_path, example()))
@@ -690,7 +760,7 @@ class TestCrX8Concurrent:
     def test_a_record_with_no_pull_request_number_gets_no_concurrent_entry_and_a_heads_up_row_saying_so(
         self, shim_dir: Path, tmp_path: Path
     ):
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         shim(shim_dir, tmp_path, "gh", github([[SHARING, OTHER]], [ROUTING]))
         path = written(tmp_path, example(number=None))
         record = filled("context", path)
@@ -818,13 +888,16 @@ class TestCrX7NothingAround:
         assert fits["scope"] == [{"slice": WORK_ITEM, "covers": THIS["title"], "status": "this PR"}]
         assert (fits["builds_on"], fits["concurrent"]) == ([], [])
         assert_passes_lint(path)
+        assert "upcoming" in fits and fits["upcoming"] == {"items": []}
         assert calls(tmp_path, "work") == [
-            f"--format json show {WORK_ITEM}", f"--format json list --parent {WORK_ITEM}"
+            f"--format json show {WORK_ITEM}", f"--format json list --parent {WORK_ITEM}",
+            f"--format json dep list {WORK_ITEM}",
         ]
 
     def test_a_work_item_directly_under_the_root_is_its_own_owning_item(self, shim_dir: Path, tmp_path: Path):
         # Its parent is the root of the whole tree. A scope table of the root's
-        # children would list every piece of work in the project.
+        # children would list every piece of work in the project. The short
+        # list of upcoming work reads them, because they are its siblings.
         under_root = THIS | {"parent": MILESTONE["id"]}
         stranger = item("agents-config-9k9.12", "Something else under the milestone", MILESTONE["id"])
         shim(shim_dir, tmp_path, "work", tracker(MILESTONE, stranger, under_root))
@@ -834,7 +907,7 @@ class TestCrX7NothingAround:
         assert [entry["id"] for entry in fits["ancestry"]] == [MILESTONE["id"], WORK_ITEM]
         assert fits["scope"] == [{"slice": WORK_ITEM, "covers": THIS["title"], "status": "this PR"}]
         assert_passes_lint(path)
-        assert f"--format json list --parent {MILESTONE['id']}" not in calls(tmp_path, "work")
+        assert fits["upcoming"] == {"items": [{"id": stranger["id"], "title": stranger["title"]}]}
 
     def test_an_item_that_is_its_own_owning_item_shows_its_own_children(self, shim_dir: Path, tmp_path: Path):
         under_root = THIS | {"parent": MILESTONE["id"]}
@@ -902,7 +975,9 @@ def discovering(rows: list[Any]) -> dict[str, Any]:
 
 
 # The tracker's answers about the whole family and the two items found from the work item.
-FAMILY_WITH_FOUND = tracker(*FAMILY, *FOUND, discovered={WORK_ITEM: [entry["id"] for entry in FOUND]})
+FAMILY_WITH_FOUND = tracker(
+    *FAMILY, *FOUND, discovered={WORK_ITEM: [entry["id"] for entry in FOUND]}, blocking=[DONE]
+)
 
 
 def found_from(*found: dict[str, Any]) -> dict[str, Any]:
@@ -1093,6 +1168,8 @@ CONTEXT_CALLS = {
         "--format json show agents-config-9k9.77",
         "--format json show agents-config-9k9",
         "--format json list --parent agents-config-9k9.77",
+        "--format json dep list agents-config-9k9.408",
+        "--format json show agents-config-9k9.401",
     ],
     "gh": [
         OPEN_PULLS + "1",
@@ -1106,7 +1183,7 @@ CONTEXT_CALLS = {
 
 def family_shims(shim_dir: Path, tmp_path: Path, **failing: int) -> None:
     """Shim both executables over the family, and make the one named in ``failing`` fail the call it numbers."""
-    shim(shim_dir, tmp_path, "work", tracker(*FAMILY), failing.get("work"))
+    shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]), failing.get("work"))
     shim(shim_dir, tmp_path, "gh", github([[OTHER]], [ROUTING], {NUMBER: OWN_PATHS, 850: OWN_PATHS}), failing.get("gh"))
 
 
@@ -1173,7 +1250,7 @@ class TestCrX4Failure:
         self, shim_dir: Path, tmp_path: Path
     ):
         # A field the tracker cannot answer is absent from the item and named in a list beside it.
-        answers = tracker(*FAMILY)
+        answers = tracker(*FAMILY, blocking=[DONE])
         unanswered = answers[f"--format json show {EPIC['id']}"]["stdout"]["data"]["items"][0]
         del unanswered["parent"]
         unanswered["unknown_relations"] = ["parent"]
@@ -1195,7 +1272,7 @@ class TestCrX4Failure:
     def test_cr_x4_an_answer_that_is_not_what_was_asked_for_fails_naming_the_call(
         self, printed: str, shim_dir: Path, tmp_path: Path
     ):
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         shim(shim_dir, tmp_path, "gh", {OPEN_PULLS + "1": {"stdout": printed}})
         proc = unchanged_by("context", written(tmp_path, copy.deepcopy(EXAMPLE)))
         assert f"`gh {OPEN_PULLS}1`" in proc.stderr
@@ -1286,12 +1363,25 @@ class TestFilledRecord:
         )
         assert proc.returncode == 0, proc.stderr
         fits = proc.stdout[proc.stdout.index("## Where this fits"):proc.stdout.index("## Risk")]
-        assert fits.splitlines()[1:6] == [
-            "agents-config-9k9  Harness rework (milestone)",
-            "agents-config-9k9.77  Every review seat is pinned as data (epic)",
-            "agents-config-9k9.408  Pin effort and tools per reviewer slot (feature)",
-            f"    this PR: {EXAMPLE['work_item']['slice']}",
-            f"Builds on: #803 ({ROUTING['title']}). Concurrent: #850 ({OTHER['title']}).",
+        assert fits.splitlines()[1:19] == [
+            "```text",
+            "Harness rework (9k9, milestone)",
+            "└─ Every review seat is pinned as data (9k9.77, epic)",
+            f"   ├─ ▶ THIS PR: {EXAMPLE['work_item']['slice']}",
+            "   │    Pin effort and tools per reviewer slot (9k9.408, feature)",
+            "   └─ Up next",
+            f"      ├─ {IN_FLIGHT['title']} ({IN_FLIGHT['id'].removeprefix('agents-config-')})",
+            f"      ├─ {WAITING['title']} ({WAITING['id'].removeprefix('agents-config-')})",
+            f"      └─ {FOUND[0]['title']} ({FOUND[0]['id'].removeprefix('agents-config-')})",
+            "```",
+            "",
+            "Builds on:",
+            f"- #803 ({ROUTING['title']})",
+            "",
+            "Concurrent:",
+            f"- #850 ({OTHER['title']})",
+            "",
+            "<details><summary>Scope of the owning item</summary>",
         ]
         rows = [line for line in fits.splitlines() if line.startswith("| agents-config-")]
         assert rows[:4] == [
@@ -1314,7 +1404,8 @@ class TestFilledRecord:
             [sys.executable, str(SCRIPT), "render", "body", str(path)], capture_output=True, text=True, check=False
         )
         assert proc.returncode == 0, proc.stderr
-        assert "Builds on: none. Concurrent: none.\n" in proc.stdout
+        assert "\nBuilds on:\n- none\n\nConcurrent:\n- none\n\n<details>" in proc.stdout
+        assert "Up next" not in proc.stdout
         assert f"| {WORK_ITEM} | {THIS['title']} | this PR |\n" in proc.stdout
 
     def test_a_record_that_both_generators_filled_passes_lint_with_its_stamps(self, shim_dir: Path, tmp_path: Path):
@@ -1452,7 +1543,9 @@ class TestGeneratedTextIsInert:
         epic = EPIC | {"title": FOLDED}
         done = DONE | {"title": NOTED}
         found = FOUND[0] | {"title": FENCED, "description": triaged("out-of-scope", NOTED)}
-        answers = tracker(MILESTONE, epic, done, THIS | {"title": FOLDED}, found, discovered={WORK_ITEM: [found["id"]]})
+        answers = tracker(
+            MILESTONE, epic, done, THIS | {"title": FOLDED}, found, discovered={WORK_ITEM: [found["id"]]}, blocking=[done]
+        )
         routing = viewed(803, NOTED)
         sharing = pull(850, f"{FOLDED} [9k9.418]")
         shim(shim_dir, tmp_path, "work", answers)
@@ -1507,7 +1600,7 @@ class TestGeneratedTextIsInert:
         self, shim_dir: Path, tmp_path: Path
     ):
         naming = pull(850, f"{FOLDED} [9k9.409]")
-        shim(shim_dir, tmp_path, "work", tracker(*FAMILY))
+        shim(shim_dir, tmp_path, "work", tracker(*FAMILY, blocking=[DONE]))
         shim(shim_dir, tmp_path, "gh", github([[naming]], [ROUTING], {NUMBER: OWN_PATHS, 850: APART}))
         record = filled("context", written(tmp_path, example()))
         assert scope_of(record)[2] == {
@@ -1527,7 +1620,7 @@ class TestGeneratedTextIsInert:
             [sys.executable, str(SCRIPT), "render", "body", str(path)], capture_output=True, text=True, check=False
         )
         assert proc.returncode == 0, proc.stderr
-        assert "agents-config-9k9.77  Fold the scope table in `<details>` on a long item (epic)" in proc.stdout
+        assert "└─ Fold the scope table in `<details>` on a long item (9k9.77, epic)" in proc.stdout
         filed = "| agents-config-9k9.470 | filed | ```` ```json ```` | Carry the `<!-- prgroom -->` block over |"
         assert filed in proc.stdout
 
@@ -1552,7 +1645,7 @@ class TestLineBreaksInCopiedText:
 
         family = [entry | {"title": broken(entry["title"])} for entry in (EPIC, DONE, THIS, IN_FLIGHT, WAITING)]
         found = FOUND[0] | {"title": broken(FOUND[0]["title"])}
-        answers = tracker(MILESTONE, *family, found, discovered={WORK_ITEM: [found["id"]]})
+        answers = tracker(MILESTONE, *family, found, discovered={WORK_ITEM: [found["id"]]}, blocking=[family[1]])
         routing = ROUTING | {"title": broken(ROUTING["title"])}
         other = pull(850, broken(OTHER["title"]))
         shim(shim_dir, tmp_path, "work", answers)
@@ -1589,12 +1682,25 @@ class TestLineBreaksInCopiedText:
         body = rendered(self.fill_from_broken_titles(ending, shim_dir, tmp_path))
         fits = body[body.index("## Where this fits"):body.index("## Risk")].splitlines()
         # On a line of its own a break reads as a space, and in a table cell it reads as a break tag.
-        assert fits[1:6] == [
-            "agents-config-9k9  Harness rework (milestone)",
-            "agents-config-9k9.77  Every review seat is pinned as data (epic)",
-            "agents-config-9k9.408  Pin effort and tools per reviewer slot (feature)",
-            f"    this PR: {EXAMPLE['work_item']['slice']}",
-            f"Builds on: #803 ({ROUTING['title']}). Concurrent: #850 ({OTHER['title']}).",
+        assert fits[1:19] == [
+            "```text",
+            "Harness rework (9k9, milestone)",
+            "└─ Every review seat is pinned as data (9k9.77, epic)",
+            f"   ├─ ▶ THIS PR: {EXAMPLE['work_item']['slice']}",
+            "   │    Pin effort and tools per reviewer slot (9k9.408, feature)",
+            "   └─ Up next",
+            f"      ├─ {IN_FLIGHT['title']} ({IN_FLIGHT['id'].removeprefix('agents-config-')})",
+            f"      ├─ {WAITING['title']} ({WAITING['id'].removeprefix('agents-config-')})",
+            f"      └─ {FOUND[0]['title']} ({FOUND[0]['id'].removeprefix('agents-config-')})",
+            "```",
+            "",
+            "Builds on:",
+            f"- #803 ({ROUTING['title']})",
+            "",
+            "Concurrent:",
+            f"- #850 ({OTHER['title']})",
+            "",
+            "<details><summary>Scope of the owning item</summary>",
         ]
         rows = [line for line in fits if line.startswith("| agents-config-")]
         assert rows == [
@@ -1723,12 +1829,15 @@ class TestRecordedAnswers:
         assert fits["scope"][0]["pr"] == 860
         assert fits["scope"][2]["covers"] == fits["ancestry"][3]["title"]
         assert (fits["builds_on"], fits["concurrent"]) == ([], [])
+        assert [entry["id"].rsplit(".", 1)[1] for entry in fits["upcoming"]["items"]] == ["1", "2", "4", "5", "6"]
+        assert fits["upcoming"]["more"] == 1
         assert calls(tmp_path, "work") == [
             "--format json show agents-config-9k9.484.2.3",
             "--format json show agents-config-9k9.484.2",
             "--format json show agents-config-9k9.484",
             "--format json show agents-config-9k9",
             "--format json list --parent agents-config-9k9.484.2",
+            "--format json dep list agents-config-9k9.484.2.3",
         ]
         assert calls(tmp_path, "gh") == [OPEN_PULLS + "1", OPEN_PULLS + "2"]
 
@@ -1817,6 +1926,7 @@ class TestCrC8ReadsOnly:
 SHOW_THIS = f"--format json show {WORK_ITEM}"
 LIST_EPIC = f"--format json list --parent {EPIC['id']}"
 EDGES_OF_THIS = f"--format json dep list {WORK_ITEM}"
+SHOW_DONE = f"--format json show {DONE['id']}"
 SHOW_FOUND = "--format json show agents-config-9k9.470 agents-config-9k9.471"
 VIEW_ROUTING = "pr view 803 --json number,state,title"
 STRANGER = "agents-config-9k9.999"
@@ -1861,9 +1971,18 @@ MISSHAPEN: dict[tuple[str, str, str], dict[str, Any]] = {
         "a child with no id": changed(lambda answer: items_of(answer)[0].pop("id")),
         "a child with no status": changed(lambda answer: items_of(answer)[0].pop("status")),
         "a child whose title is no text": changed(lambda answer: items_of(answer)[0].update(title=5)),
-        "a child whose notes are no text": changed(lambda answer: items_of(answer)[0].update(notes=5)),
         "a child of another item": changed(lambda answer: items_of(answer)[0].update(parent=MILESTONE["id"])),
         "one child twice": changed(lambda answer: items_of(answer).append(items_of(answer)[0])),
+    },
+    ("context", "work", EDGES_OF_THIS): {
+        "no list of the items that block it": changed(lambda answer: answer["data"].pop("depends_on")),
+        "no list of the items it blocks": changed(lambda answer: answer["data"].pop("dependents")),
+        "an edge with no type": changed(lambda answer: answer["data"].update(depends_on=[{"id": DONE["id"]}])),
+    },
+    ("context", "work", SHOW_DONE): {
+        "an item that was not asked for": changed(lambda answer: items_of(answer)[0].update(id=STRANGER)),
+        "no status": changed(lambda answer: items_of(answer)[0].pop("status")),
+        "notes that are no text": changed(lambda answer: items_of(answer)[0].update(notes=5)),
     },
     ("context", "gh", OPEN_PULLS + "1"): {
         "an entry that is empty": lambda answer: [{}],
@@ -1871,6 +1990,8 @@ MISSHAPEN: dict[tuple[str, str, str], dict[str, Any]] = {
         "an entry with no title": lambda answer: [{"number": 850}],
         "a number that is text": lambda answer: [answer[0] | {"number": "850"}],
         "a title that is no text": lambda answer: [answer[0] | {"title": None}],
+        "an entry with no base branch": lambda answer: [{k: v for k, v in answer[0].items() if k != "base"}],
+        "a head branch with no label": lambda answer: [answer[0] | {"head": {}}],
     },
     ("context", "gh", WHICH_REPOSITORY): {
         "an empty object": lambda answer: {},
@@ -1918,13 +2039,12 @@ MISSHAPEN_CASES = [(*site, fault) for site, faults in MISSHAPEN.items() for faul
 class TestAnswerShape:
     """An answer that lacks the shape its call's answer has fails the run, names the call and writes nothing."""
 
-    def spoiled(self, name: str, call: str, fault: str) -> dict[str, dict[str, Any]]:
+    def spoiled(self, generator: str, name: str, call: str, fault: str) -> dict[str, dict[str, Any]]:
         """Return both executables' answers over the family, with the answer to ``call`` spoiled by ``fault``."""
         answers = {
             "work": copy.deepcopy(FAMILY_WITH_FOUND),
             "gh": copy.deepcopy(github([[OTHER]], [ROUTING], {NUMBER: OWN_PATHS, 850: OWN_PATHS})),
         }
-        generator = next(site[0] for site in MISSHAPEN if site[1:] == (name, call))
         answers[name][call] = {"stdout": MISSHAPEN[generator, name, call][fault](answers[name][call]["stdout"])}
         return answers
 
@@ -1932,7 +2052,7 @@ class TestAnswerShape:
     def test_an_answer_of_the_wrong_shape_fails_the_run_naming_its_call_and_leaves_the_record(
         self, generator: str, name: str, call: str, fault: str, shim_dir: Path, tmp_path: Path
     ):
-        answers = self.spoiled(name, call, fault)
+        answers = self.spoiled(generator, name, call, fault)
         shim(shim_dir, tmp_path, "work", answers["work"])
         shim(shim_dir, tmp_path, "gh", answers["gh"])
         # The record already holds both generated parts, so an answer read as empty would take rows away.

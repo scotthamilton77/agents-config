@@ -7,7 +7,7 @@ The record is one JSON document. The schema beside this file gives every field's
 | `pr` | number, title, commit type, component, head commit | the author; the number once the pull request is open | the title's wording |
 | `work_item` | the tracker's full id, a gloss, and which slice of its parent item this pull request is | the author | the gloss |
 | `summary`, `heads_up` | the opening of the pull request body and its caveats | the author | yes |
-| `where_this_fits` | ancestry, the merged pull requests this one builds on, the open ones it runs beside, and the parent item's scope table | generated from the tracker and from GitHub | no |
+| `where_this_fits` | ancestry, up to five upcoming sibling items and a count of the rest, the pull requests this one directly builds on, the open ones it runs beside, and the parent item's scope table | generated from the tracker and from GitHub | no |
 | `risk`, `blast_radius` | the risk rows, a flag saying whether the change reaches outside its package, two Mermaid sources, and on a spec pull request the items the spec mints | the author | the risk rows' cells |
 | `changes`, `design_notes` | the changes by topic, and the reasoning behind them | the author | yes |
 | `discovered` | filed, not-filed and in-flight rows | generated from the tracker for filed rows; the author for the rest | the reason of a not-filed or in-flight row |

@@ -255,7 +255,10 @@ def answers_for(
         SHOW: {"data": {"items": [item]}},
         CHILDREN: {"data": {"items": []}},
         EDGES: {"data": {"depends_on": [], "dependents": []}},
-        OPEN_PULLS + "1": [{"number": NUMBER, "title": EXAMPLE["pr"]["title"]}],
+        OPEN_PULLS + "1": [{
+            "number": NUMBER, "title": EXAMPLE["pr"]["title"],
+            "head": {"label": "example:a-branch"}, "base": {"label": f"example:{BASE}"},
+        }],
         OPEN_PULLS + "2": [],
         REVIEWS: reviews or [],
         REVIEWS.replace("&page=1", "&page=2"): [],
