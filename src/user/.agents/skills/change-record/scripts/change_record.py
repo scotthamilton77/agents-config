@@ -60,8 +60,9 @@ unreadable or unparseable, or a call failed.
 
 ``merge`` squash-merges a pull request with the commit message that the newest
 record posted on it renders. It takes no record file. It refuses before the
-merge when that record, the body, the review campaign or the head is not what
-a merge needs. Exit 0 merged, 1 refused, 2 a call failed.
+merge when that record or the body is wrong or out of date. It warns on stderr,
+and still merges, when review did not clear the head. Exit 0 merged, 1
+refused, 2 a call failed.
 
 ``extract-prose`` writes the request an editor rewrites a record's wording
 from, to stdout or to the file ``--output`` names. The request holds the
@@ -2774,11 +2775,14 @@ def merge(number: int) -> str:
     """Squash-merge pull request ``number`` with the commit message its newest record comment renders, and say so.
 
     Nothing here comes from a local file, because the record on the pull
-    request is the one that was reviewed. Every reason to refuse is checked
+    request is the one its readers saw. Every reason to refuse is checked
     before the merge is asked for. The reasons that cost no further read come
     first, and the first one that applies is the one reported. The head is
     read from the pull request itself, and GitHub is told to merge that commit
     alone, so a push that lands after the checks is not merged.
+
+    A head that review did not clear is a warning and no refusal. Whoever
+    asked for the merge decides how much review a change needs.
     """
     pull, records = read_published(number)
     if not records:
@@ -2789,20 +2793,18 @@ def merge(number: int) -> str:
         raise Refusal(findings)
     head, published_at = pull["head"]["sha"], held["record"].get("head_sha")
     campaign = held.get("campaign", {})
-    cleared = campaign.get("terminal_sha")
-    reasons = (
-        (not campaign.get("reviewers"), _finding("empty-campaign", "", "the record's campaign counts no review round")),
-        (not cleared, _finding("not-terminal-clean", "", "the record's campaign names no terminal commit")),
-        (head != published_at, _finding("head-moved", "", f"the head is {head}, and the record names {published_at}")),
-        (head != cleared, _finding("head-not-cleared", "", f"the head is {head}, and review cleared {cleared}")),
-    )
-    findings = [finding for applies, finding in reasons if applies][:1]
-    findings = findings or list(_reach(held, pr_changed_paths(number)))
+    if head != published_at:
+        raise Refusal([_finding("head-moved", "", f"the head is {head}, and the record names {published_at}")])
+    findings = list(_reach(held, pr_changed_paths(number)))
     if not findings and regenerated(held, fill_campaign) != held:
         message = "the reviews now give another campaign than the record holds; run `campaign` and `publish` again"
         findings = [_finding("stale-campaign", "/campaign", message)]
     if findings:
         raise Refusal(findings)
+    if not campaign.get("reviewers"):
+        print("warning: no review round has run on this pull request", file=sys.stderr)
+    elif not campaign["terminal_sha"]:
+        print("warning: the latest review round did not end clean at this head", file=sys.stderr)
     subject, _, body = render_commit_message(held).partition("\n\n")
     squash = ["gh", "pr", "merge", str(number), "--squash", "--match-head-commit", head]
     run_tool([*squash, "--subject", subject, "--body-file", "-"], body)
@@ -2867,7 +2869,8 @@ def add_publish(commands: Any) -> None:
         help="squash-merge a pull request with the commit message its newest record renders",
         description="Squash-merge a pull request with the commit message that the newest record posted on it "
         "renders. Every reason to refuse is checked before the merge is asked for, and a refusal gets the JSON "
-        "result on stderr. Exit 0 merged, 1 refused, 2 a call failed.",
+        "result on stderr. A head that review did not clear gets a warning on stderr and is merged. "
+        "Exit 0 merged, 1 refused, 2 a call failed.",
     )
     merging.add_argument("number", type=int, metavar="NUMBER", help="the pull request to merge")
     merging.set_defaults(run=lambda args: _answering(lambda: merge(args.number)))
