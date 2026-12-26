@@ -44,8 +44,9 @@ a question. Ask if several fit and the user hasn't specified whom to ask.
 
 ## See what is happening
 
-- `list` shows each advisor, whether a consultation is running (`busy`), and
-  when and by which session it was last asked.
+- `list` shows each advisor, whether it is working (`busy`), and when and by
+  which session it was last asked. An attached advisor is also busy while its
+  conversation is working on anything else.
 - `log NAME` prints its questions and replies, oldest first. `--last 3` keeps
   the latest three. It shows the asker as the message states it, so anyone who
   can type into an attached conversation can imitate one.
@@ -58,7 +59,8 @@ a question. Ask if several fit and the user hasn't specified whom to ask.
 ## Review how advisors are used
 
 When the user asks, run `list`, then `log` for each advisor, and judge the
-questions against its role:
+questions against its role. An attached advisor's log needs the local Codex
+daemon running, so name any advisor you could not read:
 
 - Was it asked about what it was built for, at the moments the role names?
   Which of those decisions never reached it?
