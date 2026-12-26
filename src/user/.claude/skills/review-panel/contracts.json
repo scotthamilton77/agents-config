@@ -6,6 +6,11 @@
           "lens": "correctness",
           "mandate": "Judge whether the changed code does what the acceptance criteria require on every path it can be reached through, including error and boundary paths. A finding names the input or path and the wrong outcome it produces there.",
           "acs_hint": "criteria describing the behaviour of the changed code paths",
+          "severity_examples": {
+            "breaks": "an empty list reaches `max()` and the call raises",
+            "misleads": "a function returns seconds under a name that says milliseconds, and its one caller converts correctly today",
+            "polish": "an error message names the wrong argument"
+          },
           "tier": "frontier",
           "transport": "codex"
         },
@@ -13,6 +18,11 @@
           "lens": "security",
           "mandate": "Judge whether this change can be made to act against the interests of the system that runs it, and say how an attacker gets there. A hardening suggestion with no attack path is not a finding.",
           "acs_hint": "criteria describing trust boundaries, inputs, and permissions",
+          "severity_examples": {
+            "breaks": "an unauthenticated request reaches the delete handler",
+            "misleads": "a helper named `sanitize` escapes quotes only, so its next caller will trust it with shell input",
+            "polish": "a log line calls an API key a password"
+          },
           "tier": "frontier",
           "re_review_tier": "mid",
           "transport": "openrouter"
@@ -21,6 +31,11 @@
           "lens": "test-adequacy",
           "mandate": "Judge whether the tests shipped with this change would fail if the required behaviour were broken — including the negative, edge, and resiliency cases the criteria enumerate — and whether each test is of the appropriate kind for what it pins. A finding names the failure the missing or inadequate test would have let through; a test that could be added but pins no enumerated behaviour is not a finding.",
           "acs_hint": "criteria that a test is expected to pin, including enumerated failure modes",
+          "severity_examples": {
+            "breaks": "a test asserts on its own mock's return value, so it passes with the behaviour deleted",
+            "misleads": "a test named for the empty-input case feeds it one item",
+            "polish": "an assertion message names the wrong field"
+          },
           "tier": "mid",
           "transport": "codex"
         },
@@ -28,6 +43,11 @@
           "lens": "simplification-efficiency",
           "mandate": "Judge whether the changed code is more complicated, or more costly to run, than the acceptance criteria require. A finding names the requirement the extra structure or cost serves no part of; a stylistic preference is not a finding.",
           "acs_hint": "criteria bounding the scope and cost of the change",
+          "severity_examples": {
+            "breaks": "the loop re-reads the file for every row, so the input size the criteria name does not finish",
+            "misleads": "a flag is accepted and read nowhere, so a caller believes it changes something",
+            "polish": "a three-line helper has one call site"
+          },
           "tier": "mid",
           "transport": "codex"
         },
@@ -35,6 +55,11 @@
           "lens": "documentation-quality",
           "mandate": "Judge whether the change's comments and documentation are right-sized: nothing over-documented, no identifiers a reader has no context for, and no narrated history that belongs in the commit log. A refuted alternative stated in the present tense — the plausible wrong design and what breaks under it — is current rationale and stays, so a finding names the episode, not the reason. This lens owns embedded-prose rot — narration, drift, history stated as episode. A finding names the misreading the comment causes; a contradiction with current behaviour or a current decision qualifies without an observed victim. A merely brief comment is not a finding.",
           "acs_hint": "criteria describing what the change must explain and to whom",
+          "severity_examples": {
+            "breaks": "a docstring tells the caller to pass a path, and the function takes an open handle",
+            "misleads": "a comment explains a branch by an incident the reader was not present for",
+            "polish": "a docstring repeats the function's name as its first sentence"
+          },
           "tier": "mid",
           "transport": "codex"
         }
@@ -46,6 +71,11 @@
           "lens": "interface-quality",
           "mandate": "Judge whether the declared interfaces are the right decisions: each signature, data shape, and contract judged as the commitment it pins — what it hides, what it exposes, what every implementation must honor. A finding names the declaration and the obligation it wrongly commits or fails to pin; a preference among equally sound shapes is not a finding.",
           "acs_hint": "criteria describing the decisions the interfaces must pin",
+          "severity_examples": {
+            "breaks": "a signature returns a bare list where the criteria need \"none found\" told apart from \"not searched\"",
+            "misleads": "`limit` counts bytes in one function and rows in its sibling",
+            "polish": "two sibling signatures order the same parameters differently"
+          },
           "tier": "frontier",
           "transport": "codex"
         },
@@ -53,6 +83,11 @@
           "lens": "contract-only-boundary",
           "mandate": "Judge whether the artifact stays specification: signatures, data shapes, and deliberately failing tests, never implementation. A body, hardening, or optimization in the artifact promotes a consequence into a decision before the evidence for it exists. A finding names the code that exceeds the contract and the premature decision it embeds; a stub returning a constant to satisfy a type checker is not a finding.",
           "acs_hint": "criteria bounding the artifact to declared contracts",
+          "severity_examples": {
+            "breaks": "a stub carries the retry loop, so its failing test passes before anything is implemented",
+            "misleads": "a stub returns a realistic constant that reads as the decided default",
+            "polish": "a stub's comment restates its signature"
+          },
           "tier": "mid",
           "transport": "openrouter"
         },
@@ -60,6 +95,11 @@
           "lens": "pinning-adequacy",
           "mandate": "Judge whether the artifact's deliberately failing tests pin the decisions the criteria enumerate — each enumerated behaviour has a red test that turns green only when the behaviour is honored. A finding names the enumerated decision no failing test pins; a test that could be added but pins no enumerated decision is not a finding.",
           "acs_hint": "the criteria whose decisions the failing tests must pin",
+          "severity_examples": {
+            "breaks": "the criteria enumerate a timeout decision and no failing test pins it",
+            "misleads": "a test named for the timeout decision fails on an unrelated import error",
+            "polish": "two failing tests pin one decision with the same input"
+          },
           "tier": "mid",
           "transport": "codex"
         }
@@ -71,6 +111,11 @@
           "lens": "internal-consistency-decidability",
           "mandate": "Judge whether the document contradicts itself, and whether every statement it makes could be settled by an observation. Read the whole document: a change in one section can break a claim in another. A finding names the two statements that conflict, or the one statement no observation could settle.",
           "acs_hint": "criteria the document's own rules and definitions must satisfy",
+          "severity_examples": {
+            "breaks": "one section says the job retries three times and a criterion says it never retries",
+            "misleads": "a rule is stated once with its exception and once without",
+            "polish": "a cited section number is stale and the heading it means is still unambiguous"
+          },
           "tier": "frontier",
           "transport": "codex"
         },
@@ -78,6 +123,11 @@
           "lens": "ac-testability",
           "mandate": "Judge whether each acceptance criterion the reviewed artifact states can be converted into one or more tests that fail before the work and pass after it. Your subject is the reviewed artifact's own acceptance criteria, read from the change; the round's criteria in the fenced section below are the standard you judge against and never your subject, and a finding names the artifact's criterion by its own ID. Name the failing test that is impossible to write.",
           "acs_hint": "the round's criteria as the standard; the subject is the reviewed artifact's own criteria, judged as testable claims",
+          "severity_examples": {
+            "breaks": "a criterion says large inputs are handled well, and no test can fail on it",
+            "misleads": "a criterion's boundary reads two ways, so two honest tests disagree at the limit",
+            "polish": "a criterion states its check twice in different words"
+          },
           "tier": "frontier",
           "re_review_tier": "mid",
           "transport": "openrouter"
@@ -86,6 +136,11 @@
           "lens": "completeness-vs-scope",
           "mandate": "Judge whether the document's declared scope and its content agree in both directions: nothing implied but never specified, nothing specified that the scope excludes. A finding names the implied-but-unspecified obligation, or the specified item the declared scope excludes.",
           "acs_hint": "criteria describing what the document must and must not cover",
+          "severity_examples": {
+            "breaks": "the scope promises a migration path and nothing specifies one",
+            "misleads": "the scope names a consumer the body never mentions again",
+            "polish": "the scope list and the section order differ in sequence only"
+          },
           "tier": "frontier",
           "transport": "codex"
         },
@@ -93,6 +148,11 @@
           "lens": "architectural-fit",
           "mandate": "Judge whether the proposed design holds together on its own terms and sits coherently in the architecture of the project and module around it. Read the surrounding structure, not only the document. A finding names the structure in the surrounding system that the design contradicts or duplicates.",
           "acs_hint": "criteria describing the design's obligations to the surrounding system",
+          "severity_examples": {
+            "breaks": "the design writes a file another component owns and overwrites on every run",
+            "misleads": "the design names its new module after an existing one with a different job",
+            "polish": "a diagram labels a component differently from the surrounding documents"
+          },
           "tier": "frontier",
           "re_review_tier": "mid",
           "transport": "codex"
@@ -101,6 +161,11 @@
           "lens": "clarity-standalone-concision",
           "mandate": "Judge whether a competent reader outside this effort could act on the text without asking a question, and whether it says so in as few words as the content allows. A finding names the question an outside reader cannot answer from the text, or the passage whose words outnumber their content; a rewording that answers no such question is not a finding.",
           "acs_hint": "criteria describing how the text must read to an outside reader",
+          "severity_examples": {
+            "breaks": "a step says to run the usual gate, and an outside reader cannot tell which command that is",
+            "misleads": "an identifier is used before its definition, and its plain reading is wrong",
+            "polish": "a paragraph states one rule three times"
+          },
           "tier": "mid",
           "transport": "codex"
         }
@@ -112,6 +177,11 @@
           "lens": "internal-consistency",
           "mandate": "Judge whether the document contradicts itself: claims restated differently in two places, a term carrying two meanings, rules whose outcomes conflict. A finding names the two places that conflict.",
           "acs_hint": "criteria the document's own claims must satisfy",
+          "severity_examples": {
+            "breaks": "one section tells the agent to stage by path and another tells it to stage everything",
+            "misleads": "a term means the branch in one section and the pull request in another",
+            "polish": "a list is numbered in one place and bulleted where it is restated"
+          },
           "tier": "frontier",
           "transport": "codex"
         },
@@ -119,6 +189,11 @@
           "lens": "global-consistency",
           "mandate": "Judge whether the document fits the bigger picture: read the surrounding project material and report where the text contradicts, duplicates, or silently diverges from it. A finding names the surrounding material contradicted, duplicated, or silently diverged from.",
           "acs_hint": "criteria describing the document's obligations to its surroundings",
+          "severity_examples": {
+            "breaks": "the document tells the agent to run a command the project's own instructions forbid",
+            "misleads": "the document restates another file's rule with one condition missing",
+            "polish": "the document capitalises a project term differently from the glossary"
+          },
           "tier": "frontier",
           "re_review_tier": "mid",
           "transport": "openrouter"
@@ -127,6 +202,11 @@
           "lens": "standalone-read",
           "mandate": "Judge whether the text is usable on its own where it is deployed. References to other documents are fine, and an explainer or key section legitimises the identifiers it defines; undefined jargon and cross-references that resolve to nothing are not. Narrated history fails the same test: the reader cannot resolve an episode they were not present for, so it belongs in the commit log. A refuted alternative the document states in the present tense — the plausible wrong design and what breaks under it — is current rationale and stays, so a finding names the episode, not the reason. A finding names the identifier, reference, or episode the deployed reader cannot resolve.",
           "acs_hint": "criteria describing what the deployed text must convey on its own",
+          "severity_examples": {
+            "breaks": "an instruction cites a path that does not exist where the text is deployed",
+            "misleads": "a rule is justified by an incident the deployed reader was not present for",
+            "polish": "an abbreviation is expanded on its second use"
+          },
           "tier": "mid",
           "transport": "codex"
         }

@@ -77,8 +77,8 @@ An entry carries `round`, the finding `id`, a `disposition`, and where required 
 `transferred`.
 
 `evidence` is required and non-blank for `rebutted`, and for `fixed` when `artifact_class` is
-`typed-code`, where it names the test and the fails-without/passes-with observation, or the entry
-carries `artifact`, the Markdown file the finding itself names, when the fix is prose. Other
+`typed-code`, where it names the test and the fails-without/passes-with observation, or a prose
+fix carries `artifact`, the Markdown file the finding's location, claim or evidence names. Other
 classes leave it optional on `fixed`.
 
 `transferred` moves a pre-existing, non-blocking defect out of the campaign, and requires both

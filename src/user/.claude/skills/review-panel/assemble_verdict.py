@@ -12,7 +12,8 @@ Usage: uv run assemble_verdict.py --round-dir <dir> --report <lens>=<path> ...
 The round directory is the one the prompts were emitted into: it holds the round
 metadata the emitter wrote and the attempt ledger the dispatch gate appended to.
 Coverage is fail-closed in both directions — every staffed lens reports exactly
-once, and nothing else reports at all.
+once, and nothing else reports at all. A round in which any lens raised a finding
+needs --repo-root, because each finding's provenance is read from the repository.
 
 Stdout is JSON. Exit 0 on assembly, 2 on refusal. Output is deterministic.
 """
@@ -22,10 +23,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 HERE = Path(__file__).resolve().parent
 
@@ -52,6 +55,17 @@ LEDGER_ONLY_FIELDS = ("lens",)
 # suppresses when it matches a settled item, and stays live when it matches none.
 TOKEN = re.compile(r"\S+")
 QUALIFIED = re.compile(r"[^\s.]+\.r\d+\.\S+")
+
+SEVERITIES = ("breaks", "misleads", "polish")
+
+# What a lens writes that the envelope keeps as written. The envelope's finding is a closed
+# shape, so one key a lens volunteers beyond it would refuse the whole round.
+LENS_FIELDS = ("id", "type", "ac", "claim", "evidence", "severity")
+
+# The end of a place cited as `path:line`. The path before it is matched against the files
+# the head holds, because a file name may hold spaces and prose gives it no other boundary.
+CITED_LINE = re.compile(r":([1-9][0-9]*)")
+PATH_CHARACTER = re.compile(r"[\w./-]")
 
 COPIED_FROM_ROUND = (
     "artifact_class", "round", "base_sha", "head_sha", "claim_id",
@@ -348,6 +362,21 @@ def read_report(lens: str, path: str) -> dict[str, Any]:
     return document
 
 
+def malformation(finding: dict[str, Any]) -> str | None:
+    """What keeps a finding's severity or location from being recorded, or None."""
+    severity = finding.get("severity")
+    if severity not in SEVERITIES:
+        return f"its severity is {severity!r}, and the levels are {', '.join(SEVERITIES)}"
+    location = finding.get("location")
+    if not isinstance(location, dict) or blank(location.get("path")):
+        return "it has no location that names a path"
+    line = location.get("line", 1)
+    # A JSON true is an int to Python, so the exact type is what tells a line number apart.
+    if type(line) is not int or line < 1:
+        return f"its location's line is {line!r}, and a line is a whole number of 1 or more"
+    return None
+
+
 def collect(
     staffed: list[str], reports: dict[str, str], settled: dict[str, dict], round_no: Any
 ) -> tuple[list[dict], list[dict], dict[str, str]]:
@@ -364,7 +393,7 @@ def collect(
         # list is not a second fact about the round.
         lens_verdicts[lens] = "findings" if raised else "clean"
         for raw in raised:
-            finding = dict(raw)
+            finding = {field: raw[field] for field in LENS_FIELDS if field in raw}
             finding["lens"] = lens
             item = finding.get("id")
             if blank(item) or not TOKEN.fullmatch(item):
@@ -374,6 +403,14 @@ def collect(
                     "one whitespace-free token; such a finding can be neither dispositioned nor "
                     "suppressed later",
                 )
+            wrong = malformation(raw)
+            if wrong:
+                raise Refusal(
+                    "bad-report", f"the {lens} report {path} carries finding {item!r}, and {wrong}"
+                )
+            finding["location"] = {
+                key: raw["location"][key] for key in ("path", "line") if key in raw["location"]
+            }
             if finding.get("type") == "mechanical" and blank(finding.get("evidence")):
                 # Never dropped and never left blocking: an unevidenced mechanical claim
                 # cannot be acted on, and the marker keeps the demotion countable.
@@ -405,9 +442,145 @@ def collect(
     return findings, suppressions, lens_verdicts
 
 
-def build_halt(
-    indict: str, findings: list[dict], repo_root: str | None
-) -> dict[str, Any]:
+class Change(NamedTuple):
+    """The change under review as git records it between the round's base and its head."""
+
+    root: Path
+    head: str
+    commits: frozenset[str]
+    files: frozenset[str]
+    touched: frozenset[str]
+    added: frozenset[str]
+    deleted: frozenset[str]
+
+
+def read_change(repo_root: str | None, base: Any, head: Any) -> Change:
+    """Read the change from the repository, or refuse when the repository cannot show it."""
+    if blank(repo_root):
+        raise Refusal(
+            "unreadable-repository",
+            "--repo-root is required when a report carries a finding: whether the change wrote "
+            "the defect is read from the repository, never from the lens",
+        )
+
+    def read(*args: str) -> str:
+        proc = subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True)
+        if proc.returncode != 0:
+            raise Refusal(
+                "unreadable-repository",
+                f"cannot read the change {base}..{head} in {repo_root}: "
+                + proc.stderr.decode("utf-8", "replace").strip(),
+            )
+        return os.fsdecode(proc.stdout)
+
+    def changed(*flags: str) -> frozenset[str]:
+        # NUL-delimited, because git otherwise quotes a path holding an unusual character.
+        names = read("diff-tree", "-r", "-z", "--name-only", *flags, base, head)
+        return frozenset(names.split("\0")) - {""}
+
+    commits = frozenset(read("rev-list", f"{base}..{head}").split())
+    entries = [entry.partition("\t") for entry in
+               read("ls-tree", "-r", "-z", "--full-tree", str(head)).split("\0")]
+    return Change(
+        root=Path(read("rev-parse", "--show-toplevel").removesuffix("\n")).resolve(),
+        head=head,
+        commits=commits,
+        # A submodule entry names a commit, which holds no lines to blame.
+        files=frozenset(path for kind, _, path in entries if " blob " in kind),
+        touched=changed(),
+        # Rename detection keeps a file the change only moved out of the added ones. The
+        # deleted ones do without it, because the old name of a moved file is gone.
+        added=changed("--find-renames", "--diff-filter=A"),
+        deleted=changed("--diff-filter=D"),
+    )
+
+
+def from_root(path: str, root: Path) -> str:
+    """An absolute path under the root as git names it, and any other path as written.
+
+    Each parent is resolved rather than compared as text, because a reviewer may reach the
+    repository through a link. The file itself is not, since git names a link by its own path.
+    """
+    written = Path(path)
+    for parent in written.parents if written.is_absolute() else ():
+        if parent.resolve() == root:
+            relative = written.relative_to(parent)
+            return path if ".." in relative.parts else relative.as_posix()
+    return path
+
+
+def change_wrote(change: Change, path: str, line: int | str) -> bool | None:
+    """Whether the change wrote this line of the head, or None when no such line exists."""
+    if path not in change.files:
+        return None
+    proc = subprocess.run(
+        # The empty file name clears the commits a repository's configuration has blame skip.
+        # Skipping one of the change's own commits would hand its lines to the base.
+        ["git", "-C", str(change.root), "blame", "--porcelain", "--ignore-revs-file=",
+         "-L", f"{line},{line}", change.head, "--", path],
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.split(b" ", 1)[0].decode("ascii") in change.commits
+
+
+def cited_lines(finding: dict[str, Any], files: frozenset[str]) -> list[tuple[str, str]]:
+    """Every `path:line` in the finding's claim and evidence whose path is a file at the head."""
+    text = f"{finding.get('claim')}\n{finding.get('evidence')}"
+    cited = []
+    for match in CITED_LINE.finditer(text):
+        before = text[:match.start()]
+        # The longest name wins: `old reader.py:3` cites that file and not `reader.py`.
+        path = max(
+            (name for name in files if before.endswith(name)
+             and not PATH_CHARACTER.match(before[-len(name) - 1:-len(name)])),
+            key=len, default=None,
+        )
+        if path is not None:
+            cited.append((path, match[1]))
+    return cited
+
+
+def provenance_of(finding: dict[str, Any], change: Change) -> str | None:
+    """The provenance git gives a finding, or None when nothing places its location."""
+    path, line = finding["location"]["path"], finding["location"].get("line")
+    if path in change.deleted:
+        return "introduced"
+    if path not in change.files:
+        return None
+    if line is None:
+        if path in change.added:
+            return "introduced"
+        if path in change.touched:
+            return "undetermined"
+    else:
+        wrote = change_wrote(change, path, line)
+        if wrote is None:
+            return None
+        if wrote:
+            return "introduced"
+    # An old line whose finding cites one the change wrote may be a caller the change broke,
+    # and calling that pre-existing would let a regression leave the campaign.
+    if any(change_wrote(change, *place) for place in cited_lines(finding, change.files)):
+        return "undetermined"
+    return "pre-existing"
+
+
+def record_provenance(findings: list[dict[str, Any]], change: Change) -> list[dict[str, Any]]:
+    """Set every finding's provenance, and return the locations nothing in the change places."""
+    unresolved = []
+    for finding in findings:
+        location = finding["location"]
+        location["path"] = from_root(location["path"], change.root)
+        provenance = provenance_of(finding, change)
+        finding["provenance"] = provenance or "undetermined"
+        if provenance is None:
+            unresolved.append({"finding_id": finding["id"], "location": location})
+    return unresolved
+
+
+def build_halt(indict: str, findings: list[dict], repo_root: str) -> dict[str, Any]:
     """The upstream-defect halt: the round measured against a ruler it now says is bent."""
     item, sep, target = indict.partition("=")
     if not sep or blank(item) or blank(target):
@@ -419,12 +592,6 @@ def build_halt(
             "bad-indictment",
             f"finding {item!r} indicts an upstream artifact but is not in this round's findings; "
             "a halt names a finding the verdict itself carries",
-        )
-    if not repo_root:
-        raise Refusal(
-            "bad-indictment",
-            "--repo-root is required with --indict: the indicted artifact is recorded relative to "
-            "the repository, because the resume check re-reads it from there",
         )
     root = Path(repo_root).resolve()
     resolved = Path(target) if Path(target).is_absolute() else root / target
@@ -537,8 +704,14 @@ def assemble(args: argparse.Namespace) -> dict[str, Any]:
     findings, suppressions, lens_verdicts = collect(
         staffed, reports, settled_index(round_meta), round_meta.get("round")
     )
+    unresolved = []
+    if "findings" in lens_verdicts.values():
+        change = read_change(
+            args.repo_root, round_meta.get("base_sha"), round_meta.get("head_sha")
+        )
+        unresolved = record_provenance(findings, change)
     envelope: dict[str, Any] = {
-        "schema_version": "3",
+        "schema_version": "4",
         **{key: round_meta.get(key) for key in COPIED_FROM_ROUND},
         "lenses": [
             {
@@ -579,6 +752,8 @@ def assemble(args: argparse.Namespace) -> dict[str, Any]:
         # correlate inside a vendor. The count is reported wherever the round is.
         "distinct_vendors": len({routes[lens]["vendor"] for lens in staffed}),
     }
+    if unresolved:
+        answer["unresolved_locations"] = unresolved
     if warnings:
         answer["warnings"] = warnings
     return answer
