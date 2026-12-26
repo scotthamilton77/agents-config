@@ -1,0 +1,6 @@
+- C1: `meterhub import` reads a gateway's JSON Lines export as well as a CSV file. `--format` names the format. Without it, a file whose name ends in `.jsonl` is read as a gateway export and any other file as CSV.
+- C2: A gateway record's `ts` is epoch seconds or ISO 8601 text with a UTC offset. Two records that name one instant in different ways store one reading.
+- C3: A gateway record's `value` is in the `unit` it names, `Wh` or `kWh`, and is stored in kilowatt-hours without the meter's multiplier. A record with any other unit is rejected.
+- C4: A line of a gateway export that is not a JSON object is rejected, a blank line is passed over, and the rest of the file is still imported.
+- C5: The import report gives the line and the reason of every rejected row, in either format.
+- C6: Nothing else about importing or reporting changes.

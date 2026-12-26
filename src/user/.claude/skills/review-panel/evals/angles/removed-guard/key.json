@@ -1,0 +1,12 @@
+{
+  "file": "meterhub/importer.py",
+  "first_line": 19,
+  "last_line": 58,
+  "outcome": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+  "suite": [
+    "python3",
+    "-m",
+    "unittest",
+    "-q"
+  ]
+}

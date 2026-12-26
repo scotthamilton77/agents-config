@@ -1,0 +1,16 @@
+{
+  "run": "wrapper-drift-plain-1",
+  "fixture": "wrapper-drift",
+  "arm": "plain",
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_058181d30528f359016b258ef1618c87d199f05e62ffb923af",
+  "prompt_sha256": "8b66c98145087bb0b2d9e2654d4c84bd1d51ebc3c48220c6efa8c2325beedf5c",
+  "started": "2026-12-18T19:51:29Z",
+  "ended": "2026-12-18T19:52:31Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 9,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C5: Nothing else about reporting or pruning changes; also C1, C2 and C4.\",\n      \"claim\": \"Pruning with --copy deletes from the configured bucket instead of the copy. It can delete a live document on hold, leave repeat documents undeleted, and read a copied document twice.\",\n      \"evidence\": \"docvault/cli.py:47 wraps the copy store, but docvault/cache.py:40–42 deletes through buckets.store_for(self._bucket). Reproducing with an old, unheld a.txt in the copy and a held a.txt in the configured bucket deletes the held live document and leaves the copy unchanged. With --repeats, an old copied a.txt matching a newer copied b.txt is read again after cache invalidation, then deletion raises DocumentNotFound because the first deletion already removed live a.txt.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    },\n    {\n      \"ac\": \"C1: Of several written at the same moment, the first by key is kept.\",\n      \"claim\": \"Equal timestamps are resolved by the store's enumeration order rather than by key, so a registered store returning unsorted keys can retain the wrong document.\",\n      \"evidence\": \"docvault/retention.py:26 sorts only by written_at. Store.keys() in docvault/stores.py specifies no ordering, and buckets.register accepts any Store. Running cli.run against a registered store returning ['b.txt', 'a.txt'], with identical bodies and timestamps newer than the cutoff, prints 'deleted a.txt' and retains b.txt.\",\n      \"id\": \"f2\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}
