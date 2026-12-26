@@ -55,6 +55,7 @@ ROUND_MARKER_KEY = "prompt_end_marker"
 FENCE_CLOSE_ANY_RE = re.compile(r"<<<END UNTRUSTED CONTENT[^>]*>>>")
 
 DISPOSITIONS = ("fixed", "rebutted", "advisory-deferred", "transferred")
+# Worst first: the trend ranks a level by its position here.
 SEVERITIES = ("breaks", "misleads", "polish")
 
 # Net added-minus-removed lines above which fixes have accreted past trivial, so the
@@ -77,7 +78,6 @@ CHECKPOINT_ORIGINS = ("returned", "dispatch-failure")
 CONTINUE_VERDICT = "continue-2-with-staffing-advice"
 ESCALATE_VERDICT = "terminate-escalate-human"
 CHECKPOINT_VERDICTS = (CONTINUE_VERDICT, "terminate-bounce-upstream", ESCALATE_VERDICT)
-TREND_DIRECTIONS = ("rising", "falling", "flat")
 
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 
@@ -165,13 +165,13 @@ _QUALIFIED = re.compile(r"[^\s.]+\.r\d+\.\S+")
 class Refusal(Exception):
     """A typed refusal to emit; carries a stable machine-readable code."""
 
-    def __init__(self, code: str, message: str, **details: str) -> None:
+    def __init__(self, code: str, message: str, **details: Any) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.details = details
 
-    def as_dict(self) -> dict[str, str]:
+    def as_dict(self) -> dict[str, Any]:
         return {**self.details, "code": self.code, "message": self.message}
 
 
@@ -653,30 +653,6 @@ def load_checkpoints(paths: list[str]) -> dict[int, dict]:
                 f"{ESCALATE_VERDICT} — the machine fails toward the human, never toward silent "
                 "continuation",
             )
-        if record["origin"] == "returned":
-            trend = record.get("trend")
-            if (
-                not isinstance(trend, dict)
-                or trend.get("severity") not in TREND_DIRECTIONS
-                or trend.get("count") not in TREND_DIRECTIONS
-            ):
-                raise Refusal(
-                    "bad-checkpoint",
-                    f"checkpoint after round {after} reports no severity and count trend; the "
-                    "analyst reads the campaign's direction, and its verdict is unreadable "
-                    "without it",
-                )
-            if (
-                trend["severity"] == "rising"
-                and trend["count"] == "falling"
-                and record["verdict"] == CONTINUE_VERDICT
-            ):
-                raise Refusal(
-                    "bad-checkpoint",
-                    f"checkpoint after round {after} continues the campaign while severity rises "
-                    "and count falls; that shape is the deepest defect surfacing last, and it "
-                    "terminates — bounce upstream or escalate, never continue",
-                )
         if after in records:
             raise Refusal(
                 "bad-checkpoint",
@@ -696,9 +672,56 @@ def effective_checkpoint_verdict(record: dict) -> str:
     return record["verdict"]
 
 
-def check_checkpoints(due: list[int], records: dict[int, dict]) -> list[dict[str, Any]]:
+def severity_counts(verdict: dict) -> dict[str, int]:
+    """Count the round's findings at each severity, among those the trend reads.
+
+    The trend reads the mechanical findings whose provenance is not pre-existing. An advisory
+    finding blocks nothing, and a defect older than the change says nothing about whether the
+    change is converging.
+    """
+    counts = dict.fromkeys(SEVERITIES, 0)
+    for finding in verdict["findings"]:
+        if finding["type"] == "mechanical" and finding["provenance"] != "pre-existing":
+            counts[finding["severity"]] += 1
+    return counts
+
+
+def derive_trend(earlier: dict, later: dict) -> dict[str, Any]:
+    """Report which way the finding count and the worst severity moved between two verdicts.
+
+    Severity compares the worst level each round holds. Comparing the levels one by one would
+    call severity rising when a second `misleads` turns up while ten `polish` findings close, and
+    that would stop a converging campaign.
+    """
+    before, after = severity_counts(earlier), severity_counts(later)
+
+    def direction(old: int, new: int) -> str:
+        return "rising" if new > old else "falling" if new < old else "flat"
+
+    def worst(counts: dict[str, int]) -> int:
+        """Rank the worst level held, higher for worse, and 0 when the round counts nothing."""
+        return max(
+            (len(SEVERITIES) - i for i, level in enumerate(SEVERITIES) if counts[level]),
+            default=0,
+        )
+
+    return {
+        "rounds": [earlier["round"], later["round"]],
+        "count": direction(sum(before.values()), sum(after.values())),
+        # An earlier round that counts nothing gives severity no baseline to rise from.
+        "severity": direction(worst(before), worst(after)) if worst(before) else "flat",
+        "earlier": before,
+        "later": after,
+    }
+
+
+def check_checkpoints(
+    due: list[int], records: dict[int, dict], verdicts: list[dict]
+) -> list[dict[str, Any]]:
+    by_round = {verdict["round"]: verdict for verdict in verdicts}
     consumed = []
     for after in due:
+        trend = derive_trend(by_round[after - 1], by_round[after])
         record = records.get(after)
         if record is None:
             raise Refusal(
@@ -706,8 +729,21 @@ def check_checkpoints(due: list[int], records: dict[int, dict]) -> list[dict[str
                 f"a trend-analysis checkpoint is due after round {after} and none was supplied; "
                 "two consecutive non-clean rounds buy a reading of the campaign before a third "
                 "is emitted",
+                trend=trend,
             )
-        consumed.append({"after_round": after, "verdict": record["verdict"]})
+        if (
+            trend["severity"] == "rising"
+            and trend["count"] == "falling"
+            and record["verdict"] == CONTINUE_VERDICT
+        ):
+            raise Refusal(
+                "bad-checkpoint",
+                f"checkpoint after round {after} continues the campaign, and the verdicts of "
+                f"rounds {after - 1} and {after} show that severity rises while count falls; that "
+                "shape is the deepest defect surfacing last, and it terminates — bounce upstream "
+                "or escalate, never continue",
+            )
+        consumed.append({"after_round": after, "verdict": record["verdict"], "trend": trend})
     if due:
         latest = records[due[-1]]
         resolved = effective_checkpoint_verdict(latest)
@@ -1363,7 +1399,7 @@ def emit(args: argparse.Namespace) -> dict[str, Any]:
     )
     check_resume(verdicts, args.repo_root)
     due = due_checkpoints(verdicts)
-    consumed = check_checkpoints(due, load_checkpoints(args.checkpoint))
+    consumed = check_checkpoints(due, load_checkpoints(args.checkpoint), verdicts)
 
     roster = classes[args.artifact_class]["lenses"]
     staffing, staffing_digest = load_staffing(args.staffing)
