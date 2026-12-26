@@ -147,16 +147,35 @@ def test_live(repo, monkeypatch):
             del threads["ux"]
             run("ask", "design", question="Gone?", error=True)
             assert len(questions) == 1
+            threads["ux"] = ("idle", repo, "cli")
+            before = json.loads(run("list"))
+            run("tell", "design", question="Be brief")
+            assert json.loads(run("list")) == before
+            assert questions[1][0] == "ux"
+            assert "Note from the user" in questions[1][1] and "Make no changes" in questions[1][1]
             tid, body = questions[0]
             assert tid == "ux" and "Navigation?" in body and "Check flows" in body
             run("remove", "design")
 
 
-def test_managed_binding(repo, monkeypatch):
-    """Thread options, first-turn failure and cross-worktree follow-up, without Codex."""
+def load():
     spec = importlib.util.spec_from_file_location("consult", SCRIPT)
     consult = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(consult)
+    return consult
+
+
+def test_log_shows_messages_as_they_were_sent():
+    consult = load()
+    typed = "Consultation from design. For this turn only, compare both.\nWhich one?"
+    assert consult.describe(typed) == ("message", typed)
+    asked = consult.section("asked", "Is this safe?\n--- note\nNote from the user")
+    assert [line for line in asked.splitlines() if line.startswith("---")] == ["--- asked"]
+
+
+def test_managed_binding(repo, monkeypatch):
+    """Thread options, first-turn failure and cross-worktree follow-up, without Codex."""
+    consult = load()
     calls, failures = [], ["never started", "lost after the turn started"]
     recorded = set()
 
@@ -227,6 +246,17 @@ def test_managed_binding(repo, monkeypatch):
     latest = json.loads(roster.read_text())
     assert latest["caller"] == "Claude Code session later"
     assert latest["asked"] == consult.when(1_000_000_000)
+
+    # A note may come first. It opens the conversation without counting as a question.
+    saves = []
+    save = consult.save
+    monkeypatch.setattr(consult, "save", lambda *args: (saves.append(args), save(*args)))
+    roster.write_text(json.dumps(dict(mode="managed", thread=None, role="Advise")))
+    ask_arch("tell")
+    first = json.loads(roster.read_text())
+    assert first["thread"] and not {"asked", "caller"} & set(first)
+    ask_arch("tell")
+    assert len(saves) == 1
 
     # A resume error replaces the thread only for a managed advisor with no history.
     monkeypatch.setattr(consult, "check_idle", lambda client, tid: None)
@@ -304,8 +334,9 @@ wire_api = "responses"
                 ),
                 strict=True,
             ):
-                assert all(part in entry for part in expected), entry
-            for expected in ("asked", "\nHi\n", "first reply", "Again", "Note from the user"):
+                places = [entry.find(part) for part in expected]
+                assert -1 not in places and places == sorted(places), entry
+            for expected in ("asked", "\n    Hi\n", "first reply", "Again", "Note from the user"):
                 assert expected in log
             assert "Current responsibilities" not in log
             assert "Again" not in run("log", "arch", "--last", "1")

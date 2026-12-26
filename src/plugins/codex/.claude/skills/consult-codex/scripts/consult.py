@@ -12,6 +12,7 @@ import re
 import signal
 import subprocess
 import sys
+import textwrap
 import time
 from contextlib import contextmanager
 from datetime import datetime
@@ -176,6 +177,27 @@ def when(seconds):
     return datetime.fromtimestamp(seconds).isoformat(" ", "seconds") if seconds else "?"
 
 
+ASKED = re.compile(
+    r"(Consultation from [^\n]*)\. For this turn only, [^\n]*\n"
+    r"Current responsibilities: .*?\nQuestion: (.*)",
+    re.DOTALL,
+)
+NOTED = re.compile(r"(Note from the user, sent by [^\n]*)\. Apply it [^\n]*\n(.*)", re.DOTALL)
+
+
+def describe(text):
+    """The heading and the shown text of a message, without this script's fixed wording."""
+    for kind, frame in (("asked", ASKED), ("note", NOTED)):
+        if match := frame.fullmatch(text):
+            return kind, "\n".join(match.groups())
+    return "message", text  # Typed into an attached conversation by someone else.
+
+
+def section(kind, text):
+    # Indented, so no message can pass for a heading of the log.
+    return f"--- {kind}\n" + textwrap.indent(text, "    ", lambda line: True)
+
+
 def show_log(entry, last):
     if not entry["thread"]:
         return print("Never asked.")
@@ -188,17 +210,9 @@ def show_log(entry, last):
         for item in turn["items"]:
             if item["type"] == "userMessage":
                 text = "".join(part.get("text", "") for part in item["content"])
-                kind = "asked"
-                if text.startswith("Consultation from "):
-                    # Drop the fixed preamble and remit, keeping who asked and what.
-                    head, _, question = text.partition("\nQuestion: ")
-                    text = f"{head.partition('. For this turn')[0]}\n{question}"
-                elif text.startswith("Note from the user"):
-                    head, _, note = text.partition("\n")
-                    kind, text = "note", f"{head.partition('. Apply')[0]}\n{note}"
-                print(f"--- {kind}\n{text}")
+                print(section(*describe(text)))
             elif item["type"] == "agentMessage" and item.get("phase") != "commentary":
-                print(f"--- replied\n{item['text']}")
+                print(section("replied", item["text"]))
 
 
 def save(path, entry):
@@ -214,13 +228,13 @@ def ask(path, entry, note=False):
     # Recorded in the question too, so the thread's own history says which session asked.
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     caller = f"Claude Code session {session}" if session else "an unidentified caller"
-    stamped = entry if note else dict(entry, asked=when(time.time()), caller=caller)
+    stamp = {} if note else dict(asked=when(time.time()), caller=caller)
     managed = entry["mode"] == "managed"
     tid = entry["thread"]
     if note:
         prompt = (
-            f"Note from the user, sent by {caller}. Apply it to your advice from now on. It does not "
-            "authorize changes, contacting others or using production data. Reply briefly.\n"
+            f"Note from the user, sent by {caller}. Apply it to your advice from now on. Make no "
+            "changes now, contact nobody and use no production data. Reply briefly.\n"
             f"{question}"
         )
     else:
@@ -257,7 +271,11 @@ def ask(path, entry, note=False):
             tid = client.call("thread/start", **options)["thread"]["id"]
             save(path, dict(entry, thread=tid))
         # Stamp only a question Codex accepted, so a rejected one leaves the last one showing.
-        print(client.ask(tid, prompt, lambda: save(path, dict(stamped, thread=tid))))
+        def started():
+            if stamp:
+                save(path, dict(entry, thread=tid, **stamp))
+
+        print(client.ask(tid, prompt, started))
 
 
 def main():

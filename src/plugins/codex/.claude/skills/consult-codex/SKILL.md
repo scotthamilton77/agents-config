@@ -50,7 +50,9 @@ a question. Ask if several fit and the user hasn't specified whom to ask.
   the latest three.
 - `tell NAME` sends the user's own note, from stdin, into that advisor's
   conversation. Run it only with words the user gave for this advisor. The
-  note records the sending session, but cannot prove who typed it.
+  note records the sending session, but cannot prove who typed it. An attached
+  advisor keeps its own permissions, so there the note only asks it to make no
+  changes.
 
 ## Review how advisors are used
 
