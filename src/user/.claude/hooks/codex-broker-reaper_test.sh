@@ -309,6 +309,12 @@ spec = importlib.util.spec_from_file_location("reaper", sys.argv[1])
 reaper = importlib.util.module_from_spec(spec); spec.loader.exec_module(reaper)
 reaper.is_group_leader = lambda pid: True
 reaper.socket_holders = lambda pid, path: 1
+for cwd in ("/var/folders/x", "/usr/a --b"):
+    print(cwd, reaper.in_temp_dir(f"x --cwd {cwd} --pid-file p"))
+import os
+os.environ["TMPDIR"] = "/usr/a"
+print("outside", reaper.in_temp_dir("x --cwd /usr/a --b --pid-file p"))
+os.environ["TMPDIR"] = "/tmp"
 for age in (21599, 21600):
     broker = {"pid": 2, "age": age, "socket": "/", "cmdline": "x --cwd /tmp/w --pid-file p"}
     print(age, reaper.should_reap(broker, {2: {"/"}})[0])
@@ -316,6 +322,8 @@ PY
 )"
 assert_contains "under six hours is kept"                  "21599 False" "$BOUNDARY"
 assert_contains "six hours is reaped"                      "21600 True" "$BOUNDARY"
+assert_contains "/var/folders is temporary"                "/var/folders/x True" "$BOUNDARY"
+assert_contains "a path holding ' --' is read whole"       "outside False" "$BOUNDARY"
 
 # --- silence when there is nothing to do -------------------------------------
 record_broker dryrun-workspace "$DRY_PID" "$DRY_SOCK"

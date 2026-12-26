@@ -70,7 +70,8 @@ IDLE_AGE_ENV = "CODEX_BROKER_REAPER_IDLE_AGE_SECONDS"
 
 TIMEOUT_SECONDS = 5
 ENDPOINT_RE = re.compile(r"--endpoint\s+(\S+)")
-CWD_RE = re.compile(r"--cwd\s+(.+?)(?=\s+--|$)")
+# The path runs to the flag the plugin passes next, so it may itself hold " --".
+CWD_RE = re.compile(r"--cwd\s+(.+?)(?=\s+--pid-file\s|$)")
 ETIME_RE = re.compile(r"^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$")
 
 
