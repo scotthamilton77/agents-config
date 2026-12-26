@@ -53,6 +53,10 @@ def test_team(repo, monkeypatch):
     run("remove", "ux")
     assert "ux" not in run("list")
     run("new", "../escape", "No", error=True)
+    # Listing an attached advisor must work while no Codex daemon is running.
+    attached = json.dumps(dict(mode="attached", thread="t", role="Advise"))
+    (repo / ".git" / "consult-codex" / "far.json").write_text(attached)
+    assert json.loads(run("list"))["far"]["busy"] is False
 
 
 def test_live(repo, monkeypatch):
@@ -218,8 +222,11 @@ def test_managed_binding(repo, monkeypatch):
     assert [(m, p["sandbox"], p["approvalPolicy"]) for m, p in calls] == [
         ("thread/resume", "read-only", "never")
     ]
+    monkeypatch.setattr(consult.time, "time", lambda: 1_000_000_000)
     ask_arch()
-    assert json.loads(roster.read_text())["caller"] == "Claude Code session later"
+    latest = json.loads(roster.read_text())
+    assert latest["caller"] == "Claude Code session later"
+    assert latest["asked"] == consult.when(1_000_000_000)
 
     # A resume error replaces the thread only for a managed advisor with no history.
     monkeypatch.setattr(consult, "check_idle", lambda client, tid: None)
