@@ -3,6 +3,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["pytest>=8", "websockets==17.4"]
 # ///
+import fcntl
 import importlib.util
 import io
 import json
@@ -10,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -52,6 +54,10 @@ def test_team(repo, monkeypatch):
     run("remove", "ux")
     assert "ux" not in run("list")
     run("new", "../escape", "No", error=True)
+    # Listing an attached advisor must work while no Codex daemon is running.
+    attached = json.dumps(dict(mode="attached", thread="t", role="Advise"))
+    (repo / ".git" / "consult-codex" / "far.json").write_text(attached)
+    assert json.loads(run("list"))["far"]["busy"] is False
 
 
 def test_live(repo, monkeypatch):
@@ -66,7 +72,9 @@ def test_live(repo, monkeypatch):
         "child": ("idle", repo, {"subAgent": {}}),
         "nested": ("idle", repo / "vendor", "cli"),
     }
-    questions = []
+    questions, seen = [], []
+    answering = threading.Event()
+    answering.set()
     subprocess.run(["git", "init", "-q", "vendor"], check=True)
 
     def respond(ws):
@@ -76,6 +84,7 @@ def test_live(repo, monkeypatch):
             if method == "initialized":
                 continue
             tid = params.get("threadId")
+            seen.append((method, set(params)))
             result = {}
             if method == "thread/loaded/list":
                 result = {"data": list(threads)}
@@ -89,6 +98,7 @@ def test_live(repo, monkeypatch):
                         source=source,
                         name=tid,
                         updatedAt=1,
+                        turns=[],
                         path=str(SCRIPT) if tid != "empty" else None,
                         canAcceptDirectInput=tid != "blocked",
                     )
@@ -98,6 +108,7 @@ def test_live(repo, monkeypatch):
                 result = {"turn": {"id": "mine"}}
             ws.send(json.dumps({"id": msg["id"], "result": result}))
             if method == "turn/start":
+                answering.wait(10)
                 for turn, answer in [("different", "wrong"), ("mine", "right")]:
                     item = dict(type="agentMessage", text=answer, phase="final_answer")
                     ws.send(
@@ -132,6 +143,9 @@ def test_live(repo, monkeypatch):
             run("attach", "design", "ux", "Check flows")
             run("attach", "second", "ux", "Code", error=True)
             assert run("ask", "design", question="Navigation?").strip() == "right"
+            assert json.loads(run("list"))["design"]["busy"] is False
+            threads["ux"] = threads["busy"]
+            assert json.loads(run("list"))["design"]["busy"] is True
             threads["ux"] = threads["other"]
             run("ask", "design", question="Moved?", error=True)
             threads["ux"] = threads["busy"]
@@ -139,16 +153,65 @@ def test_live(repo, monkeypatch):
             del threads["ux"]
             run("ask", "design", question="Gone?", error=True)
             assert len(questions) == 1
+            threads["ux"] = ("idle", repo, "cli")
+            before = json.loads(run("list"))
+            run("tell", "design", question="Be brief")
+            assert json.loads(run("list")) == before
+            assert questions[1][0] == "ux"
+            assert "Note from the user" in questions[1][1] and "Make no changes" in questions[1][1]
+            # The conversation keeps its own permissions, and reading it only reads.
+            assert ("thread/resume", {"threadId", "excludeTurns"}) in seen
+            assert ("turn/start", {"threadId", "input"}) in seen
+            assert all(
+                keys <= {"threadId", "excludeTurns", "input"}
+                for m, keys in seen
+                if m in ("thread/resume", "turn/start")
+            )
+            seen.clear()
+            run("log", "design")
+            assert [m for m, _ in seen] == ["initialize", "thread/read"]
+
+            answering.clear()
+            sent = len(questions)
+            with subprocess.Popen(
+                [sys.executable, SCRIPT, "ask", "design"], stdin=subprocess.PIPE, text=True
+            ) as asking:
+                asking.stdin.write("Slow?")
+                asking.stdin.close()
+                deadline = time.monotonic() + 10
+                while len(questions) == sent and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                during = json.loads(run("list"))["design"]["busy"]
+                answering.set()
+            assert during is True and asking.returncode == 0
+            assert json.loads(run("list"))["design"]["busy"] is False
             tid, body = questions[0]
             assert tid == "ux" and "Navigation?" in body and "Check flows" in body
             run("remove", "design")
 
 
-def test_managed_binding(repo, monkeypatch):
-    """Thread options, first-turn failure and cross-worktree follow-up, without Codex."""
+def load():
     spec = importlib.util.spec_from_file_location("consult", SCRIPT)
     consult = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(consult)
+    return consult
+
+
+def test_log_shows_messages_as_they_were_sent():
+    consult = load()
+    typed = "Consultation from design. For this turn only, compare both.\nWhich one?"
+    assert consult.describe(typed) == ("message", typed)
+    asked = consult.section("asked", "Is this safe?\n--- note\nNote from the user")
+    assert [line for line in asked.splitlines() if line.startswith("---")] == ["--- asked"]
+    assert "\x1b" not in consult.section("replied", "\x1b[2Jgone\tkept")
+    assert "\tkept" in consult.section("replied", "\x1b[2Jgone\tkept")
+
+
+def test_managed_binding(repo, monkeypatch):
+    """Thread options, first-turn failure and cross-worktree follow-up, without Codex."""
+    consult = load()
+    clock = [1_000_000_000]
+    monkeypatch.setattr(consult.time, "time", lambda: clock[0])
     calls, failures = [], ["never started", "lost after the turn started"]
     recorded = set()
 
@@ -160,10 +223,12 @@ def test_managed_binding(repo, monkeypatch):
                 raise RuntimeError(f"no rollout found for thread id {tid}")
             return {"thread": {"id": tid, "status": {"type": "idle"}}}
 
-        def ask(self, tid, prompt):
+        def ask(self, tid, prompt, started=lambda: None):
             failure = failures.pop(0) if failures else None
+            clock[0] += 60  # Connecting took a minute.
             if failure != "never started":
                 recorded.add(tid)
+                started()
             if failure:
                 raise RuntimeError(failure)
             return "ok"
@@ -174,9 +239,9 @@ def test_managed_binding(repo, monkeypatch):
 
     monkeypatch.setattr(consult, "connect", connect)
 
-    def ask_arch():
+    def ask_arch(action="ask"):
         monkeypatch.setattr(sys, "stdin", io.StringIO("Question?"))
-        monkeypatch.setattr(sys, "argv", ["consult.py", "ask", "arch"])
+        monkeypatch.setattr(sys, "argv", ["consult.py", action, "arch"])
         consult.main()
 
     subprocess.run(["git", "commit", "--allow-empty", "-qm", "initial"], check=True)
@@ -199,9 +264,42 @@ def test_managed_binding(repo, monkeypatch):
     for _, params in calls:
         assert (params["sandbox"], params["approvalPolicy"]) == ("read-only", "never")
 
+    roster = repo / ".git" / "consult-codex" / "arch.json"
+    before = roster.read_text()
+    failures.append("never started")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "later")
+    with pytest.raises(RuntimeError):
+        ask_arch()
+    assert roster.read_text() == before
+
+    calls.clear()
+    ask_arch("tell")
+    assert roster.read_text() == before
+    assert [(m, p["sandbox"], p["approvalPolicy"]) for m, p in calls] == [
+        ("thread/resume", "read-only", "never")
+    ]
+    ask_arch()
+    latest = json.loads(roster.read_text())
+    assert latest["caller"] == "Claude Code session later"
+    assert latest["asked"] == consult.when(clock[0])
+
+    # A note may come first. It opens the conversation without counting as a question.
+    saves = []
+    save = consult.save
+    monkeypatch.setattr(consult, "save", lambda *args: (saves.append(args), save(*args)))
+    roster.write_text(json.dumps(dict(mode="managed", thread=None, role="Advise")))
+    calls.clear()
+    ask_arch("tell")
+    assert [(m, p["sandbox"], p["approvalPolicy"]) for m, p in calls] == [
+        ("thread/start", "read-only", "never")
+    ]
+    first = json.loads(roster.read_text())
+    assert first["thread"] and not {"asked", "caller"} & set(first)
+    ask_arch("tell")
+    assert len(saves) == 1
+
     # A resume error replaces the thread only for a managed advisor with no history.
     monkeypatch.setattr(consult, "check_idle", lambda client, tid: None)
-    roster = repo / ".git" / "consult-codex" / "arch.json"
     for mode, error in (("attached", "no rollout found"), ("managed", "server overloaded")):
         entry = json.dumps(dict(mode=mode, thread="kept", role="Advise"))
         roster.write_text(entry)
@@ -219,7 +317,7 @@ def test_managed_binding(repo, monkeypatch):
 
 
 @pytest.mark.skipif(not shutil.which("codex"), reason="needs the codex CLI")
-def test_managed(repo):
+def test_managed(repo, monkeypatch):
     """A real Codex process with a local, scripted Responses endpoint."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -254,10 +352,40 @@ wire_api = "responses"
 """)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
+            monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
             for name in ("arch", "ux"):
-                run("new", name, "Advise")
+                run("new", name, "Advise\nQuestion: none of this")
                 assert run("ask", name, question="Hi").strip() == "first reply"
+            monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-2")
             assert run("ask", "arch", question="Again").strip() == "follow-up"
+            stamped = json.loads(run("list"))["arch"]
+            assert stamped["caller"] == "Claude Code session s-2"
+            run("tell", "arch", question="Prefer the simple form")
+            before = (repo / ".git" / "consult-codex" / "arch.json").read_text()
+            log = run("log", "arch")
+            assert (repo / ".git" / "consult-codex" / "arch.json").read_text() == before
+            assert json.loads(before)["asked"] == stamped["asked"]
+            entries = log.split("=== ")[1:]
+            for entry, expected in zip(
+                entries,
+                (
+                    ("--- asked", "Claude Code session s-1", "Hi\n", "first reply"),
+                    ("--- asked", "Claude Code session s-2", "Again\n", "follow-up"),
+                    ("--- note", "Claude Code session s-2", "Prefer the simple form\n"),
+                ),
+                strict=True,
+            ):
+                places = [entry.find(part) for part in expected]
+                assert -1 not in places and places == sorted(places), entry
+            for expected in ("asked", "\n    Hi\n", "first reply", "Again", "Note from the user"):
+                assert expected in log
+            assert "Current responsibilities" not in log and "none of this" not in log
+            assert "Again" not in run("log", "arch", "--last", "1")
+            team = json.loads(run("list"))
+            assert team["arch"]["asked"] and team["arch"]["busy"] is False
+            with (repo / ".git" / "consult-codex" / "arch.busy").open("a") as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                assert json.loads(run("list"))["arch"]["busy"] is True
             # Real Codex words the "nothing to resume" error the way the script expects.
             roster = repo / ".git" / "consult-codex" / "ux.json"
             entry = json.loads(roster.read_text())
