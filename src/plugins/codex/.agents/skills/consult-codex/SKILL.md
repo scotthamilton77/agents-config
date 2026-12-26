@@ -1,6 +1,6 @@
 ---
 name: consult-codex
-description: Use when the user wants to create or list persistent Codex advisors, find or connect a running Codex conversation, change or retire a consultant, or ask a named advisor a question or follow-up. Leave one-off reviews and implementation delegation to the existing delegation workflow.
+description: Use when the user wants to create or list persistent Codex advisors, find or connect a running Codex conversation, change or retire a consultant, or ask a named advisor a question or follow-up. Not for one-off reviews or delegating implementation.
 argument-hint: "[advisor, question, or team setup request]"
 admission:
   provides: Named Codex advisors that keep their conversation across questions, sessions and worktrees, including one that is already running.
@@ -88,7 +88,8 @@ Before each follow-up the script tells the advisor what became of its last
 answer. It has the previous asker's session summarized, by Claude for a Claude Code
 session and by Codex for a Codex one, and lists the
 commits since. It misses whatever was decided elsewhere, and what a Claude
-Code session said between tool calls is often not recorded. So fill the advisor in
+Code session said between tool calls is often not recorded. A Claude Code session started
+from inside Codex counts as that Codex session. So fill the advisor in
 on what has happened since it was last asked, or give it the context it needs
 to advise properly. Say what you took, what you declined and why. The summary
 goes to Codex with short quotes from the session.
