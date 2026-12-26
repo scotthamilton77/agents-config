@@ -48,7 +48,8 @@ a question. Ask if several fit and the user hasn't specified whom to ask.
   which session it was last asked. An attached advisor is also busy while its
   conversation is working on anything else.
 - `log NAME` prints its questions and replies, oldest first. `--last 3` keeps
-  the latest three. It shows the asker as the message states it, so anyone who
+  the latest three. What the script told an advisor about its previous answer
+  appears under "caught up". It shows the asker as the message states it, so anyone who
   can type into an attached conversation can imitate one.
 - `tell NAME` sends the user's own note, from stdin, into that advisor's
   conversation. Run it only with words the user gave for this advisor. The
@@ -69,9 +70,9 @@ daemon running, so name any advisor you could not read:
 - Did advisors overlap, or get asked what another one owns?
 
 Quote the turns that support each judgment, and suggest changes to roles or to
-how callers ask. The log shows what was asked, not what the caller then did.
-For that, read the calling session's transcript, named in the question, or say
-it is unchecked.
+how callers ask. "Caught up" entries summarize what callers then did, and can
+miss or misreport it. To settle a judgment that rests on one, read the calling
+session's transcript, named in the question, or say it is unchecked.
 
 ## Ask and follow up
 
@@ -86,8 +87,7 @@ commits since. It misses whatever was decided elsewhere, and what a session
 said between tool calls is often not recorded. So fill the advisor in
 on what has happened since it was last asked, or give it the context it needs
 to advise properly. Say what you took, what you declined and why. The summary
-goes to Codex with short quotes from the session, and `log` shows it under
-"caught up".
+goes to Codex with short quotes from the session.
 
 ```sh
 uv run --script "${CLAUDE_SKILL_DIR}/scripts/consult.py" new arch 'Advise on port boundaries when asked. Leave UI judgments to ux.'

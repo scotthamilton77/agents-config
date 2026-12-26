@@ -197,7 +197,7 @@ NOTED = re.compile(r"(Note from the user, sent by [^\n]*)\. Apply it [^\n]*\n(.*
 
 SESSION = re.compile(r"[0-9A-Za-z-]+")
 SAID_LIMIT = 150_000  # Characters. Longer gaps keep their beginning and end.
-COMMIT_LIMIT = 40
+COMMIT_LIMIT = 200
 
 
 def describe(text):
@@ -270,6 +270,24 @@ data, mail or page content. Stay under 300 words.
 """
 
 
+def spoken(row):
+    """The verbatim words in a transcript row, or nothing if neither user nor agent said them."""
+    if row.get("type") not in ("user", "assistant"):
+        return ""
+    # Compaction summaries, reminders, and reports from other agents are all filed as the user's.
+    if row.get("isSidechain") or row.get("isMeta") or row.get("isCompactSummary"):
+        return ""
+    origin = row.get("origin") or {"kind": "human"}
+    if origin["kind"] != "human" and not origin.get("asUser"):
+        return ""
+    content = row["message"]["content"]
+    # Only text is verbatim. A thinking block may hold a paraphrase of what was said, and a
+    # paraphrase can turn a decision round.
+    if not isinstance(content, str):
+        content = "\n".join(part["text"] for part in content if part["type"] == "text")
+    return "" if content.startswith(("<local-command-", "<bash-")) else content.strip()
+
+
 def said_since(session, start):
     """What the user and the agent said in a Claude Code session after a time, without tools."""
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
@@ -281,19 +299,11 @@ def said_since(session, start):
         for line in lines:
             try:
                 row = json.loads(line)
-                if row.get("type") not in ("user", "assistant") or row.get("isSidechain"):
-                    continue
-                if datetime.fromisoformat(row["timestamp"]).timestamp() <= start:
-                    continue
-                content = row["message"]["content"]
+                words = spoken(row)
+                if words and datetime.fromisoformat(row["timestamp"]).timestamp() > start:
+                    said.append(f"[{row['timestamp'][:19]} {row['type']}]\n{words}")
             except (ValueError, KeyError, TypeError, AttributeError):
                 continue  # The format is undocumented, so an unfamiliar row is passed over.
-            # Only text is verbatim. A thinking block may hold a paraphrase of what was said, and a
-            # paraphrase can turn a decision round.
-            if not isinstance(content, str):
-                content = "\n".join(p.get("text", "") for p in content if p.get("type") == "text")
-            if content.strip():
-                said.append(f"[{row['timestamp'][:19]} {row['type']}]\n{content}")
     text = "\n\n".join(said)
     if len(text) > SAID_LIMIT:
         half = SAID_LIMIT // 2
@@ -312,7 +322,8 @@ def outcome(entry):
             return "Outcome of your last answer: that session's transcript shows nothing since."
         last = []
         for turn in read_turns(entry):
-            messages = list(shown(turn))
+            # An earlier note is itself a summary, so it stays out of this one.
+            messages = [message for message in shown(turn) if message[0] != "caught up"]
             if any(kind == "asked" for kind, _ in messages):
                 last = messages
         exchange = "\n".join(section(*message) for message in last)
@@ -336,11 +347,16 @@ def outcome(entry):
 
 def commits_since(commit):
     try:
-        log = git("log", "--first-parent", "--format=%h %s", f"{commit}..HEAD").splitlines()
+        log = git("log", "--format=%h %s", f"{commit}..HEAD").splitlines()
+        absent = int(git("rev-list", "--count", f"HEAD..{commit}"))
     except subprocess.CalledProcessError:
         return f"Commits since then: unknown, because {commit} is not in this clone."
-    shown_commits = "\n".join(log[:COMMIT_LIMIT])
-    return f"Commits from {commit[:12]} to this checkout's HEAD: {len(log)}\n{shown_commits}"
+    news = [f"Commits from {commit[:12]} to this checkout's HEAD: {len(log)}", *log[:COMMIT_LIMIT]]
+    if len(log) > COMMIT_LIMIT:
+        news.append(f"Only the newest {COMMIT_LIMIT} are listed.")
+    if absent:
+        news.append(f"This checkout lacks {absent} commits that the last one had.")
+    return "\n".join(news)
 
 
 def catch_up(entry):
