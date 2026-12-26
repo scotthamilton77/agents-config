@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Session hook: terminate Codex broker processes nothing can reach any more.
+"""Session hook: terminate Codex broker processes that are unreachable or abandoned.
 
 The Codex plugin runs one long-lived broker per workspace, fronting a `codex
 app-server` child, and records it in a `broker.json` under its state directory.
@@ -9,12 +9,18 @@ survives, and a session that dies without its shutdown hook never reaps the one
 it owns. Neither leaves anything able to reach the process, and the broker has
 no idle timeout, so it holds itself and its child until the machine restarts.
 
-A broker is only terminated here when both proofs hold:
+A third path leaves a broker recorded but forgotten: the plugin keeps one broker
+per working directory and shuts down only the one for the session's own, so a
+broker started from a scratch directory outlives every session.
 
-  1. No `broker.json` under any state root names both its pid and its own
-     endpoint socket. `broker.json` is the sole route to a broker — nothing
+A broker is only terminated here when both of these hold:
+
+  1. It is unreachable or abandoned. It is unreachable when no `broker.json`
+     under any state root names both its pid and its own endpoint socket. `broker.json` is the sole route to a broker — nothing
      sets the endpoint environment variable — so a broker no record names
-     this way is unreachable by construction. Pid alone is not enough: pids recycle, and a
+     this way is unreachable by construction. It counts as abandoned when it is
+     named but works from a temporary directory and has run for hours, because
+     the plugin starts a replacement when a recorded broker is gone. Pid alone is not enough: pids recycle, and a
      record long dead can still name the pid a live, unrelated broker now
      holds. The endpoint is the part that can't coincide by accident, so a
      record only protects the broker whose live socket it actually names.
@@ -48,14 +54,24 @@ BROKER_SUBCOMMAND = "serve"
 # exists to remove are hours or days old.
 DEFAULT_MIN_AGE_SECONDS = 60
 
+# How old a recorded broker in a temporary directory must be before its record
+# stops protecting it. A live session has no client connected between Codex calls,
+# so the age limit spares recently started brokers. It measures time since start,
+# not since last use, so an older broker in use can be restarted between calls.
+DEFAULT_IDLE_AGE_SECONDS = 6 * 60 * 60
+
 # Narrows the hook to brokers whose command line contains this string. Empty
 # considers every broker. Point it at one workspace to limit the sweep to it —
 # which is also how the tests keep themselves to their own fixtures.
 SCOPE_ENV = "CODEX_BROKER_REAPER_SCOPE"
 MIN_AGE_ENV = "CODEX_BROKER_REAPER_MIN_AGE_SECONDS"
 
+IDLE_AGE_ENV = "CODEX_BROKER_REAPER_IDLE_AGE_SECONDS"
+
 TIMEOUT_SECONDS = 5
 ENDPOINT_RE = re.compile(r"--endpoint\s+(\S+)")
+# The path runs to the flag the plugin passes next, so it may itself hold " --".
+CWD_RE = re.compile(r"--cwd\s+(.+?)(?=\s+--pid-file\s|$)")
 ETIME_RE = re.compile(r"^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$")
 
 
@@ -89,11 +105,20 @@ def endpoint_socket(cmdline: str) -> str | None:
     return endpoint[len("unix:") :] if endpoint.startswith("unix:") else None
 
 
-def min_age_seconds() -> int:
+def seconds_from_env(name: str, default: int) -> int:
     try:
-        return max(int(os.environ[MIN_AGE_ENV]), 0)
+        return max(int(os.environ[name]), 0)
     except (KeyError, ValueError):
-        return DEFAULT_MIN_AGE_SECONDS
+        return default
+
+
+def in_temp_dir(cmdline: str) -> bool:
+    match = CWD_RE.search(cmdline)
+    if not match:
+        return False
+    cwd = Path(os.path.realpath(match.group(1)))
+    roots = ("/tmp", "/var/tmp", "/var/folders", os.environ.get("TMPDIR") or "/tmp")
+    return any(cwd.is_relative_to(os.path.realpath(root)) for root in roots)
 
 
 def live_brokers() -> list[dict]:
@@ -181,13 +206,20 @@ def referenced_sockets(roots: list[Path]) -> dict[int, set[str | None]]:
     return by_pid
 
 
-def socket_holders(socket_path: str) -> int | None:
-    """Processes holding this socket, or None when that cannot be determined."""
-    output = _run(["lsof", "--", socket_path])
+def socket_holders(pid: int, socket_path: str) -> int | None:
+    """The broker's descriptors on its endpoint: the listener plus one per client.
+
+    Asking by process rather than by path still counts clients after the socket
+    file is removed. A live broker always holds its listener, so finding none
+    means lsof could not see it, and the answer is None.
+    """
+    output = _run(["lsof", "-a", "-p", str(pid), "-U", "-Fn"])
     if output is None:
         return None
-    lines = [line for line in output.splitlines() if line.strip()]
-    return max(len(lines) - 1, 0)  # drop the header
+    # Linux appends the socket type after the path.
+    name = f"n{socket_path}"
+    held = sum(line == name or line.startswith(f"{name} ") for line in output.splitlines())
+    return held or None
 
 
 def is_group_leader(pid: int) -> bool:
@@ -199,9 +231,13 @@ def is_group_leader(pid: int) -> bool:
 
 
 def should_reap(broker: dict, referenced: dict[int, set[str | None]]) -> tuple[bool, str]:
-    if broker["socket"] in referenced.get(broker["pid"], ()):
+    recorded = broker["socket"] in referenced.get(broker["pid"], ())
+    if recorded and not (
+        broker["age"] >= seconds_from_env(IDLE_AGE_ENV, DEFAULT_IDLE_AGE_SECONDS)
+        and in_temp_dir(broker["cmdline"])
+    ):
         return False, "named by a session record"
-    if broker["age"] < min_age_seconds():
+    if broker["age"] < seconds_from_env(MIN_AGE_ENV, DEFAULT_MIN_AGE_SECONDS):
         return False, "too young to judge"
     if not is_group_leader(broker["pid"]):
         return False, "not its own process group leader"
@@ -209,15 +245,17 @@ def should_reap(broker: dict, referenced: dict[int, set[str | None]]) -> tuple[b
     socket_path = broker["socket"]
     if socket_path is None:
         return False, "no inspectable socket"
-    if not Path(socket_path).exists():
+    if not recorded and not Path(socket_path).exists():
         # The socket is gone, so no client can reach it and none can arrive.
         return True, "unreferenced, socket removed"
 
-    holders = socket_holders(socket_path)
+    holders = socket_holders(broker["pid"], socket_path)
     if holders is None:
         return False, "could not determine socket holders"
     if holders > 1:
         return False, f"{holders - 1} client(s) connected"
+    if recorded:
+        return True, "idle in a temporary directory, no client connected"
     return True, "unreferenced, no client connected"
 
 
@@ -237,7 +275,7 @@ def reap(pid: int) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="codex-broker-reaper",
-        description="Terminate unreachable Codex plugin brokers.",
+        description="Terminate unreachable or abandoned Codex plugin brokers.",
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="Report what would be terminated."
@@ -273,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     if reaped:
         verb = "would terminate" if args.dry_run else "terminated"
         print(
-            f"codex-broker-reaper: {verb} {len(reaped)} unreachable broker(s): "
+            f"codex-broker-reaper: {verb} {len(reaped)} stale broker(s): "
             f"{', '.join(str(pid) for pid in reaped)}",
             file=sys.stderr,
         )
