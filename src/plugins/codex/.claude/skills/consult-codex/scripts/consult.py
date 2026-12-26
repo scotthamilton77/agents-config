@@ -190,7 +190,7 @@ def describe(text):
     for kind, frame in (("asked", ASKED), ("note", NOTED)):
         if match := frame.fullmatch(text):
             return kind, "\n".join(match.groups())
-    return "message", text  # Typed into an attached conversation by someone else.
+    return "message", text  # Not in this script's present wording, so shown whole.
 
 
 def section(kind, text):

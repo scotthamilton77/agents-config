@@ -356,9 +356,10 @@ wire_api = "responses"
             for name in ("arch", "ux"):
                 run("new", name, "Advise\nQuestion: none of this")
                 assert run("ask", name, question="Hi").strip() == "first reply"
+            monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-2")
             assert run("ask", "arch", question="Again").strip() == "follow-up"
             stamped = json.loads(run("list"))["arch"]
-            assert stamped["caller"] == "Claude Code session s-1"
+            assert stamped["caller"] == "Claude Code session s-2"
             run("tell", "arch", question="Prefer the simple form")
             before = (repo / ".git" / "consult-codex" / "arch.json").read_text()
             log = run("log", "arch")
@@ -369,8 +370,8 @@ wire_api = "responses"
                 entries,
                 (
                     ("--- asked", "Claude Code session s-1", "Hi\n", "first reply"),
-                    ("--- asked", "Claude Code session s-1", "Again\n", "follow-up"),
-                    ("--- note", "Claude Code session s-1", "Prefer the simple form\n"),
+                    ("--- asked", "Claude Code session s-2", "Again\n", "follow-up"),
+                    ("--- note", "Claude Code session s-2", "Prefer the simple form\n"),
                 ),
                 strict=True,
             ):
