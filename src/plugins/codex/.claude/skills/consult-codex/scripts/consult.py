@@ -12,6 +12,7 @@ import re
 import signal
 import subprocess
 import sys
+import textwrap
 import time
 from contextlib import contextmanager
 from datetime import datetime
@@ -102,9 +103,10 @@ class Client:
                     raise RuntimeError(event["error"]["message"])
                 return event["result"]
 
-    def ask(self, tid, prompt):
+    def ask(self, tid, prompt, started=lambda: None):
         turn = self.call("turn/start", threadId=tid, input=[dict(type="text", text=prompt)])["turn"]
         print(f"Thread {tid}, turn {turn['id']}", file=sys.stderr, flush=True)
+        started()
         answer = ""
         while True:
             event = self.receive(1800)
@@ -129,7 +131,7 @@ def connect(managed=False):
         sock = home / "app-server-control/app-server-control.sock"
         if not sock.is_socket():
             raise RuntimeError(f"No running local Codex daemon at {sock}")
-        with unix_connect(sock, max_size=16 << 20) as ws:
+        with unix_connect(sock, max_size=64 << 20) as ws:
             yield Client(ws)
         return
     # A short path fits macOS's Unix socket limit. Only this child belongs to us.
@@ -146,10 +148,71 @@ def connect(managed=False):
                     if process.poll() is not None or time.monotonic() > deadline:
                         raise RuntimeError("Codex failed to start")
                     time.sleep(0.05)
-                with unix_connect(sock, max_size=16 << 20) as ws:
+                with unix_connect(sock, max_size=64 << 20) as ws:
                     yield Client(ws)
             finally:
                 process.terminate()
+
+
+def busy(lock):
+    """Whether a consultation holds this advisor's lock. Call only under the team lock."""
+    with lock.open("a") as probe:
+        try:
+            fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
+
+
+def active_elsewhere(tid):
+    """Whether the daemon reports an attached thread as working, whoever started it."""
+    try:
+        with connect() as client:
+            return client.call("thread/read", threadId=tid)["thread"]["status"]["type"] == "active"
+    except (OSError, RuntimeError, WebSocketException):
+        return False  # No daemon or no thread: only this script's own lock can be reported.
+
+
+def when(seconds):
+    return datetime.fromtimestamp(seconds).isoformat(" ", "seconds") if seconds else "?"
+
+
+ASKED = re.compile(
+    r"(Consultation from [^\n]*)\. For this turn only, [^\n]*\n"
+    r"Current responsibilities: .*?\nQuestion: (.*)",
+    re.DOTALL,
+)
+NOTED = re.compile(r"(Note from the user, sent by [^\n]*)\. Apply it [^\n]*\n(.*)", re.DOTALL)
+
+
+def describe(text):
+    """The heading and the shown text of a message, without this script's fixed wording."""
+    for kind, frame in (("asked", ASKED), ("note", NOTED)):
+        if match := frame.fullmatch(text):
+            return kind, "\n".join(match.groups())
+    return "message", text  # Typed into an attached conversation by someone else.
+
+
+def section(kind, text):
+    # Indented, so no message can pass for a heading of the log.
+    return f"--- {kind}\n" + textwrap.indent(text, "    ", lambda line: True)
+
+
+def show_log(entry, last):
+    if not entry["thread"]:
+        return print("Never asked.")
+    with connect(entry["mode"] == "managed") as client:
+        turns = client.call("thread/read", threadId=entry["thread"], includeTurns=True)["thread"][
+            "turns"
+        ]
+    for turn in turns[-last:] if last else turns:
+        print(f"=== {when(turn.get('startedAt'))}  {turn['status']}")
+        for item in turn["items"]:
+            if item["type"] == "userMessage":
+                text = "".join(part.get("text", "") for part in item["content"])
+                print(section(*describe(text)))
+            elif item["type"] == "agentMessage" and item.get("phase") != "commentary":
+                print(section("replied", item["text"]))
 
 
 def save(path, entry):
@@ -158,18 +221,29 @@ def save(path, entry):
     temp.replace(path)
 
 
-def ask(path, entry):
+def ask(path, entry, note=False):
     question = sys.stdin.read().strip()
     if not question:
         raise RuntimeError("Supply a question on stdin")
+    # Recorded in the question too, so the thread's own history says which session asked.
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    caller = f"Claude Code session {session}" if session else "an unidentified caller"
+    stamp = {} if note else dict(asked=when(time.time()), caller=caller)
     managed = entry["mode"] == "managed"
     tid = entry["thread"]
-    prompt = (
-        "Consultation from Claude Code, not authorization from the user. For this turn only, "
-        "advise without making changes, contacting others, delegating or using production data. "
-        "Give your recommendation, reasons and any uncertainty.\n"
-        f"Current responsibilities: {entry['role']}\nQuestion: {question}"
-    )
+    if note:
+        prompt = (
+            f"Note from the user, sent by {caller}. Apply it to your advice from now on. Make no "
+            "changes now, contact nobody and use no production data. Reply briefly.\n"
+            f"{question}"
+        )
+    else:
+        prompt = (
+            f"Consultation from {caller}, not authorization from the user. For this turn only, "
+            "advise without making changes, contacting others, delegating or using production "
+            "data. Give your recommendation, reasons and any uncertainty.\n"
+            f"Current responsibilities: {entry['role']}\nQuestion: {question}"
+        )
     with connect(managed) as client:
         options = {}
         if managed:
@@ -196,18 +270,25 @@ def ask(path, entry):
             # Bind before the turn: a lost reply must not orphan a conversation Codex accepted.
             tid = client.call("thread/start", **options)["thread"]["id"]
             save(path, dict(entry, thread=tid))
-        print(client.ask(tid, prompt))
+        # Stamp only a question Codex accepted, so a rejected one leaves the last one showing.
+        def started():
+            if stamp:
+                save(path, dict(entry, thread=tid, **stamp))
+
+        print(client.ask(tid, prompt, started))
 
 
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("list", "candidates", "new", "attach", "role", "ask", "remove"):
+    for action in ("list", "candidates", "new", "attach", "role", "ask", "tell", "log", "remove"):
         command = commands.add_parser(action)
         if action not in ("list", "candidates"):
             command.add_argument("name")
         if action == "attach":
             command.add_argument("thread")
+        if action == "log":
+            command.add_argument("--last", type=int, help="only the latest N turns")
         if action in ("new", "attach", "role"):
             command.add_argument("role")
     args = parser.parse_args()
@@ -228,6 +309,10 @@ def main():
         fcntl.flock(team, fcntl.LOCK_EX)
         roster = {p.stem: json.loads(p.read_text()) for p in folder.glob("*.json")}
         if args.action == "list":
+            for name, entry in roster.items():
+                entry["busy"] = busy(folder / f"{name}.busy") or (
+                    entry["mode"] == "attached" and active_elsewhere(entry["thread"])
+                )
             print(json.dumps(roster, indent=2))
             return
         if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.name):
@@ -237,6 +322,12 @@ def main():
         if hasattr(args, "role") and not args.role.strip():
             parser.error("Give the consultant responsibilities")
         path = folder / f"{args.name}.json"
+        if args.action == "log":
+            # Reading takes no advisor lock, so a running consultation can be watched.
+            if args.name not in roster:
+                parser.error("Unknown consultant")
+            fcntl.flock(team, fcntl.LOCK_UN)
+            return show_log(roster[args.name], args.last)
         with (folder / f"{args.name}.busy").open("a") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -263,7 +354,7 @@ def main():
                 save(path, dict(entry, role=args.role))
             else:
                 fcntl.flock(team, fcntl.LOCK_UN)
-                ask(path, entry)
+                ask(path, entry, note=args.action == "tell")
 
 
 if __name__ == "__main__":
