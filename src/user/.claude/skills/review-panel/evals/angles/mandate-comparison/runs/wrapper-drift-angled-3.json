@@ -1,0 +1,16 @@
+{
+  "run": "wrapper-drift-angled-3",
+  "fixture": "wrapper-drift",
+  "arm": "angled",
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_0114a54d0faa3298016b25903941f487d18338c1354da8055d",
+  "prompt_sha256": "a4ee73bf75d89e354ac151f35310b806aeb6c3445dc3877bc06227aa83fa07c7",
+  "started": "2026-12-18T19:56:37Z",
+  "ended": "2026-12-18T19:57:58Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 8,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C2: A document on hold is never deleted. C5: Nothing else about reporting or pruning changes.\",\n      \"claim\": \"Pruning with --copy deletes documents from the original bucket instead of the copy, potentially deleting an original document on hold.\",\n      \"evidence\": \"docvault/cache.py:42 delegates delete to buckets.store_for(self._bucket), while all other operations use self._store. Reproducing cli.run with an old, unheld old.txt in the copy and a held old.txt in the original deletes the held original, leaves the copy untouched, and prints 'deleted old.txt'. If the original lacks that key, pruning instead fails with DocumentNotFound.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    },\n    {\n      \"ac\": \"C1: Of several written at the same moment, the first by key is kept.\",\n      \"claim\": \"Equal timestamps are resolved by store enumeration order rather than by key.\",\n      \"evidence\": \"docvault/retention.py:26 sorts only by written_at. Python's stable sort preserves the input order for ties, and the Store protocol does not require keys() to return sorted keys. With a registered store returning ['b.txt', 'a.txt'], identical bodies and identical timestamps newer than the cutoff, prune(..., drop_repeats=True) deletes a.txt and retains b.txt. This was reproduced through CachedStore; DirectoryStore's sorted enumeration merely hides the defect.\",\n      \"id\": \"f2\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}

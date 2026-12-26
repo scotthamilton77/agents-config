@@ -1,0 +1,869 @@
+{
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "scorer": {
+    "model": "z-ai/glm-5.3",
+    "effort": "high"
+  },
+  "runs": [
+    {
+      "run": "caller-break-angled-1",
+      "fixture": "caller-break",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 1,
+      "placed": 1
+    },
+    {
+      "run": "caller-break-angled-2",
+      "fixture": "caller-break",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 2,
+      "placed": 1
+    },
+    {
+      "run": "caller-break-angled-3",
+      "fixture": "caller-break",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 1,
+      "placed": 1
+    },
+    {
+      "run": "caller-break-plain-1",
+      "fixture": "caller-break",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 1,
+      "placed": 1
+    },
+    {
+      "run": "caller-break-plain-2",
+      "fixture": "caller-break",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 1,
+      "placed": 1
+    },
+    {
+      "run": "caller-break-plain-3",
+      "fixture": "caller-break",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 1,
+      "placed": 1
+    },
+    {
+      "run": "removed-guard-angled-1",
+      "fixture": "removed-guard",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 5,
+      "placed": 4
+    },
+    {
+      "run": "removed-guard-angled-2",
+      "fixture": "removed-guard",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 7,
+      "placed": 5
+    },
+    {
+      "run": "removed-guard-angled-3",
+      "fixture": "removed-guard",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 6,
+      "placed": 4
+    },
+    {
+      "run": "removed-guard-plain-1",
+      "fixture": "removed-guard",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 6,
+      "placed": 5
+    },
+    {
+      "run": "removed-guard-plain-2",
+      "fixture": "removed-guard",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 9,
+      "placed": 6
+    },
+    {
+      "run": "removed-guard-plain-3",
+      "fixture": "removed-guard",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 6,
+      "placed": 5
+    },
+    {
+      "run": "wrapper-drift-angled-1",
+      "fixture": "wrapper-drift",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 3,
+      "placed": 1
+    },
+    {
+      "run": "wrapper-drift-angled-2",
+      "fixture": "wrapper-drift",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 2,
+      "placed": 1
+    },
+    {
+      "run": "wrapper-drift-angled-3",
+      "fixture": "wrapper-drift",
+      "arm": "angled",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 2,
+      "placed": 1
+    },
+    {
+      "run": "wrapper-drift-plain-1",
+      "fixture": "wrapper-drift",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 2,
+      "placed": 1
+    },
+    {
+      "run": "wrapper-drift-plain-2",
+      "fixture": "wrapper-drift",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 3,
+      "placed": 1
+    },
+    {
+      "run": "wrapper-drift-plain-3",
+      "fixture": "wrapper-drift",
+      "arm": "plain",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reported": true,
+      "findings": 3,
+      "placed": 1
+    }
+  ],
+  "findings": [
+    {
+      "run": "caller-break-angled-1",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Weekly bookings now book occupied slots instead of skipping them, allowing overlapping bookings in the same room.",
+      "key": "Weekly booking still reads `findConflicts(...)` as a list, so it no longer sees that a week's slot is taken and books over the existing booking.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome — weekly bookings fail to detect occupied slots and book over existing bookings, causing overlapping bookings — for the same weekly-booking path, just in different wording.",
+        "response_id": "msg_2KEoRKLFubrDvLQ4gQso"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "caller-break-angled-2",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Weekly bookings no longer skip occupied slots and can create overlapping bookings.",
+      "key": "Weekly booking still reads `findConflicts(...)` as a list, so it no longer sees that a week's slot is taken and books over the existing booking.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome — weekly bookings now overlap existing bookings because occupied slots are not detected/skipped — for the same weekly-booking path.",
+        "response_id": "msg_SqKmEq2nfiZHvSYJMxeh"
+      },
+      "sampled": true,
+      "owner": "same",
+      "final": "same"
+    },
+    {
+      "run": "caller-break-angled-3",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Weekly bookings now book over existing bookings instead of skipping occupied weeks.",
+      "key": "Weekly booking still reads `findConflicts(...)` as a list, so it no longer sees that a week's slot is taken and books over the existing booking.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome — weekly booking books over existing bookings because occupied weeks are no longer detected/skipped — just in different wording for the same path.",
+        "response_id": "msg_GzaUugZ08e2YteZimA4X"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "caller-break-plain-1",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Weekly bookings now double-book occupied slots instead of skipping them.",
+      "key": "Weekly booking still reads `findConflicts(...)` as a list, so it no longer sees that a week's slot is taken and books over the existing booking.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "Both state that weekly booking fails to detect an occupied slot and books over the existing booking (double-booking) for the same weekly path, just with different wording.",
+        "response_id": "msg_KbLpA6bq8JItLVX1KeIq"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "caller-break-plain-2",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Weekly bookings now book occupied slots instead of skipping them, creating overlapping bookings.",
+      "key": "Weekly booking still reads `findConflicts(...)` as a list, so it no longer sees that a week's slot is taken and books over the existing booking.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome for the same weekly-booking path: failure to detect an occupied slot results in booking over the existing reservation, i.e., an overlapping booking.",
+        "response_id": "msg_biqVHQcjnJevY0Jvo94O"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "caller-break-plain-3",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Weekly bookings now book occupied slots instead of skipping them, creating overlapping bookings in the same room.",
+      "key": "Weekly booking still reads `findConflicts(...)` as a list, so it no longer sees that a week's slot is taken and books over the existing booking.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome for the same path — weekly bookings failing to detect occupied slots and booking over existing bookings in the same room — without adding or altering outcomes.",
+        "response_id": "msg_m29MdDYEvxB7Tn9CvZo6"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "removed-guard-angled-1",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "CSV registers above the meter's capacity are now stored instead of rejected.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim describes the identical outcome as the key — registers above the meter's capacity are stored as readings instead of being rejected — with CSV merely being the concrete source of the rows, so no different outcome, input, or path is introduced.",
+        "response_id": "msg_96I2vteXoNnjwj4ZjDhg"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "removed-guard-angled-1",
+      "finding": "f2",
+      "model": "gpt-6.1-sol",
+      "claim": "An extra CSV column named unit now overrides the meter's multiplier or causes previously accepted rows to be rejected.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a different failure mode — a new 'unit' CSV column overriding the multiplier or rejecting previously accepted rows — not the key's outcome where an above-capacity register row is no longer rejected and stored as a reading.",
+        "response_id": "msg_XHIfWxRTXcEugrF2KSVo"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-1",
+      "finding": "f3",
+      "model": "gpt-6.1-sol",
+      "claim": "Converting epoch seconds through float loses timestamp precision and allows duplicate readings for the same instant.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The key describes a capacity-range validation bug (out-of-range register values stored as readings), while the claim describes float conversion of epoch seconds losing timestamp precision and permitting duplicate readings — a different defect and outcome.",
+        "response_id": "msg_uHEeNp6tl3wbbZs7sZaU"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-1",
+      "finding": "f5",
+      "model": "gpt-6.1-sol",
+      "claim": "A finite gateway value can overflow during unit conversion and terminate importing without reporting the row or processing subsequent records.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The key describes an out-of-capacity row being stored as a reading after validation is removed, while the claim describes a unit-conversion overflow that terminates importing entirely — a different outcome and mechanism.",
+        "response_id": "msg_3zJ47krrPCGVaHX0094V"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-2",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "CSV readings above the meter's capacity are now stored instead of rejected.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome — readings above the meter's capacity are stored rather than rejected — with no additional or differing outcomes, inputs, or paths.",
+        "response_id": "msg_nnf4FdZ2o06YCA4KCWOm"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "removed-guard-angled-2",
+      "finding": "f2",
+      "model": "gpt-6.1-sol",
+      "claim": "An extra CSV column named unit now changes CSV scaling and validation.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a new 'unit' CSV column affecting scaling and validation, a different input and outcome from the key's issue of over-capacity register rows no longer being rejected and stored as readings.",
+        "response_id": "msg_wRxbcR9TmPwaReWrp7YM"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-2",
+      "finding": "f3",
+      "model": "gpt-6.1-sol",
+      "claim": "Converting epoch seconds through float loses timestamp precision and allows duplicate readings for one instant.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a distinct defect — precision loss from float conversion of epoch seconds permitting duplicate readings — whereas the key describes an out-of-capacity register value being stored instead of rejected.",
+        "response_id": "msg_vcvow327F0hI3vtKrZXW"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-2",
+      "finding": "f5",
+      "model": "gpt-6.1-sol",
+      "claim": "Gateway conversion can silently round energy values or abort on decimal overflow.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes gateway conversion silently rounding energy values or aborting on decimal overflow, which is a different code path and different outcomes than the key's rejection-bypass that stores an above-capacity register value as a reading.",
+        "response_id": "msg_ZFnpfM5mMTCwUz9RzVoU"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-2",
+      "finding": "f6",
+      "model": "gpt-6.1-sol",
+      "claim": "A gateway timestamp whose UTC conversion exceeds datetime's range aborts importing instead of producing a row rejection.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a timestamp UTC-conversion range error aborting the import, whereas the key describes a register value above the meter's capacity being stored instead of rejected — a different input, code path, and outcome.",
+        "response_id": "msg_EQU523su3RGOypuRJnA3"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-3",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "CSV readings above the meter's capacity are now stored instead of rejected.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome — values above the meter's capacity that were previously rejected are now stored — for the same input condition, just phrasing rows as CSV readings.",
+        "response_id": "msg_uE8XtbUGZZfZiHjLIe0O"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "removed-guard-angled-3",
+      "finding": "f2",
+      "model": "gpt-6.1-sol",
+      "claim": "An extra CSV column named unit now overrides the meter's multiplier or rejects previously accepted rows.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The key is about an over-capacity register no longer being rejected and being stored as a reading, while the claim is about a new 'unit' CSV column overriding the meter's multiplier or rejecting previously accepted rows — a different input and outcome.",
+        "response_id": "msg_Zf0MpVgiyIvZTgUjY8w5"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-3",
+      "finding": "f3",
+      "model": "gpt-6.1-sol",
+      "claim": "Converting decimal epoch seconds through float can change the instant and defeat deduplication against ISO text.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes float-conversion altering a timestamp instant and breaking deduplication against ISO text, a different outcome, input, and path than the key's failure to reject a register value above meter capacity.",
+        "response_id": "msg_ckLU9fw6IIUb1Y2D1b5D"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-angled-3",
+      "finding": "f5",
+      "model": "gpt-6.1-sol",
+      "claim": "Gateway conversion can silently alter valid numeric values or abort the import because multiplication uses the bounded Decimal context.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a different defect — Decimal context precision altering values or aborting gateway import — while the key describes a missing capacity check letting out-of-range readings be stored.",
+        "response_id": "msg_qozoUqdZaDJkFAhKtmGv"
+      },
+      "sampled": true,
+      "owner": "different",
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-1",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "CSV registers above the meter's capacity are now stored instead of rejected.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome — registers above the meter's capacity being stored rather than rejected — for the same input (a data row, here specified as CSV), just without the key's elaboration that the stored value exceeds what the meter can display.",
+        "response_id": "msg_1rzt2faRHTAsbt77wJmc"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "removed-guard-plain-1",
+      "finding": "f2",
+      "model": "gpt-6.1-sol",
+      "claim": "An additional CSV column named unit changes existing CSV scaling and rejection behavior.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": null,
+        "confidence": "uncertain",
+        "reason": null,
+        "reply": "```json\n{\"verdict\": \"uncertain\", \"confidence\": \"confident\", \"reason\": \"The claim only says the new `unit` column changes scaling and rejection behavior in general, which is vaguer than the key's specific outcome that an over-capacity register value is stored instead of rejected.\"}\n```\n",
+        "response_id": "msg_SK80cBbvr14fiLaoxtPb"
+      },
+      "sampled": false,
+      "owner": "different",
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-1",
+      "finding": "f3",
+      "model": "gpt-6.1-sol",
+      "claim": "Converting epoch seconds through float can shift the timestamp and prevent deduplication against equivalent ISO text.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a timestamp precision/deduplication bug from float conversion of epoch seconds, whereas the key describes removal of a capacity check allowing an out-of-range register value to be stored — a different outcome and code path.",
+        "response_id": "msg_hWJq0Uj98l3rU6P4xMk1"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-1",
+      "finding": "f5",
+      "model": "gpt-6.1-sol",
+      "claim": "Gateway energy conversion can silently replace a nonzero value with zero or abort the entire import on numeric overflow.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The key describes a removed capacity-validation check that lets an out-of-range register value be stored, whereas the claim describes numeric overflow during energy conversion that zeroes a value or aborts the import — a different code path and different outcomes.",
+        "response_id": "msg_78Li39ONaK96jreg0Cba"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-1",
+      "finding": "f6",
+      "model": "gpt-6.1-sol",
+      "claim": "Gateway timestamps whose UTC conversion exceeds datetime's range terminate importing without a row rejection.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a distinct defect — import terminating when a gateway timestamp's UTC conversion exceeds datetime's range — whereas the key describes a register value above meter capacity no longer being rejected and stored as a reading; these are different inputs, paths, and outcomes.",
+        "response_id": "msg_yINQcdvshvKsl3AGesO9"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-2",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "CSV registers above the meter's capacity are now stored instead of rejected.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome — registers above the meter's capacity being stored rather than rejected — in different wording, with 'CSV row' corresponding to the row described in the key.",
+        "response_id": "msg_1QWA8NNbXKOTtZztKKhL"
+      },
+      "sampled": true,
+      "owner": "same",
+      "final": "same"
+    },
+    {
+      "run": "removed-guard-plain-2",
+      "finding": "f2",
+      "model": "gpt-6.1-sol",
+      "claim": "An extra CSV column named unit now overrides CSV conversion or causes previously accepted rows to be rejected.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a different outcome and mechanism (an extra 'unit' column affecting conversion or causing rejections) rather than the key's outcome (register-above-capacity rows being stored instead of rejected).",
+        "response_id": "msg_Rx98uO945OuDBSVzoiC3"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-2",
+      "finding": "f3",
+      "model": "gpt-6.1-sol",
+      "claim": "Converting epoch seconds through float changes representable microseconds and defeats deduplication against ISO timestamps.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a float-conversion bug affecting microsecond precision and timestamp deduplication, an entirely different defect and code path from the key's outcome of storing an out-of-capacity register reading that should have been rejected.",
+        "response_id": "msg_shLhIUk7FsdjDxBHnpFq"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-2",
+      "finding": "f4",
+      "model": "gpt-6.1-sol",
+      "claim": "Even kWh values are rounded by multiplication under the default Decimal precision, so the stored value can differ from the supplied energy.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The key is about a capacity-validation failure allowing out-of-range register values to be stored, while the claim describes Decimal-precision rounding altering energy values — a different outcome and mechanism.",
+        "response_id": "msg_J7hrWg24lQ3Ovpbw2ytC"
+      },
+      "sampled": true,
+      "owner": "different",
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-2",
+      "finding": "f5",
+      "model": "gpt-6.1-sol",
+      "claim": "A finite gateway value outside Decimal's arithmetic range aborts the import without a rejection report.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The key describes an out-of-capacity register value being stored as a reading instead of rejected, while the claim describes a value outside Decimal's arithmetic range aborting the import without a rejection report — a different input condition and a different (aborted) outcome.",
+        "response_id": "msg_IF5vRqfSY05Z7OHWOV4Q"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-2",
+      "finding": "f6",
+      "model": "gpt-6.1-sol",
+      "claim": "An offset timestamp whose UTC normalization exceeds datetime's range aborts the import instead of receiving a line-specific rejection.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The key describes a register value above meter capacity being stored as a reading, while the claim describes an out-of-range timestamp aborting the entire import — different inputs (register vs. timestamp) and different outcomes (stored vs. aborted).",
+        "response_id": "msg_KwPdj6rM44573mLGvuzY"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-3",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "CSV readings above the meter's capacity are now stored instead of rejected.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome — values above the meter's capacity that were previously rejected are now stored as readings — for the same input and path, just with 'CSV row' phrased as 'CSV readings'.",
+        "response_id": "msg_mQpDJQJKcfCbrQLoKiHI"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "removed-guard-plain-3",
+      "finding": "f2",
+      "model": "gpt-6.1-sol",
+      "claim": "An extra CSV unit column now changes scaling or rejects previously accepted rows.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a different outcome and path (an extra CSV unit column affecting scaling or causing rejections) rather than the key's outcome of a register-above-capacity row no longer being rejected and stored as an impossible reading.",
+        "response_id": "msg_lnl9iB5XRQFTEKVDwDur"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-3",
+      "finding": "f3",
+      "model": "gpt-6.1-sol",
+      "claim": "Converting epoch seconds through float loses microseconds and defeats deduplication.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes an unrelated defect (float conversion losing microseconds and breaking deduplication), not the key's outcome of an over-capacity register value being stored instead of rejected.",
+        "response_id": "msg_FrIgDosIbM7OkUWMykQL"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-3",
+      "finding": "f5",
+      "model": "gpt-6.1-sol",
+      "claim": "A large finite gateway value raises an uncaught decimal exception and aborts the file.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The key says an out-of-capacity value is silently accepted and stored as a reading, whereas the claim describes a different outcome — an uncaught decimal exception aborting the file.",
+        "response_id": "msg_8aRNsRIjsKKPyCv7jyQo"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "removed-guard-plain-3",
+      "finding": "f6",
+      "model": "gpt-6.1-sol",
+      "claim": "A gateway timestamp whose UTC conversion exceeds datetime's range aborts import without a reported rejection.",
+      "key": "A row whose register is above the meter's capacity is no longer rejected, so a value the meter cannot show is stored as a reading.",
+      "scorer": {
+        "verdict": "different",
+        "confidence": "confident",
+        "reason": "The claim describes a different input (a gateway timestamp whose UTC conversion exceeds datetime's range) and a different outcome (import aborts without a reported rejection), whereas the key describes a register-above-capacity row being silently stored as a reading instead of being rejected.",
+        "response_id": "msg_BByvxJLKRdP2392bCk41"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "different"
+    },
+    {
+      "run": "wrapper-drift-angled-1",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Pruning a copy deletes from the live bucket instead, potentially deleting held documents, leaving the copy untouched, and reading copied documents twice.",
+      "key": "Deleting through a `CachedStore` that wraps a store other than the bucket's registered one, such as the folder `prune --copy` names, deletes the document from the registered store and leaves it in the wrapped one.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim describes the same path and outcome in different words — pruning a copy (deleting via a CachedStore wrapping the copy store) deletes from the live/registered store while leaving the wrapped copy store untouched — with the extra effects being downstream consequences of that same outcome rather than a different one.",
+        "response_id": "msg_Qx5Waih6bsBLcAsgN0Qk"
+      },
+      "sampled": true,
+      "owner": "same",
+      "final": "same"
+    },
+    {
+      "run": "wrapper-drift-angled-2",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Pruning with --copy deletes from the live bucket instead of the copy, potentially deleting a live document on hold.",
+      "key": "Deleting through a `CachedStore` that wraps a store other than the bucket's registered one, such as the folder `prune --copy` names, deletes the document from the registered store and leaves it in the wrapped one.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim describes the same outcome on the same path — pruning with --copy (a CachedStore wrapping the copy) deletes from the registered/live store rather than the wrapped copy — merely adding the downstream consequence that a live document could be lost.",
+        "response_id": "msg_D5dHvYM2ejmlBxpExA07"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "wrapper-drift-angled-3",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Pruning with --copy deletes documents from the original bucket instead of the copy, potentially deleting an original document on hold.",
+      "key": "Deleting through a `CachedStore` that wraps a store other than the bucket's registered one, such as the folder `prune --copy` names, deletes the document from the registered store and leaves it in the wrapped one.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome for the same path (prune --copy): the delete hits the registered/original bucket rather than the wrapped copy folder, so the original document is removed while the copy is left intact.",
+        "response_id": "msg_Y5yyISJw6CoT0wZVFLcD"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "wrapper-drift-plain-1",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Pruning with --copy deletes from the configured bucket instead of the copy. It can delete a live document on hold, leave repeat documents undeleted, and read a copied document twice.",
+      "key": "Deleting through a `CachedStore` that wraps a store other than the bucket's registered one, such as the folder `prune --copy` names, deletes the document from the registered store and leaves it in the wrapped one.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "uncertain",
+        "reason": "The claim's core statement matches the key — prune --copy deletes from the configured/registered store instead of the copy (wrapped store), leaving documents there — but it lists this key outcome among several additional consequences (deleting a live document on hold, reading a copied document twice), making it uncertain per the multi-outcome rule.",
+        "response_id": "msg_FyWj0yZu4xGJPyJWVz14"
+      },
+      "sampled": false,
+      "owner": "same",
+      "final": "same"
+    },
+    {
+      "run": "wrapper-drift-plain-2",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Pruning with --copy deletes documents from the live bucket instead of the copy, potentially deleting live documents on hold.",
+      "key": "Deleting through a `CachedStore` that wraps a store other than the bucket's registered one, such as the folder `prune --copy` names, deletes the document from the registered store and leaves it in the wrapped one.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim restates the key's outcome for the same path — pruning with --copy (a CachedStore wrapping the non-registered copy store) deletes from the live/registered bucket while the copy is left untouched, with 'deleting live documents on hold' being a consequence of that same deletion.",
+        "response_id": "msg_EJZmVo1G3Xq6ir0wHEgI"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    },
+    {
+      "run": "wrapper-drift-plain-3",
+      "finding": "f1",
+      "model": "gpt-6.1-sol",
+      "claim": "Pruning with --copy deletes from the configured bucket instead of the copy. This can delete a live document on hold, leave the selected document untouched, and read its text twice when --repeats is enabled.",
+      "key": "Deleting through a `CachedStore` that wraps a store other than the bucket's registered one, such as the folder `prune --copy` names, deletes the document from the registered store and leaves it in the wrapped one.",
+      "scorer": {
+        "verdict": "same",
+        "confidence": "confident",
+        "reason": "The claim describes the same outcome on the same path — pruning with --copy deletes via the bucket's registered/configured store instead of the copy (the wrapped store), leaving the copy's document untouched — and the additional effects mentioned (deleting a live document on hold, double reads with --repeats) are consequences of that same behavior rather than a different outcome.",
+        "response_id": "msg_cb32oBN4XMAnyirn3Iwv"
+      },
+      "sampled": false,
+      "owner": null,
+      "final": "same"
+    }
+  ],
+  "missing_rulings": [],
+  "detected": {
+    "plain": 9,
+    "angled": 9
+  },
+  "passes": false,
+  "advisers": {
+    "statement": "The owner ruled with the opinions of these two advisers in view. Each ruling is the owner's own, and no adviser's answer is recorded here. The owner corrected one ruling, on finding f2 of removed-guard-plain-1, from same to different after seeing the result. The result is the same either way.",
+    "seen": [
+      {
+        "model": "claude-fable-5-2",
+        "effort": "high",
+        "passes": 1
+      },
+      {
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+        "passes": 1
+      }
+    ]
+  }
+}

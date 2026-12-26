@@ -24,6 +24,7 @@ nothing else. If the agent does not appear as an agent type in the session,
 check whether `codex@openai-codex` is installed, and if it is not, stop and
 tell the user rather than falling back to the raw `codex` binary, which stays
 forbidden either way.
+A named, persistent advisor is not a dispatch: the `consult-codex` skill owns it.
 How the agent reaches Codex once dispatched is its own runtime's contract, not
 this skill's.
 

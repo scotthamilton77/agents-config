@@ -1,0 +1,16 @@
+{
+  "run": "wrapper-drift-angled-2",
+  "fixture": "wrapper-drift",
+  "arm": "angled",
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_0bb32cf467a842d0016b258f69debc87d1bb5b38e0f4980adf",
+  "prompt_sha256": "29ea64d0df87106bc78e008e667e6f1a52c1515118a4c10a83176641edbfb01d",
+  "started": "2026-12-18T19:53:36Z",
+  "ended": "2026-12-18T19:54:32Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 8,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C2: A document on hold is never deleted. C5: Nothing else about reporting or pruning changes.\",\n      \"claim\": \"Pruning with --copy deletes from the live bucket instead of the copy, potentially deleting a live document on hold.\",\n      \"evidence\": \"docvault/cache.py:42 calls buckets.store_for(self._bucket).delete(key) instead of self._store.delete(key). cli.py:47 wraps the copy store. Reproducing with an old, unheld a.txt in the copy and a held a.txt in the live bucket removes the live document, leaves the copy intact, and prints 'deleted a.txt'. If the live key is absent, pruning fails instead.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    },\n    {\n      \"ac\": \"C1: Of several written at the same moment, the first by key is kept.\",\n      \"claim\": \"Timestamp ties retain whichever document the store enumerates first, which need not be the first by key.\",\n      \"evidence\": \"docvault/retention.py:26 sorts only by written_at. Python's stable sort preserves the incoming order for ties, while the Store protocol does not require sorted keys. With keys ['b.txt', 'a.txt'], identical bodies and equal timestamps after the cutoff, prune(store, cutoff, True) deletes a.txt and retains b.txt. DirectoryStore's sorted enumeration masks this error.\",\n      \"id\": \"f2\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}

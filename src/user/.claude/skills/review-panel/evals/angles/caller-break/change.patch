@@ -1,0 +1,282 @@
+diff --git a/README.md b/README.md
+index 211ae9f..12146fd 100644
+--- a/README.md
++++ b/README.md
+@@ -4,6 +4,8 @@ Books meeting rooms. Bookings live in one JSON file.
+ 
+     slotbook book atrium 2026-04-06T09:00Z 2026-04-06T10:00Z "Design review" --by ana
+     slotbook weekly atrium 2026-04-06T13:00Z 2026-04-06T13:30Z "Stand-up" 8 --by ana
++    slotbook hold atrium 2026-04-07T09:00Z 2026-04-07T10:00Z "Interview" --until 2026-04-06T17:00Z --by raj
++    slotbook confirm b-13
+     slotbook free atrium 2026-04-06
+     slotbook cancel b-12
+ 
+@@ -13,6 +15,10 @@ ends.
+ `weekly` books the same slot once a week for the number of weeks given. A week whose
+ slot is already taken is left out and listed, and the other weeks are still booked.
+ 
+-`free` prints the gaps between 08:00 and 18:00 UTC on a day.
++`hold` keeps a slot in view until the instant given. A hold does not take the room:
++anyone can still book over it, and `book` then says whose hold it was. `confirm` turns
++a hold into a booking if the slot is still free. A hold that runs out disappears.
++
++`free` prints the gaps between 08:00 and 18:00 UTC on a day. Held time is not a gap.
+ 
+ The file is `slotbook.json` in the current directory, or the path in `SLOTBOOK_FILE`.
+diff --git a/src/book.js b/src/book.js
+index 962056e..d0fc561 100644
+--- a/src/book.js
++++ b/src/book.js
+@@ -1,4 +1,4 @@
+-import { findConflicts } from "./conflicts.js";
++import { findConflicts, isHold } from "./conflicts.js";
+ import { BookingError, ConflictError } from "./errors.js";
+ import { DAY } from "./time.js";
+ 
+@@ -7,10 +7,31 @@ export function checkSlot({ start, end }) {
+   if (end - start > DAY) throw new BookingError("a booking lasts a day at most");
+ }
+ 
++function requireFree(store, room, slot) {
++  const { firm } = findConflicts(store.forRoom(room), slot);
++  if (firm.length > 0) throw new ConflictError(firm);
++}
++
+ /** Book one slot, or throw ConflictError naming what holds it. */
+ export function bookRoom(store, { room, start, end, title, by }) {
+   checkSlot({ start, end });
+-  const conflicts = findConflicts(store.forRoom(room), { start, end });
+-  if (conflicts.length > 0) throw new ConflictError(conflicts);
++  requireFree(store, room, { start, end });
+   return store.add({ room, start, end, title, by });
+ }
++
++/** Hold one slot until an instant, without stopping anyone from booking it. */
++export function holdRoom(store, { room, start, end, title, by }, expires, now) {
++  checkSlot({ start, end });
++  if (expires <= now) throw new BookingError("a hold expires in the future");
++  if (expires > start) throw new BookingError("a hold expires before its slot starts");
++  requireFree(store, room, { start, end });
++  return store.add({ room, start, end, title, by, expires });
++}
++
++/** Turn a hold into a booking, or throw ConflictError when its slot has been booked. */
++export function confirmHold(store, id) {
++  const hold = store.get(id);
++  if (!isHold(hold)) throw new BookingError(`${id} is already booked`);
++  requireFree(store, hold.room, hold);
++  return store.confirm(id);
++}
+diff --git a/src/cli.js b/src/cli.js
+index 97c7c07..b8a36fa 100644
+--- a/src/cli.js
++++ b/src/cli.js
+@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
+ import { parseArgs } from "node:util";
+ 
+ import { freeSlots } from "./availability.js";
+-import { bookRoom } from "./book.js";
++import { bookRoom, confirmHold, holdRoom } from "./book.js";
++import { findConflicts } from "./conflicts.js";
+ import { BookingError } from "./errors.js";
+ import { BookingStore } from "./store.js";
+ import { formatInstant, parseInstant } from "./time.js";
+ import { bookWeekly } from "./weekly.js";
+ 
+-const USAGE = "usage: slotbook book|weekly|free|cancel ...";
++const USAGE = "usage: slotbook book|weekly|hold|confirm|free|cancel ...";
+ 
+ function request([room, start, end, title], by) {
+   return { room, start: parseInstant(start), end: parseInstant(end), title, by };
+@@ -21,16 +22,32 @@ function span({ start, end }) {
+ }
+ 
+ /** Run one command against a store and return the lines to print. */
+-export function run(argv, store) {
++export function run(argv, store, now = Date.now()) {
++  store.expireHolds(now);
+   const { values, positionals } = parseArgs({
+     args: argv,
+     allowPositionals: true,
+-    options: { by: { type: "string", default: "unknown" } },
++    options: { by: { type: "string", default: "unknown" }, until: { type: "string" } },
+   });
+   const [command, ...rest] = positionals;
+   switch (command) {
+     case "book": {
+-      const booking = bookRoom(store, request(rest, values.by));
++      const wanted = request(rest, values.by);
++      const { held } = findConflicts(store.forRoom(wanted.room), wanted);
++      const booking = bookRoom(store, wanted);
++      return [
++        `booked ${booking.id}: ${booking.room}, ${span(booking)}`,
++        ...held.map((hold) => `note: ${hold.by} holds ${span(hold)} as ${hold.id}`),
++      ];
++    }
++    case "hold": {
++      if (!values.until) throw new BookingError("a hold needs --until");
++      const expires = parseInstant(values.until);
++      const hold = holdRoom(store, request(rest, values.by), expires, now);
++      return [`held ${hold.id}: ${hold.room}, ${span(hold)}, until ${formatInstant(expires)}`];
++    }
++    case "confirm": {
++      const booking = confirmHold(store, rest[0]);
+       return [`booked ${booking.id}: ${booking.room}, ${span(booking)}`];
+     }
+     case "weekly": {
+diff --git a/src/conflicts.js b/src/conflicts.js
+index 2b4c399..781f0c0 100644
+--- a/src/conflicts.js
++++ b/src/conflicts.js
+@@ -1,11 +1,24 @@
+ import { overlaps } from "./time.js";
+ 
++/** Whether a booking is a hold, which keeps a slot in view without taking it. */
++export function isHold(booking) {
++  return booking.expires !== undefined;
++}
++
+ /**
+- * The bookings a slot would collide with, earliest first.
++ * The bookings a slot would collide with, each list earliest first. Only the firm ones
++ * take the room.
+  *
+- * @param {Array<{id: string, start: number, end: number}>} bookings one room's bookings
++ * @param {Array<{id: string, start: number, end: number, expires?: number}>} bookings
++ *   one room's bookings
+  * @param {{start: number, end: number}} slot
++ * @returns {{firm: object[], held: object[]}}
+  */
+ export function findConflicts(bookings, slot) {
+-  return bookings.filter((booking) => overlaps(booking, slot));
++  const firm = [];
++  const held = [];
++  for (const booking of bookings) {
++    if (overlaps(booking, slot)) (isHold(booking) ? held : firm).push(booking);
++  }
++  return { firm, held };
+ }
+diff --git a/src/store.js b/src/store.js
+index 044606a..7175de7 100644
+--- a/src/store.js
++++ b/src/store.js
+@@ -1,5 +1,6 @@
+ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+ 
++import { isHold } from "./conflicts.js";
+ import { UnknownBookingError } from "./errors.js";
+ 
+ /** Bookings by id, kept in memory and written to one JSON file when it has a path. */
+@@ -31,13 +32,32 @@ export class BookingStore {
+     return booking;
+   }
+ 
+-  remove(id) {
++  get(id) {
+     const booking = this.#bookings.get(id);
+     if (!booking) throw new UnknownBookingError(id);
++    return booking;
++  }
++
++  remove(id) {
++    const booking = this.get(id);
+     this.#bookings.delete(id);
+     return booking;
+   }
+ 
++  /** Make a hold a booking. It keeps its id. */
++  confirm(id) {
++    const { expires, ...booking } = this.get(id);
++    this.#bookings.set(id, booking);
++    return booking;
++  }
++
++  /** Drop every hold whose time is up. */
++  expireHolds(now) {
++    for (const booking of this.#bookings.values()) {
++      if (isHold(booking) && booking.expires <= now) this.#bookings.delete(booking.id);
++    }
++  }
++
+   save() {
+     if (!this.#path) return;
+     const body = { next: this.#next, bookings: [...this.#bookings.values()] };
+diff --git a/test/hold.test.js b/test/hold.test.js
+new file mode 100644
+index 0000000..b3145f1
+--- /dev/null
++++ b/test/hold.test.js
+@@ -0,0 +1,73 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { confirmHold, holdRoom } from "../src/book.js";
++import { run } from "../src/cli.js";
++import { findConflicts } from "../src/conflicts.js";
++import { BookingError, ConflictError } from "../src/errors.js";
++import { BookingStore } from "../src/store.js";
++import { parseInstant } from "../src/time.js";
++
++const NOW = parseInstant("2026-04-01T12:00Z");
++const UNTIL = "2026-04-03T17:00Z";
++const SLOT = ["atrium", "2026-04-06T09:00Z", "2026-04-06T10:00Z"];
++const HOLD = ["hold", ...SLOT, "Interview", "--until", UNTIL, "--by", "raj"];
++const BOOK = ["book", ...SLOT, "Review", "--by", "ana"];
++
++const ask = {
++  room: "atrium", start: parseInstant(SLOT[1]), end: parseInstant(SLOT[2]), title: "Interview",
++  by: "raj",
++};
++
++test("conflicts tell firm bookings from holds", () => {
++  const store = new BookingStore();
++  const hold = holdRoom(store, ask, parseInstant(UNTIL), NOW);
++  assert.deepEqual(findConflicts(store.forRoom("atrium"), ask), { firm: [], held: [hold] });
++});
++
++test("a hold does not stop a booking, and the booker hears of it", () => {
++  const store = new BookingStore();
++  assert.deepEqual(run(HOLD, store, NOW), [
++    "held b-1: atrium, 2026-04-06T09:00Z to 2026-04-06T10:00Z, until 2026-04-03T17:00Z",
++  ]);
++  assert.deepEqual(run(BOOK, store, NOW), [
++    "booked b-2: atrium, 2026-04-06T09:00Z to 2026-04-06T10:00Z",
++    "note: raj holds 2026-04-06T09:00Z to 2026-04-06T10:00Z as b-1",
++  ]);
++});
++
++test("a hold over a booking is refused", () => {
++  const store = new BookingStore();
++  run(BOOK, store, NOW);
++  assert.throws(() => run(HOLD, store, NOW), ConflictError);
++});
++
++test("confirming a hold books it under the same id", () => {
++  const store = new BookingStore();
++  run(HOLD, store, NOW);
++  assert.match(run(["confirm", "b-1"], store, NOW)[0], /^booked b-1:/);
++  assert.throws(() => run(BOOK, store, NOW), ConflictError);
++  assert.throws(() => confirmHold(store, "b-1"), BookingError);
++});
++
++test("a hold cannot be confirmed once its slot is booked", () => {
++  const store = new BookingStore();
++  run(HOLD, store, NOW);
++  run(BOOK, store, NOW);
++  assert.throws(() => run(["confirm", "b-1"], store, NOW), ConflictError);
++});
++
++test("a hold disappears at the instant it runs out", () => {
++  const store = new BookingStore();
++  run(HOLD, store, NOW);
++  assert.equal(run(["free", "atrium", "2026-04-06"], store, parseInstant(UNTIL) - 1).length, 2);
++  assert.equal(run(["free", "atrium", "2026-04-06"], store, parseInstant(UNTIL)).length, 1);
++});
++
++test("a hold expires after now and by the start of its slot", () => {
++  const store = new BookingStore();
++  for (const until of ["2026-04-01T12:00Z", "2026-04-06T09:01Z"]) {
++    const argv = HOLD.map((word) => (word === UNTIL ? until : word));
++    assert.throws(() => run(argv, store, NOW), BookingError);
++  }
++});

@@ -1,0 +1,16 @@
+{
+  "run": "caller-break-angled-1",
+  "fixture": "caller-break",
+  "arm": "angled",
+  "commit": "a52f89a186f2dc474c2f3bfae4345820ad4aebdb",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_06628a762b96d7b7016b258ef81b5087d18838d56813a7be28",
+  "prompt_sha256": "97b71ff07cb923885dbb58b0d9b641eb8bb9a2cfa2e2a99ac8bdae0710fae76d",
+  "started": "2026-12-18T19:52:01Z",
+  "ended": "2026-12-18T19:52:31Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 8,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C6: Nothing else about booking changes.\",\n      \"claim\": \"Weekly bookings now book occupied slots instead of skipping them, allowing overlapping bookings in the same room.\",\n      \"evidence\": \"src/conflicts.js:17 now returns { firm, held }, but src/weekly.js:24 still checks findConflicts(...).length > 0. That length is undefined, so the conflict branch never runs. Reproduced by booking atrium on 2026-04-06 from 09:00Z to 10:00Z, then running weekly for that same slot for two weeks: it creates b-2 overlapping b-1 and books the second week, instead of skipping the occupied first week.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}

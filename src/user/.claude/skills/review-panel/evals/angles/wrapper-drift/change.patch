@@ -1,0 +1,324 @@
+diff --git a/README.md b/README.md
+index 50336c7..387b3aa 100644
+--- a/README.md
++++ b/README.md
+@@ -5,7 +5,7 @@ Keeps documents in buckets, one folder per bucket, and removes old ones.
+     python3 -m docvault put contracts acme/2026.txt --file signed.txt
+     python3 -m docvault get contracts acme/2026.txt
+     python3 -m docvault report contracts
+-    python3 -m docvault prune contracts --older-than 90
++    python3 -m docvault prune contracts --older-than 90 --repeats
+ 
+ `vault.json` names each bucket's folder:
+ 
+@@ -14,7 +14,9 @@ Keeps documents in buckets, one folder per bucket, and removes old ones.
+ `report` prints how many documents a bucket holds, their total size and the oldest.
+ 
+ `prune` deletes every document last written more than the given number of days ago.
+-A document whose first line is `Hold: yes` is kept whatever its age.
++With `--repeats` it also deletes every document whose exact text a newer one holds. A
++document whose first line is `Hold: yes` is kept in both cases. It ends by printing
++what is left, in the form `report` uses. A run reads no document more than once.
+ 
+ `report` and `prune` take `--copy FOLDER` to work on a copy of the bucket, such as a
+ restored backup, in place of the folder that `vault.json` names.
+diff --git a/docvault/cache.py b/docvault/cache.py
+new file mode 100644
+index 0000000..68b0953
+--- /dev/null
++++ b/docvault/cache.py
+@@ -0,0 +1,46 @@
++"""Spares a command from reading the same document twice."""
++
++from __future__ import annotations
++
++from docvault import buckets
++from docvault.stores import Stat, Store
++
++
++class CachedStore:
++    """A bucket's store that remembers what it has read.
++
++    A bucket can sit on a slow network share, and one command may need a document's
++    text several times over. Writing or deleting a document forgets what was
++    remembered about it.
++    """
++
++    def __init__(self, bucket: str, store: Store) -> None:
++        self._bucket = bucket
++        self._store = store
++        self._bodies: dict[str, bytes] = {}
++        self._stats: dict[str, Stat] = {}
++
++    def keys(self) -> list[str]:
++        return self._store.keys()
++
++    def read(self, key: str) -> bytes:
++        if key not in self._bodies:
++            self._bodies[key] = self._store.read(key)
++        return self._bodies[key]
++
++    def stat(self, key: str) -> Stat:
++        if key not in self._stats:
++            self._stats[key] = self._store.stat(key)
++        return self._stats[key]
++
++    def write(self, key: str, body: bytes) -> None:
++        self._forget(key)
++        self._store.write(key, body)
++
++    def delete(self, key: str) -> None:
++        self._forget(key)
++        buckets.store_for(self._bucket).delete(key)
++
++    def _forget(self, key: str) -> None:
++        self._bodies.pop(key, None)
++        self._stats.pop(key, None)
+diff --git a/docvault/cli.py b/docvault/cli.py
+index f4d016e..a1866aa 100644
+--- a/docvault/cli.py
++++ b/docvault/cli.py
+@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
+ from pathlib import Path
+ 
+ from docvault import buckets
++from docvault.cache import CachedStore
+ from docvault.report import summarize
+ from docvault.retention import prune
+ from docvault.stores import DirectoryStore, DocumentNotFound, InvalidKey, Store
+@@ -34,6 +35,8 @@ def build_parser() -> argparse.ArgumentParser:
+     pruning = commands.add_parser("prune", help="delete old documents")
+     pruning.add_argument("bucket")
+     pruning.add_argument("--older-than", type=int, required=True, metavar="DAYS")
++    pruning.add_argument("--repeats", action="store_true",
++                         help="also delete documents that repeat a newer one")
+     pruning.add_argument("--copy", type=Path)
+     return parser
+ 
+@@ -41,7 +44,13 @@ def build_parser() -> argparse.ArgumentParser:
+ def _open(args: argparse.Namespace) -> Store:
+     """The bucket's own store, or the copy of it the command names."""
+     store = buckets.store_for(args.bucket)
+-    return DirectoryStore(args.copy) if args.copy else store
++    return CachedStore(args.bucket, DirectoryStore(args.copy) if args.copy else store)
++
++
++def _summary(store: Store) -> str:
++    report = summarize(store)
++    oldest = f"{report.oldest:%Y-%m-%d}" if report.oldest else "none"
++    return f"{report.documents} documents, {report.size} bytes, oldest {oldest}"
+ 
+ 
+ def run(args: argparse.Namespace) -> None:
+@@ -50,13 +59,13 @@ def run(args: argparse.Namespace) -> None:
+     elif args.command == "get":
+         sys.stdout.buffer.write(buckets.store_for(args.bucket).read(args.key))
+     elif args.command == "report":
+-        report = summarize(_open(args))
+-        oldest = f"{report.oldest:%Y-%m-%d}" if report.oldest else "none"
+-        print(f"{report.documents} documents, {report.size} bytes, oldest {oldest}")
++        print(_summary(_open(args)))
+     else:
+         cutoff = datetime.now(timezone.utc) - timedelta(days=args.older_than)
+-        for key in prune(_open(args), cutoff):
++        store = _open(args)
++        for key in prune(store, cutoff, args.repeats):
+             print(f"deleted {key}")
++        print(f"left {_summary(store)}")
+ 
+ 
+ def main(argv: list[str]) -> int:
+diff --git a/docvault/retention.py b/docvault/retention.py
+index b4f30c8..76ebce7 100644
+--- a/docvault/retention.py
++++ b/docvault/retention.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import hashlib
+ from datetime import datetime
+ 
+ from docvault.stores import Store
+@@ -14,10 +15,29 @@ def on_hold(body: bytes) -> bool:
+     return first.strip().lower() == HOLD
+ 
+ 
+-def prune(store: Store, cutoff: datetime) -> list[str]:
++def repeats(store: Store) -> list[str]:
++    """The keys of the documents whose exact text a newer one also holds.
++
++    Of several written at the same moment, the first by key counts as the newest. A
++    document on hold is never listed.
++    """
++    seen = set()
++    found = []
++    newest_first = sorted(store.keys(), key=lambda key: store.stat(key).written_at, reverse=True)
++    for key in newest_first:
++        body = store.read(key)
++        digest = hashlib.sha256(body).digest()
++        if digest in seen and not on_hold(body):
++            found.append(key)
++        seen.add(digest)
++    return found
++
++
++def prune(store: Store, cutoff: datetime, drop_repeats: bool = False) -> list[str]:
+     """Delete every document last written before the cutoff and return their keys.
+ 
+-    A document on hold is kept.
++    With `drop_repeats`, then delete the documents that repeat a newer one. A document
++    on hold is kept either way.
+     """
+     removed = []
+     for key in store.keys():
+@@ -25,4 +45,8 @@ def prune(store: Store, cutoff: datetime) -> list[str]:
+             continue
+         store.delete(key)
+         removed.append(key)
++    if drop_repeats:
++        for key in repeats(store):
++            store.delete(key)
++            removed.append(key)
+     return removed
+diff --git a/tests/test_cache.py b/tests/test_cache.py
+new file mode 100644
+index 0000000..17aaa5f
+--- /dev/null
++++ b/tests/test_cache.py
+@@ -0,0 +1,62 @@
++import unittest
++from collections import Counter
++
++from docvault import buckets
++from docvault.cache import CachedStore
++from docvault.retention import prune
++from docvault.stores import DirectoryStore, DocumentNotFound
++from tests.support import BucketTestCase, day
++
++
++class CountingStore(DirectoryStore):
++    """A folder that counts how often each document is read."""
++
++    def __init__(self, root):
++        super().__init__(root)
++        self.reads = Counter()
++
++    def read(self, key):
++        self.reads[key] += 1
++        return super().read(key)
++
++
++class CachedStoreTest(BucketTestCase):
++    def setUp(self):
++        super().setUp()
++        self.store = CountingStore(self.root)
++        buckets.register("contracts", self.store)
++        self.cached = CachedStore("contracts", self.store)
++
++    def test_reads_a_document_once(self):
++        self.put("a.txt", b"text")
++        self.assertEqual([self.cached.read("a.txt"), self.cached.read("a.txt")], [b"text"] * 2)
++        self.assertEqual(self.store.reads["a.txt"], 1)
++
++    def test_a_write_is_seen_by_the_next_read(self):
++        self.put("a.txt", b"old")
++        self.cached.read("a.txt")
++        self.assertEqual(self.cached.stat("a.txt").size, 3)
++        self.cached.write("a.txt", b"newer")
++        self.assertEqual(self.cached.read("a.txt"), b"newer")
++        self.assertEqual(self.cached.stat("a.txt").size, 5)
++
++    def test_a_deleted_document_is_gone(self):
++        self.put("a.txt")
++        self.cached.read("a.txt")
++        self.cached.delete("a.txt")
++        self.assertEqual(self.cached.keys(), [])
++        with self.assertRaises(DocumentNotFound):
++            self.cached.read("a.txt")
++
++    def test_pruning_reads_no_document_twice(self):
++        self.put("old.txt", b"one", day(1))
++        self.put("held.txt", b"Hold: yes", day(1))
++        self.put("a.txt", b"same", day(6))
++        self.put("b.txt", b"same", day(7))
++        self.assertEqual(prune(self.cached, day(5), drop_repeats=True), ["old.txt", "a.txt"])
++        self.assertEqual(self.cached.keys(), ["b.txt", "held.txt"])
++        self.assertLessEqual(max(self.store.reads.values()), 1)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+new file mode 100644
+index 0000000..709825f
+--- /dev/null
++++ b/tests/test_cli.py
+@@ -0,0 +1,37 @@
++import contextlib
++import io
++import json
++import os
++import tempfile
++import time
++import unittest
++from pathlib import Path
++
++from docvault.cli import main
++
++
++class PruneCommandTest(unittest.TestCase):
++    def test_lists_what_it_deleted_and_what_is_left(self):
++        with tempfile.TemporaryDirectory() as folder:
++            root = Path(folder) / "contracts"
++            root.mkdir()
++            for name, body, age in (("old", "1", 100), ("a", "22", 2), ("b", "22", 1)):
++                path = root / f"{name}.txt"
++                path.write_text(body, encoding="utf-8")
++                written = time.time() - age * 86_400
++                os.utime(path, (written, written))
++            vault = Path(folder) / "vault.json"
++            vault.write_text(json.dumps({"buckets": {"contracts": str(root)}}), encoding="utf-8")
++            out = io.StringIO()
++            with contextlib.redirect_stdout(out):
++                code = main(["--vault", str(vault), "prune", "contracts",
++                             "--older-than", "90", "--repeats"])
++            self.assertEqual(code, 0)
++            lines = out.getvalue().splitlines()
++            self.assertEqual(lines[:2], ["deleted old.txt", "deleted a.txt"])
++            self.assertRegex(lines[2], r"^left 1 documents, 2 bytes, oldest \d{4}-\d\d-\d\d$")
++            self.assertEqual([path.name for path in root.iterdir()], ["b.txt"])
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_retention.py b/tests/test_retention.py
+index de93506..aaecea4 100644
+--- a/tests/test_retention.py
++++ b/tests/test_retention.py
+@@ -18,6 +18,25 @@ class PruneTest(BucketTestCase):
+         self.put("loose.txt", b"Hold: no\nbody")
+         self.assertEqual(prune(self.store, day(5)), ["loose.txt"])
+ 
++    def test_keeps_the_newest_of_several_documents_with_one_text(self):
++        self.put("first.txt", b"same", day(6))
++        self.put("second.txt", b"same", day(8))
++        self.put("third.txt", b"same", day(7))
++        self.put("other.txt", b"different", day(6))
++        self.assertEqual(
++            sorted(prune(self.store, day(5), drop_repeats=True)), ["first.txt", "third.txt"])
++        self.assertEqual(self.store.keys(), ["other.txt", "second.txt"])
++
++    def test_keeps_a_repeated_document_on_hold(self):
++        self.put("a.txt", b"Hold: yes\nbody", day(6))
++        self.put("b.txt", b"Hold: yes\nbody", day(7))
++        self.assertEqual(prune(self.store, day(5), drop_repeats=True), [])
++
++    def test_keeps_the_first_key_of_repeats_written_together(self):
++        self.put("b.txt", b"same", day(6))
++        self.put("a.txt", b"same", day(6))
++        self.assertEqual(prune(self.store, day(5), drop_repeats=True), ["b.txt"])
++
+ 
+ class SummarizeTest(BucketTestCase):
+     def test_counts_sizes_and_finds_the_oldest(self):
