@@ -4,7 +4,7 @@ description: Use when the user wants to create or list persistent Codex advisors
 argument-hint: "[advisor, question, or team setup request]"
 admission:
   provides: Named Codex advisors that keep their conversation across questions, sessions and worktrees, including one that is already running.
-  cost: Needs the codex CLI and uv. Depends on the Codex app-server protocol, which needs re-verifying when Codex changes it. Each question spends a Codex turn. Leaves a roster under .git and threads in the Codex home.
+  cost: Needs the codex and claude CLIs and uv. Each follow-up question also spends a Claude run, about 15 seconds, to summarize what became of the last answer, and depends on Claude Code's undocumented transcript format. Depends on the Codex app-server protocol, which needs re-verifying when Codex changes it. Each question spends a Codex turn. Leaves a roster under .git and threads in the Codex home.
   remove_when: The Codex plugin itself offers named, resumable consultations.
 ---
 
@@ -79,6 +79,15 @@ Consult on request or within the agreed remit. Run each named advisor
 separately. Supply the relevant worktree, revision and evidence, especially
 when the attached thread is in another checkout. Keep production data,
 credentials and raw mail or page content out. Quote shell arguments safely.
+
+Before each follow-up the script tells the advisor what became of its last
+answer. It summarizes the previous asker's transcript with Claude and lists the
+commits since. It misses whatever was decided elsewhere, and what a session
+said between tool calls is often not recorded. So fill the advisor in
+on what has happened since it was last asked, or give it the context it needs
+to advise properly. Say what you took, what you declined and why. The summary
+goes to Codex with short quotes from the session, and `log` shows it under
+"caught up".
 
 ```sh
 uv run --script "${CLAUDE_SKILL_DIR}/scripts/consult.py" new arch 'Advise on port boundaries when asked. Leave UI judgments to ux.'
