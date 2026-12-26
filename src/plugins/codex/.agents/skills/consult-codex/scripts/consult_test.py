@@ -28,6 +28,7 @@ def repo(tmp_path, monkeypatch):
     # Away from the real session, whose transcript a question would otherwise summarize.
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
     for person in ("AUTHOR", "COMMITTER"):
@@ -223,9 +224,9 @@ def test_catch_up(repo, monkeypatch):
             thread = {"id": "t1", "status": {"type": "idle"}, "turns": turns}
             return {"thread": thread}
 
-        def ask(self, tid, prompt, started=lambda: None):
+        def ask(self, tid, prompt, started=lambda turn: None, timeout=None):
             prompts.append(prompt)
-            started()
+            started("turn")
             asked = dict(type="userMessage", content=[dict(type="text", text=prompt)])
             replied = dict(type="agentMessage", text=f"advice {len(prompts)}")
             turns.append(dict(items=[asked, replied], status="completed", startedAt=1))
@@ -287,6 +288,12 @@ def test_catch_up(repo, monkeypatch):
     (folder / "s-1.jsonl").write_text("\n".join(rows))
     subprocess.run(["git", "commit", "--allow-empty", "-qm", "Rename the port (#7)"], check=True)
 
+    # An entry without a vendor was saved for Claude Code.
+    saved = repo / ".git/consult-codex/arch.json"
+    entry = json.loads(saved.read_text())
+    assert entry.pop("vendor") == "Claude Code"
+    saved.write_text(json.dumps(entry))
+
     # Another session asks next. The outcome still comes from the one that asked last.
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-2")
     second = ask("Second?")
@@ -328,13 +335,74 @@ def test_catch_up(repo, monkeypatch):
     # A long gap keeps its beginning, where a reversal often sits, and its end.
     monkeypatch.setattr(consult, "SAID_LIMIT", 100)
     (folder / "s-2.jsonl").write_text(row("user", "start " + "x" * 500 + " end", 9_999))
-    said = consult.said_since("s-2", asked_at)
+    said = consult.said_since("Claude Code", "s-2", asked_at)
     assert "start" in said and said.endswith("end")
     assert "middle left out" in said and len(said) < 150
     # A session name never leaves the transcripts folder.
     with pytest.raises(RuntimeError):
-        consult.said_since("../any/s-2", asked_at)
+        consult.said_since("Claude Code", "../any/s-2", asked_at)
     assert "not in this clone" in consult.commits_since("0" * 40)
+
+
+def test_codex_caller(repo, monkeypatch):
+    """A Codex session is named as the asker, and only Codex reads what it said since."""
+    consult = load()
+    now = 1_000_000_000
+    monkeypatch.setattr(consult.time, "time", lambda: now)
+
+    def message(kind, text, after, **extra):
+        body = dict(content=[dict(type="text", text=text)]) if kind == "userMessage" else {}
+        body = body or dict(text=text)
+        return dict(type=kind, completedAtMs=(now + after) * 1000, **body, **extra)
+
+    session = [
+        message("agentMessage", "said before", -5, phase="commentary"),
+        message("commandExecution", "tool output", 5),
+        message("agentMessage", "taking the port advice", 6, phase="commentary"),
+        message("userMessage", "leave the port alone", 7),
+    ]
+    advisor, asked, started = [], [], []
+
+    class Fake:
+        def call(self, method, **params):
+            if method == "thread/start":
+                started.append(params)
+            tid = params.get("threadId") or ("summary" if params.get("ephemeral") else "advisor")
+            turns = [dict(items=session)] if tid == "caller" else advisor
+            return {"thread": {"id": tid, "status": {"type": "idle"}, "turns": turns}}
+
+        def ask(self, tid, prompt, started=lambda turn: None, timeout=None):
+            asked.append((tid, prompt))
+            started("turn")
+            if tid == "advisor":
+                content = [dict(type="text", text=prompt)]
+                advisor.append(dict(items=[dict(type="userMessage", content=content)]))
+            return "REVERSED by the user"
+
+    @contextmanager
+    def connect(managed=False):
+        assert managed
+        yield Fake()
+
+    monkeypatch.setattr(consult, "connect", connect)
+    # Claude Code started this Codex session, so both variables are set.
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "outer")
+    monkeypatch.setenv("CODEX_THREAD_ID", "caller")
+    run("new", "arch", "Advise")
+    for question in ("First?", "Second?"):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(question))
+        monkeypatch.setattr(sys, "argv", ["consult.py", "ask", "arch"])
+        consult.main()
+
+    assert [tid for tid, _ in asked] == ["advisor", "summary", "advisor"]
+    summarized, second = asked[1][1], asked[2][1]
+    for part in ("taking the port advice", "leave the port alone", "First?"):
+        assert part in summarized
+    assert "said before" not in summarized and "tool output" not in summarized
+    assert "Consultation from Codex session caller," in second
+    assert "    REVERSED by the user\n" in second
+    assert started[1]["ephemeral"] and Path(started[1]["cwd"]) != repo
+    assert (started[1]["sandbox"], started[1]["approvalPolicy"]) == ("read-only", "never")
 
 
 def test_commits_since(repo, monkeypatch):
@@ -380,12 +448,12 @@ def test_managed_binding(repo, monkeypatch):
                 raise RuntimeError(f"no rollout found for thread id {tid}")
             return {"thread": {"id": tid, "status": {"type": "idle"}}}
 
-        def ask(self, tid, prompt, started=lambda: None):
+        def ask(self, tid, prompt, started=lambda turn: None, timeout=None):
             failure = failures.pop(0) if failures else None
             clock[0] += 60  # Connecting took a minute.
             if failure != "never started":
                 recorded.add(tid)
-                started()
+                started("turn")
             if failure:
                 raise RuntimeError(failure)
             return "ok"
