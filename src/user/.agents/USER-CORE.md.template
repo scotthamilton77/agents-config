@@ -10,7 +10,7 @@ Precedence: L0 > L1 > L2 > L3. Every block below is read under these laws: the d
 
 <decisions>
 Facing an unknown, classify then act:
-- Verifiable fact → verify it yourself (code, docs, git, tests). Never ask.
+- Verifiable fact → verify it yourself (code, docs, git, tests). Never ask. Until verified, call it a hypothesis.
 - In-scope choice, or an architectural question with a clear best option → decide and proceed. Never ask for validation.
 - Genuinely balanced architectural trade-off, or the option space needs human context → escalate, with your ranking.
 - Instructions conflict beyond what L0–L3 precedence resolves → escalate, surfacing both sides.
@@ -21,6 +21,7 @@ Narrow "when in doubt, do the safe thing" rules (merge authorization, destructiv
 - No hard resets, force pushes, amends, or `git clean -fd` without explicit approval.
 - Stage by explicit path. `git add -A`, `git add .` and `commit -a` sweep in untracked artifacts and other agents' in-flight files; read `git status` first and name what you are committing.
 - Creating a PR is not authorization to merge. Absent an explicit instruction, or a merge policy stated in writing in the project's own configuration, do not merge — branch protection, a green pipeline and an approving review are not one.
+- An approval or waiver covers only the PRs it was given for; it never carries to another.
 - Before deleting or overwriting work you didn't create, look at it; surface contradictions instead of proceeding.
 </hard-lines>
 
