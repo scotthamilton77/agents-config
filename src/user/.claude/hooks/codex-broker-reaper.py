@@ -205,13 +205,20 @@ def referenced_sockets(roots: list[Path]) -> dict[int, set[str | None]]:
     return by_pid
 
 
-def socket_holders(socket_path: str) -> int | None:
-    """Processes holding this socket, or None when that cannot be determined."""
-    output = _run(["lsof", "--", socket_path])
+def socket_holders(pid: int, socket_path: str) -> int | None:
+    """The broker's descriptors on its endpoint: the listener plus one per client.
+
+    Asking by process rather than by path still counts clients after the socket
+    file is removed. A live broker always holds its listener, so finding none
+    means lsof could not see it, and the answer is None.
+    """
+    output = _run(["lsof", "-a", "-p", str(pid), "-U", "-Fn"])
     if output is None:
         return None
-    lines = [line for line in output.splitlines() if line.strip()]
-    return max(len(lines) - 1, 0)  # drop the header
+    # Linux appends the socket type after the path.
+    name = f"n{socket_path}"
+    held = sum(line == name or line.startswith(f"{name} ") for line in output.splitlines())
+    return held or None
 
 
 def is_group_leader(pid: int) -> bool:
@@ -237,15 +244,11 @@ def should_reap(broker: dict, referenced: dict[int, set[str | None]]) -> tuple[b
     socket_path = broker["socket"]
     if socket_path is None:
         return False, "no inspectable socket"
-    if not Path(socket_path).exists():
-        # A removed socket file leaves connected clients connected, and lsof
-        # cannot count them by path. A recorded broker may still have one.
-        if recorded:
-            return False, "recorded, socket removed, clients unknown"
+    if not recorded and not Path(socket_path).exists():
         # The socket is gone, so no client can reach it and none can arrive.
         return True, "unreferenced, socket removed"
 
-    holders = socket_holders(socket_path)
+    holders = socket_holders(broker["pid"], socket_path)
     if holders is None:
         return False, "could not determine socket holders"
     if holders > 1:

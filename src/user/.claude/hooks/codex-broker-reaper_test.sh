@@ -260,14 +260,28 @@ assert_contains "recorded temp-dir broker in use is kept" \
 assert_alive    "and survives"                             "$INUSE_PID"
 kill "$INUSE_CLIENT" 2>/dev/null
 
-# --- a recorded broker whose socket file is gone may still have a client -----
+# --- a removed socket file does not hide a recorded broker's client ----------
 start_stub unlinked UNLINKED_PID UNLINKED_SOCK
 record_broker unlinked-workspace "$UNLINKED_PID" "$UNLINKED_SOCK"
+python3 -c 'import socket,sys,time
+c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); c.connect(sys.argv[1])
+sys.stdout.write("connected\n"); sys.stdout.flush(); time.sleep(60)' "$UNLINKED_SOCK" > "$WORK/unlinked-out" &
+UNLINKED_CLIENT=$!
+wait_until "grep -q connected '$WORK/unlinked-out' 2>/dev/null" || echo "client never connected" >&2
 rm -f "$UNLINKED_SOCK"
 CODEX_BROKER_REAPER_IDLE_AGE_SECONDS=0 run_hook --verbose
-assert_contains "recorded broker with no socket file is kept" \
-  "keep $UNLINKED_PID: recorded, socket removed" "$OUT"
+assert_contains "recorded broker with no socket file keeps its client" \
+  "keep $UNLINKED_PID: 1 client(s) connected" "$OUT"
 assert_alive    "and survives"                             "$UNLINKED_PID"
+kill "$UNLINKED_CLIENT" 2>/dev/null
+wait "$UNLINKED_CLIENT" 2>/dev/null
+
+start_stub bare BARE_PID BARE_SOCK
+record_broker bare-workspace "$BARE_PID" "$BARE_SOCK"
+rm -f "$BARE_SOCK"
+CODEX_BROKER_REAPER_IDLE_AGE_SECONDS=0 run_hook --verbose
+assert_contains "idle recorded broker with no socket file is reaped" "REAP $BARE_PID" "$OUT"
+assert_dead     "and is gone"                              "$BARE_PID"
 
 # --- /var/tmp counts as temporary --------------------------------------------
 start_stub vartmp VARTMP_PID VARTMP_SOCK /var/tmp
@@ -282,7 +296,7 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location("reaper", sys.argv[1])
 reaper = importlib.util.module_from_spec(spec); spec.loader.exec_module(reaper)
 reaper.is_group_leader = lambda pid: True
-reaper.socket_holders = lambda path: 1
+reaper.socket_holders = lambda pid, path: 1
 for age in (21599, 21600):
     broker = {"pid": 2, "age": age, "socket": "/", "cmdline": "x --cwd /tmp/w --pid-file p"}
     print(age, reaper.should_reap(broker, {2: {"/"}})[0])
