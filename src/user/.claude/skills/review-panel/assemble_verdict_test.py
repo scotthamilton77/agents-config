@@ -79,6 +79,7 @@ def mechanical(finding_id: str, lens: str, **overrides: Any) -> dict:
         "id": finding_id, "lens": lens, "type": "mechanical", "ac": "C1",
         "claim": f"{finding_id}: the reader drops the trailing record",
         "evidence": f"tests/test_reader.py::test_{finding_id.lower()} fails at head",
+        "severity": "breaks", "location": {"path": "a.txt", "line": 1},
     }
     finding.update(overrides)
     return finding
@@ -88,9 +89,23 @@ def advisory(finding_id: str, lens: str, **overrides: Any) -> dict:
     finding = {
         "id": finding_id, "lens": lens, "type": "advisory", "ac": "C2",
         "claim": f"{finding_id}: the temp path is world-readable",
+        "severity": "misleads", "location": {"path": "a.txt", "line": 1},
     }
     finding.update(overrides)
     return finding
+
+
+# What the change under review starts from. The change rewrites, adds, deletes and renames
+# some of these files and leaves the others alone, so one repository holds every provenance.
+BASE_FILES = {
+    "a.txt": "one\n",
+    "reader.txt": "open\nread\nparse\nclose\nend\n",
+    "old reader.txt": "open\nread\nparse\n",
+    "caller.txt": "load\ncall the reader\nprint\n",
+    "gone.txt": "removed by the change\n",
+    "before.txt": "moved\nwithout\nan\nedit\n",
+    "docs/guide.md": "Read the guide.\n",
+}
 
 
 class Round:
@@ -103,10 +118,21 @@ class Round:
         self.git("init", "-b", "main")
         self.git("config", "user.email", "panel@example.test")
         self.git("config", "user.name", "Panel Test")
-        (self.repo / "a.txt").write_text("one\n", encoding="utf-8")
+        (self.repo / "docs").mkdir()
+        for name, text in BASE_FILES.items():
+            (self.repo / name).write_text(text, encoding="utf-8")
         self.base = self.commit("one")
         self.git("checkout", "-b", "feature")
         (self.repo / "a.txt").write_text("two\n", encoding="utf-8")
+        (self.repo / "reader.txt").write_text(
+            "open\nread\nparse strictly\nclose\nfinish\n", encoding="utf-8")
+        (self.repo / "new näme.txt").write_text("added by the change\n", encoding="utf-8")
+        (self.repo / "gone.txt").unlink()
+        (self.repo / "before.txt").rename(self.repo / "after.txt")
+        # A submodule entry: the tree names a commit where a file would name its content. Its
+        # directory has to exist, or the next `git add` stages the entry's removal.
+        (self.repo / "vendored").mkdir()
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},vendored")
         self.head = self.commit("two")
         self.staffing = workspace / "staffing.json"
         self.staffing.write_text(json.dumps({
@@ -210,14 +236,17 @@ def dest(tmp_path) -> Path:
 def assemble(round_: Round, dest: Path, *, round_dir: Path | None = None,
              findings: dict[str, list[dict]] | None = None,
              reports: list[str] | None = None, routes: Path | None = None,
-             extra: list[str] | None = None) -> tuple[int, dict, Path]:
+             extra: list[str] | None = None,
+             repo_root: Path | str | None = "") -> tuple[int, dict, Path]:
+    """Assemble over the round's own repository; a ``repo_root`` of None passes no flag."""
     directory = round_dir or round_.dir
+    root = [] if repo_root is None else ["--repo-root", str(repo_root or round_.repo)]
     flags = reports if reports is not None else round_.reports(dest, findings)
     route_file = routes if routes is not None else round_.routes(dest)
     out = dest / "verdict.json"
     code, answer = run_json(assembler.main, [
         "--round-dir", str(directory), *flags, "--routes", str(route_file),
-        "--out", str(out), "--schema", str(REVIEW_VERDICT_SCHEMA), *(extra or []),
+        "--out", str(out), "--schema", str(REVIEW_VERDICT_SCHEMA), *root, *(extra or []),
     ])
     return code, answer, out
 
@@ -245,7 +274,7 @@ class TestRoundTrip:
         assert (answer["mechanical"], answer["advisory"], answer["suppressed"]) == (0, 0, 0)
         assert validate(out, round1.staffing) == (0, {"valid": True})
         verdict = json.loads(out.read_text(encoding="utf-8"))
-        assert verdict["schema_version"] == "3"
+        assert verdict["schema_version"] == "4"
         assert [entry["lens"] for entry in verdict["lenses"]] == round1.staffed()
         assert verdict["staffing_record"] == round1.meta()["staffing_record"]
 
@@ -656,14 +685,15 @@ class TestIndictment:
         assert answer["errors"][0]["code"] == "bad-indictment"
 
     def test_an_indictment_without_a_repo_root_refuses(self, round1, dest):
-        """The recorded path is repo-relative because the resume check re-reads it there."""
+        """The recorded path is repo-relative because the resume check re-reads it there. An
+        indictment names a finding, and a round holding a finding needs the repository."""
         code, answer, _ = assemble(
             round1, dest,
             findings={"correctness": [mechanical("F1", "correctness")]},
-            extra=["--indict", "correctness.r1.F1=a.txt"],
+            extra=["--indict", "correctness.r1.F1=a.txt"], repo_root=None,
         )
         assert code == 2
-        assert answer["errors"][0]["code"] == "bad-indictment"
+        assert answer["errors"][0]["code"] == "unreadable-repository"
 
     def test_an_artifact_outside_the_repository_refuses(self, round1, dest):
         outside = dest / "outside.md"
@@ -797,6 +827,8 @@ def round2(tmp_path_factory) -> tuple[Round, Path]:
         {"round": 1, "id": "security.r1.F2", "disposition": "advisory-deferred"},
     ]), encoding="utf-8")
     (campaign.repo / "a.txt").write_text("two\nthree\n", encoding="utf-8")
+    (campaign.repo / "reader.txt").write_text(
+        "open\nread\nparse strictly\nclose twice\nfinish\n", encoding="utf-8")
     campaign.head = campaign.commit("three")
     directory = campaign.emit(
         2, workspace / "round-2",
@@ -960,6 +992,228 @@ class TestSuppression:
         source, directory = round2
         assert source.meta(directory)["round"] == 2
         assert source.staffed(directory) == LENSES
+
+
+def without(finding: dict, *keys: str) -> dict:
+    return {key: value for key, value in finding.items() if key not in keys}
+
+
+def assemble_one(round2: tuple[Round, Path], dest: Path, finding: dict,
+                 repo_root: Path | str | None = "") -> tuple[dict, dict]:
+    """The stdout answer and the envelope's one finding, over the delta round."""
+    source, directory = round2
+    code, answer, out = assemble(
+        source, dest, round_dir=directory, repo_root=repo_root,
+        reports=source.reports(dest, {"correctness": [finding]}, round_dir=directory),
+    )
+    assert code == 0, answer
+    assert validate(out, source.staffing) == (0, {"valid": True})
+    return answer, json.loads(out.read_text(encoding="utf-8"))["findings"][0]
+
+
+def located(path: str, line: int | None = None, **overrides: Any) -> dict:
+    location = {"path": path} if line is None else {"path": path, "line": line}
+    return mechanical("F1", "correctness", location=location, **overrides)
+
+
+class TestFindingFields:
+    def test_ang_h1_severity_and_location_reach_a_version_4_envelope(self, round1, dest):
+        code, answer, out = assemble(round1, dest, findings={
+            "correctness": [mechanical("F1", "correctness", severity="polish",
+                                       location={"path": "reader.txt", "line": 3})],
+            "security": [advisory("F2", "security", location={"path": "caller.txt"})],
+        })
+        assert code == 0, answer
+        verdict = json.loads(out.read_text(encoding="utf-8"))
+        assert verdict["schema_version"] == "4"
+        assert [(item["severity"], item["location"]) for item in verdict["findings"]] == [
+            ("polish", {"path": "reader.txt", "line": 3}), ("misleads", {"path": "caller.txt"}),
+        ]
+        assert validate(out, round1.staffing) == (0, {"valid": True})
+
+    @pytest.mark.parametrize("finding", [
+        without(mechanical("F7", "correctness"), "severity"),
+        mechanical("F7", "correctness", severity="important"),
+        without(mechanical("F7", "correctness"), "location"),
+        mechanical("F7", "correctness", location="a.txt:1"),
+        mechanical("F7", "correctness", location={"line": 1}),
+        mechanical("F7", "correctness", location={"path": "  ", "line": 1}),
+        *(mechanical("F7", "correctness", location={"path": "a.txt", "line": line})
+          for line in (0, -1, 1.5, "1", True, None)),
+    ], ids=["no-severity", "unknown-severity", "no-location", "location-not-an-object", "no-path",
+            "blank-path", "line-0", "line-negative", "line-fraction", "line-string", "line-true",
+            "line-null"])
+    def test_ang_h1_a_malformed_finding_refuses_naming_its_lens_and_id(
+        self, round1, dest, finding
+    ):
+        code, answer, out = assemble(round1, dest, findings={"correctness": [finding]})
+        assert code == 2
+        assert answer["errors"][0]["code"] == "bad-report"
+        assert "correctness" in answer["errors"][0]["message"]
+        assert "F7" in answer["errors"][0]["message"]
+        assert not out.exists()
+
+    def test_ang_h6_only_the_schemas_fields_reach_the_envelope(self, round2, dest):
+        """A lens-written provenance or demotion marker is a claim only the assembler makes,
+        and any other key would fail the closed finding shape and refuse the whole round."""
+        finding = located("reader.txt", 3, provenance="pre-existing", file="reader.txt",
+                          downgraded_from="mechanical")
+        finding["location"]["column"] = 4
+        _, recorded = assemble_one(round2, dest, finding)
+        assert recorded["provenance"] == "introduced"
+        assert recorded["location"] == {"path": "reader.txt", "line": 3}
+        assert set(recorded) == {"id", "lens", "type", "ac", "claim", "evidence", "severity",
+                                 "location", "provenance"}
+
+
+class TestProvenance:
+    """Provenance over a second round, whose lenses are on delta scope from the change commit.
+
+    The round's base is still the campaign's merge base, so what the change commit wrote stays
+    introduced although the delta no longer shows it.
+    """
+
+    @pytest.mark.parametrize(("line", "expected"), [
+        (1, "pre-existing"), (2, "pre-existing"), (3, "introduced"), (4, "introduced"),
+        (5, "introduced"),
+    ], ids=["first-line", "untouched", "change-wrote", "fix-wrote", "last-line"])
+    def test_ang_h2_a_line_takes_the_provenance_blame_gives_it(self, round2, dest, line, expected):
+        source, directory = round2
+        entry = source.meta(directory)["lenses"][0]
+        assert (entry["lens"], entry["delta_base_sha"]) == (
+            "correctness", source.meta()["head_sha"])
+        answer, recorded = assemble_one(round2, dest, located("reader.txt", line))
+        assert recorded["provenance"] == expected
+        assert "unresolved_locations" not in answer
+        written = (dest / "verdict.json").read_bytes()
+        assemble_one(round2, dest, located("reader.txt", line))
+        assert (dest / "verdict.json").read_bytes() == written
+
+    def test_ang_h2_the_last_line_of_an_untouched_file_predates_the_change(self, round2, dest):
+        _, recorded = assemble_one(round2, dest, located("caller.txt", 3))
+        assert recorded["provenance"] == "pre-existing"
+
+    def test_ang_h2_a_commit_the_repository_tells_blame_to_ignore_still_counts(
+        self, round2, dest, tmp_path
+    ):
+        """A repository may configure blame to skip its formatting commits. Skipping one of the
+        change's own commits would hand its lines to the base and let a regression leave."""
+        source, _ = round2
+        repo = tmp_path / "ignoring"
+        shutil.copytree(source.repo, repo, symlinks=True)
+        (repo / "ignored-revs").write_text(source.meta()["head_sha"] + "\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "config", "blame.ignoreRevsFile",
+                        str(repo / "ignored-revs")], check=True)
+        _, recorded = assemble_one(round2, dest, located("reader.txt", 3), repo_root=repo)
+        assert recorded["provenance"] == "introduced"
+
+    @pytest.mark.parametrize(("path", "line", "expected"), [
+        ("new näme.txt", None, "introduced"), ("caller.txt", None, "pre-existing"),
+        ("reader.txt", None, "undetermined"), ("after.txt", None, "undetermined"),
+        ("gone.txt", None, "introduced"), ("gone.txt", 1, "introduced"),
+        ("before.txt", None, "introduced"),
+    ], ids=["added", "untouched", "modified", "renamed", "deleted", "deleted-with-a-line",
+            "renamed-away"])
+    def test_ang_h3_a_whole_file_location_takes_what_the_change_did_to_the_file(
+        self, round2, dest, path, line, expected
+    ):
+        answer, recorded = assemble_one(round2, dest, located(path, line))
+        assert recorded["provenance"] == expected
+        assert "unresolved_locations" not in answer
+
+    @pytest.mark.parametrize(("path", "line"), [
+        ("never/was.txt", 1), ("reader.txt", 6), ("docs", 1), ("vendored", None),
+    ], ids=["in-neither-tree", "past-the-last-line", "directory", "submodule-entry"])
+    def test_ang_h4_a_location_nothing_places_is_undetermined_and_named(
+        self, round2, dest, path, line
+    ):
+        assert "160000 commit" in round2[0].git("ls-tree", "HEAD", "vendored")
+        answer, recorded = assemble_one(round2, dest, located(path, line))
+        assert recorded["provenance"] == "undetermined"
+        assert recorded["location"] == located(path, line)["location"]
+        assert answer["unresolved_locations"] == [
+            {"finding_id": "correctness.r2.F1", "location": recorded["location"]}
+        ]
+
+    @pytest.mark.parametrize("path", ["../outside.txt", "{repo}/../outside.txt", "/etc/hosts"])
+    def test_ang_h4_a_path_outside_the_repository_is_recorded_as_written(
+        self, round2, dest, path
+    ):
+        source, _ = round2
+        (source.workspace / "outside.txt").write_text("not the repository's\n", encoding="utf-8")
+        written = path.format(repo=source.repo)
+        answer, recorded = assemble_one(round2, dest, located(written, 1))
+        assert recorded["provenance"] == "undetermined"
+        assert recorded["location"] == {"path": written, "line": 1}
+        assert [item["location"]["path"] for item in answer["unresolved_locations"]] == [written]
+
+    @pytest.mark.parametrize("through_link", [False, True], ids=["root", "link-to-the-root"])
+    def test_ang_h5_an_absolute_path_is_recorded_relative_to_the_root(
+        self, round2, dest, tmp_path, through_link
+    ):
+        source, _ = round2
+        link = tmp_path / "link"
+        link.symlink_to(source.repo)
+        root = link if through_link else source.repo
+        answer, recorded = assemble_one(round2, dest, located(str(root / "reader.txt"), 3))
+        assert recorded["location"] == {"path": "reader.txt", "line": 3}
+        assert recorded["provenance"] == "introduced"
+        assert "unresolved_locations" not in answer
+
+    def test_ang_h7_a_finding_without_a_repo_root_refuses(self, round1, dest):
+        code, answer, out = assemble(
+            round1, dest, findings={"correctness": [mechanical("F1", "correctness")]},
+            repo_root=None)
+        assert code == 2
+        assert answer["errors"][0]["code"] == "unreadable-repository"
+        assert not out.exists()
+
+    @pytest.mark.parametrize("clone", [
+        None, ("--single-branch", "--branch", "main"),
+        ("--single-branch", "--branch", "feature", "--depth", "1"),
+    ], ids=["not-a-repository", "no-head-commit", "no-base-commit"])
+    def test_ang_h7_a_repository_that_cannot_answer_refuses(self, round1, dest, tmp_path, clone):
+        root = tmp_path / "elsewhere"
+        if clone is None:
+            root.mkdir()
+        else:
+            subprocess.run(["git", "clone", "-q", *clone, round1.repo.as_uri(), str(root)],
+                           check=True)
+        code, answer, out = assemble(
+            round1, dest, findings={"correctness": [mechanical("F1", "correctness")]},
+            repo_root=root)
+        assert code == 2
+        assert answer["errors"][0]["code"] == "unreadable-repository"
+        assert not out.exists()
+
+    def test_ang_h7_a_clean_round_needs_no_repo_root(self, round1, dest):
+        code, answer, out = assemble(round1, dest, repo_root=None)
+        assert code == 0, answer
+        assert json.loads(out.read_text(encoding="utf-8"))["schema_version"] == "4"
+
+    @pytest.mark.parametrize("line", [2, None], ids=["line", "whole-file"])
+    @pytest.mark.parametrize(("where", "evidence", "expected"), [
+        ("evidence", "breaks at `reader.txt:3`", "undetermined"),
+        ("claim", "reader.txt:4 closes the handle this still reads", "undetermined"),
+        ("evidence", "see caller.txt:1, then new näme.txt:1.", "undetermined"),
+        ("evidence", "reader.txt:2 and caller.txt:1 both predate it", "pre-existing"),
+        ("evidence", "copied from `old reader.txt:3`", "pre-existing"),
+        ("evidence", "vendor/reader.txt:3 and reader.txt:6 are not there", "pre-existing"),
+    ], ids=["changed-line", "claim", "spaced-name", "untouched-lines", "longer-name",
+            "unresolvable"])
+    def test_ang_h9_a_cited_line_the_change_wrote_leaves_it_undetermined(
+        self, round2, dest, line, where, evidence, expected
+    ):
+        finding = located("caller.txt", line, **{where: evidence})
+        answer, recorded = assemble_one(round2, dest, finding)
+        assert recorded["provenance"] == expected
+        assert "unresolved_locations" not in answer
+
+    def test_ang_h10_a_pre_existing_mechanical_finding_stays_mechanical(self, round2, dest):
+        answer, recorded = assemble_one(round2, dest, located("reader.txt", 2))
+        assert (recorded["type"], recorded["provenance"]) == ("mechanical", "pre-existing")
+        assert "downgraded_from" not in recorded
+        assert answer["mechanical"] == 1
 
 
 class TestSurface:

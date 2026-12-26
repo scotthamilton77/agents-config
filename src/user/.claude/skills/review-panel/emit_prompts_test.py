@@ -206,19 +206,21 @@ def lens_report(name: str, verdict: str = "findings", **overrides: Any) -> dict:
 def mechanical(finding_id: str, lens: str = "correctness") -> dict:
     return {"id": finding_id, "lens": lens, "type": "mechanical", "ac": "C1",
             "claim": "the reader drops the trailing record",
-            "evidence": "tests/test_reader.py::test_trailing fails"}
+            "evidence": "tests/test_reader.py::test_trailing fails", "severity": "breaks",
+            "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"}
 
 
 def advisory(finding_id: str, lens: str = "security") -> dict:
     return {"id": finding_id, "lens": lens, "type": "advisory", "ac": "C1",
-            "claim": "the temp path is world-readable"}
+            "claim": "the temp path is world-readable", "severity": "breaks",
+            "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"}
 
 
 def verdict_doc(repo: Repo, round_no: int, head: str, lenses: list[str],
                 findings: list[dict], **overrides: Any) -> dict:
     raised = {finding["lens"] for finding in findings}
     doc = {
-        "schema_version": "3", "artifact_class": "typed-code", "round": round_no,
+        "schema_version": "4", "artifact_class": "typed-code", "round": round_no,
         "base_sha": repo.base, "head_sha": head, "claim_id": "claim-7",
         "retained_categories": [], "staffing_record": {"digest": DIGEST},
         "lenses": [lens_report(name, "findings" if name in raised else "clean")
@@ -232,7 +234,7 @@ def verdict_doc(repo: Repo, round_no: int, head: str, lenses: list[str],
 
 def verdict_round1(repo: Repo) -> dict:
     return {
-        "schema_version": "3", "artifact_class": "typed-code", "round": 1,
+        "schema_version": "4", "artifact_class": "typed-code", "round": 1,
         "base_sha": repo.base, "head_sha": repo.head, "claim_id": "claim-7",
         "retained_categories": [], "staffing_record": {"digest": DIGEST},
         "prior_dispositions": [], "verdict": "findings",
@@ -252,9 +254,11 @@ def verdict_round1(repo: Repo) -> dict:
         "findings": [
             {"id": "f1", "lens": "correctness", "type": "mechanical", "ac": "C1",
              "claim": "the reader drops the trailing record",
-             "evidence": "tests/test_reader.py::test_trailing fails"},
+             "evidence": "tests/test_reader.py::test_trailing fails", "severity": "breaks",
+             "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"},
             {"id": "f2", "lens": "security", "type": "advisory", "ac": "C1",
-             "claim": "the temp path is world-readable"},
+             "claim": "the temp path is world-readable", "severity": "misleads",
+             "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"},
         ],
     }
 
@@ -843,6 +847,29 @@ class TestRoundsAndLedger:
         code, result = run(flat, capsys)
         assert code == 2 and result["errors"][0]["code"] == "bad-prior-verdict"
         assert "clean" in result["errors"][0]["message"] or "0" in result["errors"][0]["message"]
+
+    @pytest.mark.parametrize("old_round", [None, 1, 2])
+    def test_ang_h8_a_version_3_prior_verdict_is_refused(self, repo, acs_file, tmp_path, capsys,
+                                                         old_round):
+        """A version 3 finding holds no provenance and no severity to transfer or compare on.
+        One such verdict among version 4 ones refuses the round, wherever it falls."""
+        paths = []
+        for round_no in (1, 2):
+            document = verdict_doc(repo, round_no, repo.head, TYPED_CODE_LENSES, [])
+            if round_no == old_round:
+                document["schema_version"] = "3"
+            paths += ["--prior-verdict",
+                      str(write_json(tmp_path / f"verdict-{round_no}.json", document))]
+        head = repo.write_lines(4, "fix.txt")
+        out_dir = tmp_path / "out"
+        flat = argv(repo, acs_file, out_dir, **{"--round": "3", "--head-sha": head})
+        code, result = run([*flat, *paths, "--schema", str(REVIEW_VERDICT_SCHEMA)], capsys)
+        if old_round is None:
+            assert code == 0 and result["emitted"] is True
+            return
+        assert code == 2 and result["errors"][0]["code"] == "bad-prior-verdict"
+        assert "schema_version '3'" in result["errors"][0]["message"]
+        assert not out_dir.exists()
 
     def test_the_round_one_fixture_is_a_valid_current_envelope(self, repo):
         """The fixture every ledger test builds on has to satisfy the schema on its own, or a

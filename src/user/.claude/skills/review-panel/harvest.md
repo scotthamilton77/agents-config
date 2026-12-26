@@ -300,6 +300,31 @@ transport, and model that actually produced each report, substitutions included.
 closed — a missing report, a report for an unstaffed lens, a lens whose every ingest the gate
 refused, and output from a dispatch the gate never authorized all refuse rather than assemble.
 
+```bash
+uv run <skill-dir>/assemble_verdict.py --round-dir /tmp/round-1 --routes routes.json \
+  --report correctness=correctness.json --report security=security.json \
+  --repo-root /path/to/repo --out verdict-1.json
+```
+
+A finding with no severity, no location, or a value outside what the prompt asked for refuses as
+`bad-report`, naming the lens and the finding. Re-dispatch that lens with reason
+`unusable-output`. Never fill the value in by hand, because the severity and the location are the
+reviewer's to state.
+
+The assembler sets each finding's `provenance` itself and discards one a lens wrote. It runs git
+blame at the reviewed head and compares the result with the round's base, on a delta round too:
+
+- `introduced`: the change wrote the line, added the file or deleted it.
+- `pre-existing`: the line or the whole file predates the change, and no `path:line` in the
+  finding's claim or evidence is a line the change wrote.
+- `undetermined`: neither can be told, as for a whole-file finding on a file the change modified.
+
+That is why `--repo-root` is required whenever a report carries a finding. Assembly refuses as
+`unreadable-repository` when the flag is missing, or when that repository does not hold the round's
+base and head commits. A well-formed location that the repository cannot place, such as a line past
+the end of the file, costs no re-dispatch. The finding stays live with its location as the lens
+wrote it, and the summary lists it under `unresolved_locations`.
+
 It resolves the two judgment-shaped cases mechanically. A finding marked `mechanical` with no
 evidence is downgraded to `advisory` with `downgraded_from` set — never dropped, never left
 mechanical: an unevidenced mechanical cannot be acted on anyway, and the marker keeps the
