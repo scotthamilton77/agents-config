@@ -3,7 +3,7 @@ name: tdd
 description: The red-to-green loop and the discipline that keeps it honest. Use when implementing a feature or bugfix test-first, when failing tests have been handed over to be made green, when the user says "red-green-refactor" or "test-first", or when about to write production code that no test yet demands. A handed-over test that looks wrong escalates here rather than being edited; `test-review` governs only when judging a suite is itself the job.
 admission:
   prevents: The two model defaults that make a test suite prove nothing — writing the implementation first and back-filling tests that pass on arrival, and editing a handed-over failing test until it agrees with the code that was written instead of the contract it encodes.
-  cost: A hard stop that waits for the user whenever a handed-over test looks wrong, rather than editing it. On a risky change, one more test run for each deliberate break.
+  cost: A hard stop that waits for the user whenever a handed-over test looks wrong, rather than editing it. On a risky change, one test run for each deliberate break, and two more for each break that exposes a missing test.
   remove_when: The executor enforces the loop mechanically — refusing work whose tests did not fail before the implementation existed — so the discipline no longer has to be read to be obeyed.
 ---
 
@@ -166,9 +166,15 @@ every other kind.
 
 When every test passes on a break, a test is missing. Write it, watch it fail on
 the break, restore the code and watch it pass. Handed-over tests stay as they
-are; put yours beside them. Skip a break nobody could observe. At the end,
-confirm the production code matches what you started from, and report which
-breaks you ran and which ones needed a new test.
+are; put yours beside them. Skip a break nobody could observe.
+
+Two rules above do not apply to this step. A break is temporary, so no failing
+test has to ask for it. The code stays while you add the missing test, because
+the break supplies the red. Code that no failing test ever asked for is still
+deleted.
+
+At the end, confirm the production code matches what you started from, and
+report which breaks you ran and which ones needed a new test.
 
 ## Red flags
 
