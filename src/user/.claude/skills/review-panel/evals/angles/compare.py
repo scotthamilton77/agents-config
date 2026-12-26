@@ -3,10 +3,11 @@
 # requires-python = ">=3.11"
 # dependencies = ["jsonschema>=4"]
 # ///
-"""Compare how often the correctness seat finds three seeded defects under two mandates.
+"""Compare how often the correctness seat finds three seeded defects under two mandates, or
+measure whether it locates and labels them.
 
-Usage: uv run compare.py run <records> --model <model>
-       uv run compare.py score <records> [--cases <path>]
+Usage: uv run compare.py run <records> --model <model> [--severity]
+       uv run compare.py score <records> [--cases <path>] [--severity]
        uv run compare.py settle <records> [--rulings <path>] [--cases <path>]
 
 The plain arm's mandate names no angle, and the angled arm's names five. Both texts are held here,
@@ -15,6 +16,10 @@ the one the skill emits. Each fixture beside this script is a base tree, a chang
 defect, the criteria the change was made to, and a key naming the defect's file, its lines at the
 head and its wrong outcome. Take the model from the model routing table's cell for the codex
 transport at the frontier tier. The effort is the seat's pin.
+
+`--severity` measures the prompt as the skill ships it, in one arm. A run counts there when a
+finding whose `location` is on the seeded lines states the seeded outcome and is labelled `breaks`,
+and the measurement passes when two of the three runs count on every fixture.
 
 `run` writes one record per run under `<records>/runs/` and never repeats a run that holds one, with
 a report or without. An attempt that never reached the model is kept under `<records>/unserved/`.
@@ -95,6 +100,9 @@ MANDATES = {
     ),
 }
 ARMS = tuple(MANDATES)
+# The one arm of the severity measurement, which reads whichever mandate the skill ships.
+SHIPPED = "shipped"
+NEEDED = 2
 SCORER = "z-ai/glm-5.3"
 SCORER_EFFORT = "high"
 SAMPLE = 5
@@ -160,9 +168,10 @@ def suite_exit(repo: Path, fixture: str) -> int:
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}).returncode
 
 
-def emit(slot: Path, fixture: str, mandate: str) -> tuple[str, str]:
+def emit(slot: Path, fixture: str, mandate: str | None) -> tuple[str, str]:
     """The correctness prompt the emitter writes for one mandate, and the seat's effort.
 
+    With no mandate the prompt keeps the one the skill ships.
     Only the diff the prompt names stays beside the checkout.
     """
     repo, base, head = build(slot, fixture)
@@ -180,7 +189,7 @@ def emit(slot: Path, fixture: str, mandate: str) -> tuple[str, str]:
                        "head_sha": head}],
         }
         for one in lenses:
-            if one["lens"] == LENS:
+            if one["lens"] == LENS and mandate is not None:
                 one["mandate"] = mandate
         for name, value in {**records, "contracts": roster}.items():
             (Path(folder) / f"{name}.json").write_text(json.dumps(value), encoding="utf-8")
@@ -239,13 +248,13 @@ def review(slot: Path, prompt: str, model: str, effort: str) -> dict[str, Any]:
     return {**result, "metadata": run_plan.codex_metadata(transcript)}
 
 
-def plan() -> list[list[dict[str, Any]]]:
-    """Every run, in pairs that share one checkout path so that their prompts can match.
+def plan(arms: tuple[str, ...] = ARMS) -> list[list[dict[str, Any]]]:
+    """Every run, in groups of one run per arm that share a checkout path so their prompts match.
 
-    A pair runs one arm after the other, and the arm that goes first alternates.
+    A group runs one arm after the other, and the arm that goes first alternates.
     """
     return [[{"run": f"{fixture}-{arm}-{repeat}", "fixture": fixture, "arm": arm}
-             for arm in (ARMS if repeat % 2 else ARMS[::-1])]
+             for arm in (arms if repeat % 2 else arms[::-1])]
             for repeat in range(1, REPEATS + 1) for fixture in FIXTURES]
 
 
@@ -265,7 +274,8 @@ def shipped_commit(records: Path) -> str:
     return git(PANEL, "rev-parse", "HEAD")
 
 
-def run_all(records: Path, model: str, dispatch: Any = review) -> dict[str, Any]:
+def run_all(records: Path, model: str, dispatch: Any = review,
+            arms: tuple[str, ...] = ARMS) -> dict[str, Any]:
     """Dispatch every run that has no record, four at a time, and record each as it ends."""
     commit = shipped_commit(records)
     runs = records / "runs"
@@ -277,7 +287,7 @@ def run_all(records: Path, model: str, dispatch: Any = review) -> dict[str, Any]
             path = runs / f"{one['run']}.json"
             if path.exists() or down.is_set():
                 continue
-            prompt, effort = emit(slot, one["fixture"], MANDATES[one["arm"]])
+            prompt, effort = emit(slot, one["fixture"], MANDATES.get(one["arm"]))
             result = dispatch(slot, prompt, model, effort)
             tail = "\n".join(result["stderr"].splitlines()[-run_plan.STDERR_TAIL_LINES:])
             metadata = result["metadata"]
@@ -303,7 +313,7 @@ def run_all(records: Path, model: str, dispatch: Any = review) -> dict[str, Any]
             ThreadPoolExecutor(AT_ONCE) as pool:
         root = Path(folder).resolve()
         walks = [pool.submit(walk, root / str(number), pair)
-                 for number, pair in enumerate(plan(), 1)]
+                 for number, pair in enumerate(plan(arms), 1)]
         for one in walks:
             one.result()
     return {"dispatched": done}
@@ -337,6 +347,21 @@ def places(text: str, key: dict[str, Any]) -> bool:
     return False
 
 
+def located(location: Any, key: dict[str, Any]) -> bool:
+    """Whether a finding's location names the key's file and a line inside the key's range.
+
+    A reviewer that opens files by absolute path tends to report them that way, so the file's path
+    inside a run's checkout names it too.
+    """
+    if not isinstance(location, dict):
+        return False
+    path, line = location.get("path"), location.get("line")
+    return (isinstance(path, str) and isinstance(line, int)
+            and (path == key["file"]
+                 or (path.startswith("/") and path.endswith(f"/repo/{key['file']}")))
+            and key["first_line"] <= line <= key["last_line"])
+
+
 def findings_of(record: dict[str, Any]) -> list[dict[str, Any]] | None:
     """The findings of the report a run returned, or None when it returned no report."""
     try:
@@ -350,16 +375,23 @@ def findings_of(record: dict[str, Any]) -> list[dict[str, Any]] | None:
 
 
 def placed(record: dict[str, Any]) -> list[dict[str, Any]]:
-    """The run's findings that cite the seeded defect's lines, as results entries."""
+    """The run's findings that place the seeded defect, as results entries.
+
+    A finding's location places it. In the comparison a finding with no location is placed by the
+    lines its prose cites. In the severity measurement it is not placed at all, and an entry there
+    keeps the severity its reviewer gave.
+    """
     key = key_of(record["fixture"])
+    shipped = record.get("arm") == SHIPPED
     entries = []
     for number, one in enumerate(findings_of(record) or [], 1):
-        if places(f"{one.get('claim') or ''}\n{one.get('evidence') or ''}", key):
+        if (located(one.get("location"), key) if shipped or "location" in one else
+                places(f"{one.get('claim') or ''}\n{one.get('evidence') or ''}", key)):
             entries.append({
                 "run": record["run"], "finding": str(one.get("id") or f"#{number}"),
                 "model": record["model"], "claim": str(one.get("claim") or ""),
                 "key": key["outcome"], "scorer": None, "sampled": False, "owner": None,
-                "final": None,
+                "final": None, **({"severity": one.get("severity")} if shipped else {}),
             })
     return entries
 
@@ -425,23 +457,31 @@ def settle(results: dict[str, Any], rulings: dict[str, str]) -> dict[str, Any]:
             raise Refused(f"{case}: {ruling!r} is not a ruling on a case of this comparison")
         names[case]["owner"] = ruling
     missing = [case_id(results, one) for one in owner_rules(results) if one["owner"] is None]
-    detected = None
+    detected = passes = None
     if not missing:
         for one in results["findings"]:
             one["final"] = one["owner"] or one["scorer"]["verdict"]
-        same = {one["run"] for one in results["findings"] if one["final"] == "same"}
-        detected = {arm: sum(one["arm"] == arm and one["run"] in same for one in results["runs"])
-                    for arm in ARMS}
+        shipped = any(one["arm"] == SHIPPED for one in results["runs"])
+        # The comparison counts each arm's runs that found the defect. The severity measurement
+        # counts each fixture's, and only those that also labelled it `breaks`.
+        group, names = ("fixture", FIXTURES) if shipped else ("arm", ARMS)
+        counted = {one["run"] for one in results["findings"] if one["final"] == "same"
+                   and (not shipped or one["severity"] == "breaks")}
+        detected = {name: sum(one[group] == name and one["run"] in counted
+                              for one in results["runs"]) for name in names}
+        passes = (min(detected.values()) >= NEEDED if shipped
+                  else detected["angled"] > detected["plain"])
     results["missing_rulings"] = missing
     results["detected"] = detected
-    results["passes"] = None if detected is None else detected["angled"] > detected["plain"]
+    results["passes"] = passes
     return results
 
 
-def score_all(records: Path, ask: Any = ask_scorer) -> dict[str, Any]:
+def score_all(records: Path, ask: Any = ask_scorer,
+              arms: tuple[str, ...] = ARMS) -> dict[str, Any]:
     """Place every run's findings, score each placed one once, and draw the owner's sample."""
     runs = []
-    for one in (one for pair in plan() for one in pair):
+    for one in (one for pair in plan(arms) for one in pair):
         path = records / "runs" / f"{one['run']}.json"
         if not path.exists():
             raise Refused(f"{one['run']} has no record; score after every run has one")
@@ -486,23 +526,27 @@ def write_cases(results: dict[str, Any], path: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Compare two correctness mandates.")
+    parser = argparse.ArgumentParser(description="Compare two correctness mandates, or measure "
+                                                 "the severity and location the seat gives.")
     parser.add_argument("step", choices=("run", "score", "settle"))
     parser.add_argument("records", type=Path)
     parser.add_argument("--model")
     parser.add_argument("--cases", type=Path)
     parser.add_argument("--rulings", type=Path)
+    parser.add_argument("--severity", action="store_true",
+                        help="run or score the severity measurement, over the shipped prompt")
     args = parser.parse_args(argv)
+    arms = (SHIPPED,) if args.severity else ARMS
     run_plan.exit_on_term()
     results_path = args.records / "results.json"
     try:
         if args.step == "run":
             if not args.model:
                 raise Refused("run needs --model")
-            outcome = run_all(args.records, args.model)
+            outcome = run_all(args.records, args.model, arms=arms)
         else:
             if args.step == "score":
-                results = score_all(args.records)
+                results = score_all(args.records, arms=arms)
             else:
                 rulings = json.loads(args.rulings.read_text("utf-8")) if args.rulings else {}
                 results = settle(json.loads(results_path.read_text("utf-8")), rulings)

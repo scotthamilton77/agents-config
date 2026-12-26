@@ -60,6 +60,16 @@ DIGEST = "sha256:" + "a" * 64
 CONTINUE = "continue-2-with-staffing-advice"
 ESCALATE = "terminate-escalate-human"
 BOUNCE = "terminate-bounce-upstream"
+RUBRIC = """\
+`severity` says what happens if the finding is left as it is. Every lens on the panel uses the same three levels.
+- `breaks`: following the artifact as written gives a wrong result, a failure, data loss or a security exposure. In prose, a person or agent who follows it does the wrong thing.
+- `misleads`: it works, and a reader or caller is likely to misuse it or be misled.
+- `polish`: wording, style or consistency, with no effect on behaviour.
+Choose the level by the consequence you can name. How sure you are is what `type` records. Severity orders findings. It never decides whether one blocks.
+"""
+LOCATION_RULE = """\
+`location` says where the defect is. `path` is relative to the repository root. `line` is the 1-based line in that file at the reviewed head. Name the line a fixer changes first. When a line this change added or modified produces the defect, or causes it somewhere else, name that line and cite the other place in the evidence as `path:line`. Name a line this change did not touch only when the defect would still be there with the change reverted. For something that is missing, name the changed line it belongs beside. Leave `line` out in two cases only. The defect belongs to the file as a whole, or this change deleted the file that causes it, and `path` then names the deleted file.
+"""
 
 
 class Repo:
@@ -196,19 +206,21 @@ def lens_report(name: str, verdict: str = "findings", **overrides: Any) -> dict:
 def mechanical(finding_id: str, lens: str = "correctness") -> dict:
     return {"id": finding_id, "lens": lens, "type": "mechanical", "ac": "C1",
             "claim": "the reader drops the trailing record",
-            "evidence": "tests/test_reader.py::test_trailing fails"}
+            "evidence": "tests/test_reader.py::test_trailing fails", "severity": "breaks",
+            "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"}
 
 
 def advisory(finding_id: str, lens: str = "security") -> dict:
     return {"id": finding_id, "lens": lens, "type": "advisory", "ac": "C1",
-            "claim": "the temp path is world-readable"}
+            "claim": "the temp path is world-readable", "severity": "breaks",
+            "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"}
 
 
 def verdict_doc(repo: Repo, round_no: int, head: str, lenses: list[str],
                 findings: list[dict], **overrides: Any) -> dict:
     raised = {finding["lens"] for finding in findings}
     doc = {
-        "schema_version": "3", "artifact_class": "typed-code", "round": round_no,
+        "schema_version": "4", "artifact_class": "typed-code", "round": round_no,
         "base_sha": repo.base, "head_sha": head, "claim_id": "claim-7",
         "retained_categories": [], "staffing_record": {"digest": DIGEST},
         "lenses": [lens_report(name, "findings" if name in raised else "clean")
@@ -222,7 +234,7 @@ def verdict_doc(repo: Repo, round_no: int, head: str, lenses: list[str],
 
 def verdict_round1(repo: Repo) -> dict:
     return {
-        "schema_version": "3", "artifact_class": "typed-code", "round": 1,
+        "schema_version": "4", "artifact_class": "typed-code", "round": 1,
         "base_sha": repo.base, "head_sha": repo.head, "claim_id": "claim-7",
         "retained_categories": [], "staffing_record": {"digest": DIGEST},
         "prior_dispositions": [], "verdict": "findings",
@@ -242,9 +254,11 @@ def verdict_round1(repo: Repo) -> dict:
         "findings": [
             {"id": "f1", "lens": "correctness", "type": "mechanical", "ac": "C1",
              "claim": "the reader drops the trailing record",
-             "evidence": "tests/test_reader.py::test_trailing fails"},
+             "evidence": "tests/test_reader.py::test_trailing fails", "severity": "breaks",
+             "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"},
             {"id": "f2", "lens": "security", "type": "advisory", "ac": "C1",
-             "claim": "the temp path is world-readable"},
+             "claim": "the temp path is world-readable", "severity": "misleads",
+             "location": {"path": "a.txt", "line": 1}, "provenance": "introduced"},
         ],
     }
 
@@ -557,6 +571,50 @@ class TestPromptBoundary:
             assert "UNTRUSTED CONTENT" not in contract
 
 
+class TestSeverityAndLocation:
+    @pytest.mark.parametrize("mode", ["round-one", "delta", "sweep"])
+    @pytest.mark.parametrize("artifact_class", sorted(CLASSES))
+    def test_ang_p1_every_prompt_asks_for_a_severity_and_a_location(
+        self, repo, acs_file, tmp_path, capsys, artifact_class, mode
+    ):
+        """A trend adds severities across lenses, so every lens reads the same rubric and the
+        same location rule, byte for byte, whatever its class and whatever its scope."""
+        flat = class_round(tmp_path, repo, acs_file, artifact_class, mode)
+        code, result = run(flat, capsys)
+        assert code == 0, result
+        emitted = prompts(out_dir_of(flat))
+        assert emitted
+        for name, text in emitted.items():
+            contract = text[text.index("## Completion contract"):text.index(emitter.FENCE_OPEN)]
+            assert contract.count(f"\n\n{RUBRIC}") == 1, name
+            assert contract.count(f"\n\n{LOCATION_RULE}\n") == 1, name
+            shape = json.loads(contract.split("```json\n")[1].split("\n```")[0])
+            finding = shape["findings"][0]
+            assert finding["severity"] == "breaks|misleads|polish", name
+            assert set(finding["location"]) == {"path", "line"}, name
+            assert isinstance(finding["location"]["line"], int), name
+
+    @pytest.mark.parametrize("artifact_class", sorted(CLASSES))
+    def test_ang_p2_each_prompt_carries_its_own_lens_examples_and_no_other(
+        self, repo, acs_file, tmp_path, capsys, artifact_class
+    ):
+        """The scale is shared and its calibration is local, so a lens reads one example per
+        level from its own domain and none from a domain another lens holds."""
+        flat = class_round(tmp_path, repo, acs_file, artifact_class, "round-one")
+        code, result = run(flat, capsys)
+        assert code == 0, result
+        emitted = prompts(out_dir_of(flat))
+        assert sorted(emitted) == sorted(lens["lens"] for lens in CLASSES[artifact_class]["lenses"])
+        for name, text in emitted.items():
+            contract = text[text.index("## Completion contract"):text.index(emitter.FENCE_OPEN)]
+            for lens in (one for each in CLASSES.values() for one in each["lenses"]):
+                for level, example in lens["severity_examples"].items():
+                    if lens["lens"] == name:
+                        assert contract.count(f"- `{level}`: {example}\n") == 1, (name, level)
+                    else:
+                        assert example not in text, (name, lens["lens"], level)
+
+
 class TestRoundsAndLedger:
     def test_b4_no_claim_is_refused(self, repo, acs_file, tmp_path, capsys):
         """A push carrying no readiness or fix claim triggers no round."""
@@ -790,6 +848,29 @@ class TestRoundsAndLedger:
         assert code == 2 and result["errors"][0]["code"] == "bad-prior-verdict"
         assert "clean" in result["errors"][0]["message"] or "0" in result["errors"][0]["message"]
 
+    @pytest.mark.parametrize("old_round", [None, 1, 2])
+    def test_ang_h8_a_version_3_prior_verdict_is_refused(self, repo, acs_file, tmp_path, capsys,
+                                                         old_round):
+        """A version 3 finding holds no provenance and no severity to transfer or compare on.
+        One such verdict among version 4 ones refuses the round, wherever it falls."""
+        paths = []
+        for round_no in (1, 2):
+            document = verdict_doc(repo, round_no, repo.head, TYPED_CODE_LENSES, [])
+            if round_no == old_round:
+                document["schema_version"] = "3"
+            paths += ["--prior-verdict",
+                      str(write_json(tmp_path / f"verdict-{round_no}.json", document))]
+        head = repo.write_lines(4, "fix.txt")
+        out_dir = tmp_path / "out"
+        flat = argv(repo, acs_file, out_dir, **{"--round": "3", "--head-sha": head})
+        code, result = run([*flat, *paths, "--schema", str(REVIEW_VERDICT_SCHEMA)], capsys)
+        if old_round is None:
+            assert code == 0 and result["emitted"] is True
+            return
+        assert code == 2 and result["errors"][0]["code"] == "bad-prior-verdict"
+        assert "schema_version '3'" in result["errors"][0]["message"]
+        assert not out_dir.exists()
+
     def test_the_round_one_fixture_is_a_valid_current_envelope(self, repo):
         """The fixture every ledger test builds on has to satisfy the schema on its own, or a
         test aimed at one rule passes because a different rule rejected the document first."""
@@ -945,6 +1026,29 @@ class TestProfileTable:
         code, result = run(argv(repo, acs_file, tmp_path / "out"), capsys)
         assert code == 2, name
         assert result["errors"][0]["code"] == "bad-profile-table", name
+
+    @pytest.mark.parametrize("artifact_class, name, mutate, levels", [
+        ("prose", "standalone-read", lambda lens: lens.pop("severity_examples"),
+         ["breaks", "misleads", "polish"]),
+        ("spec", "ac-testability", lambda lens: lens["severity_examples"].pop("misleads"),
+         ["misleads"]),
+        ("typed-code", "security", lambda lens: lens["severity_examples"].update(polish="  "),
+         ["polish"]),
+    ])
+    def test_ang_p3_a_lens_without_an_example_for_every_level_is_refused(
+        self, repo, acs_file, tmp_path, capsys, monkeypatch, artifact_class, name, mutate, levels
+    ):
+        """A lens with no example reads the shared scale uncalibrated, so the contracts file is
+        refused whichever class the round is for, naming what is missing."""
+        self._write_table(tmp_path, monkeypatch, lambda doc: mutate(next(
+            lens for lens in doc["classes"][artifact_class]["lenses"] if lens["lens"] == name)))
+        code, result = run(argv(repo, acs_file, tmp_path / "out"), capsys)
+        assert code == 2
+        assert result["errors"][0]["code"] == "bad-lens-contract"
+        message = result["errors"][0]["message"]
+        assert repr(name) in message
+        assert [level for level in ("breaks", "misleads", "polish") if level in message] == levels
+        assert not (tmp_path / "out").exists()
 
     def test_b8_the_shipped_table_carries_every_minimum_row(self):
         """The rows the contract names as minimum, with the one no-gate row among them."""
@@ -1656,12 +1760,14 @@ class TestDispositions:
 
     @staticmethod
     def _prose_located_round(tmp_path, repo, acs_file, entry, where="evidence",
-                             located="docs/routing.md"):
+                             located="docs/routing.md", finding=None):
         """Round 1's mechanical finding sits in a file the lens itself named, in its claim
-        or in its evidence, with the other field left as the fixture wrote it."""
+        or in its evidence, with the other field left as the fixture wrote it. `finding`
+        overrides whole fields of that finding."""
         verdict = verdict_round1(repo)
         verdict["findings"][0][where] = (
             f"{located}:12 credits the gate with a refusal the gate does not make")
+        verdict["findings"][0].update(finding or {})
         head = repo.write_lines(4, "fix.txt")
         prior = write_json(tmp_path / "verdict-1.json", verdict)
         ledger = write_json(tmp_path / "dispositions.json", [
@@ -1703,6 +1809,28 @@ class TestDispositions:
         code, result = run(flat, capsys)
         assert code == 2 and result["errors"][0]["code"] == "unsupported-fix"
         assert "'artifact'" in result["errors"][0]["message"]
+
+    @pytest.mark.parametrize("path, evidence, admitted", [
+        ("docs/routing.md", "the gate makes no such refusal", True),
+        ("src/reader.py", "docs/routing.md:12 credits the gate with a refusal", True),
+        ("src/reader.py", "the gate makes no such refusal", False),
+        ("site/docs/routing.md", "the gate makes no such refusal", False),
+    ])
+    def test_ang_p5_a_prose_fix_is_admitted_when_the_finding_locates_the_file(
+        self, repo, acs_file, tmp_path, capsys, path, evidence, admitted
+    ):
+        """The finding's location is where the lens says the defect is, so it names the Markdown
+        file whatever the prose says, and the prose still names it when the location does not.
+        A location is one exact path, so a longer path ending the same way is another file."""
+        flat, _ = self._prose_located_round(
+            tmp_path, repo, acs_file,
+            {"artifact": "docs/routing.md", "evidence": "the sentence is rewritten"},
+            finding={"evidence": evidence, "location": {"path": path, "line": 12}})
+        code, result = run(flat, capsys)
+        if admitted:
+            assert code == 0 and result["emitted"] is True
+        else:
+            assert code == 2 and result["errors"][0]["code"] == "unsupported-fix"
 
     def test_b6_a_typed_code_fix_names_the_test_that_shows_it(self, repo, acs_file, tmp_path,
                                                               capsys):

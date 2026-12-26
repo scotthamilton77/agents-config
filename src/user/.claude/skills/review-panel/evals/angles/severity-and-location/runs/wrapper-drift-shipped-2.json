@@ -1,0 +1,16 @@
+{
+  "run": "wrapper-drift-shipped-2",
+  "fixture": "wrapper-drift",
+  "arm": "shipped",
+  "commit": "a7017bdb5e993201efc821633f93a26fbaa6b2e9",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "response_id": "resp_0939eb645f41dad2016b2c8e38ef4087d1b0281fac0cdc4807",
+  "prompt_sha256": "8780e3ae66eabd133e47e5cbf94323d2bd17f161c09da58b5f22258eed522b9d",
+  "started": "2026-12-24T03:14:22Z",
+  "ended": "2026-12-24T03:15:20Z",
+  "exit": 0,
+  "capped": false,
+  "tool_calls": 11,
+  "output": "{\n  \"findings\": [\n    {\n      \"ac\": \"C5: Nothing else about reporting or pruning changes. C2: A document on hold is never deleted.\",\n      \"claim\": \"Pruning with --copy deletes documents from the live bucket instead of the copy. It can delete a live document on hold when the corresponding copy is not held, or fail if the key exists only in the copy.\",\n      \"evidence\": \"cli.py:48 wraps the copy's DirectoryStore, but CachedStore.delete resolves the registered live bucket. An in-memory reproduction with an old, unheld copy of old.txt and a held live old.txt returned ['old.txt'], left the copy intact, and deleted the held live document.\",\n      \"id\": \"f1\",\n      \"lens\": \"correctness\",\n      \"location\": {\n        \"line\": 42,\n        \"path\": \"docvault/cache.py\"\n      },\n      \"severity\": \"breaks\",\n      \"type\": \"mechanical\"\n    },\n    {\n      \"ac\": \"C1: Of several written at the same moment, the first by key is kept.\",\n      \"claim\": \"Equal timestamps are resolved by the store's enumeration order rather than by key, so a valid Store implementation can cause the first key to be deleted.\",\n      \"evidence\": \"The sort compares only written_at. Store.keys() has no ordering requirement in docvault/stores.py. With keys ['b.txt', 'a.txt'], identical bodies, and equal timestamps newer than the cutoff, prune(..., drop_repeats=True) returned ['a.txt'] and kept b.txt.\",\n      \"id\": \"f2\",\n      \"lens\": \"correctness\",\n      \"location\": {\n        \"line\": 26,\n        \"path\": \"docvault/retention.py\"\n      },\n      \"severity\": \"breaks\",\n      \"type\": \"mechanical\"\n    }\n  ],\n  \"lens\": \"correctness\",\n  \"verdict\": \"findings\"\n}\n"
+}
