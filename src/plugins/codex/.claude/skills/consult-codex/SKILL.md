@@ -47,7 +47,8 @@ a question. Ask if several fit and the user hasn't specified whom to ask.
 - `list` shows each advisor, whether a consultation is running (`busy`), and
   when and by which session it was last asked.
 - `log NAME` prints its questions and replies, oldest first. `--last 3` keeps
-  the latest three.
+  the latest three. It shows the asker as the message states it, so anyone who
+  can type into an attached conversation can imitate one.
 - `tell NAME` sends the user's own note, from stdin, into that advisor's
   conversation. Run it only with words the user gave for this advisor. The
   note records the sending session, but cannot prove who typed it. An attached

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -71,7 +72,9 @@ def test_live(repo, monkeypatch):
         "child": ("idle", repo, {"subAgent": {}}),
         "nested": ("idle", repo / "vendor", "cli"),
     }
-    questions = []
+    questions, seen = [], []
+    answering = threading.Event()
+    answering.set()
     subprocess.run(["git", "init", "-q", "vendor"], check=True)
 
     def respond(ws):
@@ -81,6 +84,7 @@ def test_live(repo, monkeypatch):
             if method == "initialized":
                 continue
             tid = params.get("threadId")
+            seen.append((method, set(params)))
             result = {}
             if method == "thread/loaded/list":
                 result = {"data": list(threads)}
@@ -94,6 +98,7 @@ def test_live(repo, monkeypatch):
                         source=source,
                         name=tid,
                         updatedAt=1,
+                        turns=[],
                         path=str(SCRIPT) if tid != "empty" else None,
                         canAcceptDirectInput=tid != "blocked",
                     )
@@ -103,6 +108,7 @@ def test_live(repo, monkeypatch):
                 result = {"turn": {"id": "mine"}}
             ws.send(json.dumps({"id": msg["id"], "result": result}))
             if method == "turn/start":
+                answering.wait(10)
                 for turn, answer in [("different", "wrong"), ("mine", "right")]:
                     item = dict(type="agentMessage", text=answer, phase="final_answer")
                     ws.send(
@@ -153,6 +159,32 @@ def test_live(repo, monkeypatch):
             assert json.loads(run("list")) == before
             assert questions[1][0] == "ux"
             assert "Note from the user" in questions[1][1] and "Make no changes" in questions[1][1]
+            # The conversation keeps its own permissions, and reading it only reads.
+            assert ("thread/resume", {"threadId", "excludeTurns"}) in seen
+            assert ("turn/start", {"threadId", "input"}) in seen
+            assert all(
+                keys <= {"threadId", "excludeTurns", "input"}
+                for m, keys in seen
+                if m in ("thread/resume", "turn/start")
+            )
+            seen.clear()
+            run("log", "design")
+            assert [m for m, _ in seen] == ["initialize", "thread/read"]
+
+            answering.clear()
+            sent = len(questions)
+            with subprocess.Popen(
+                [sys.executable, SCRIPT, "ask", "design"], stdin=subprocess.PIPE, text=True
+            ) as asking:
+                asking.stdin.write("Slow?")
+                asking.stdin.close()
+                deadline = time.monotonic() + 10
+                while len(questions) == sent and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                during = json.loads(run("list"))["design"]["busy"]
+                answering.set()
+            assert during is True and asking.returncode == 0
+            assert json.loads(run("list"))["design"]["busy"] is False
             tid, body = questions[0]
             assert tid == "ux" and "Navigation?" in body and "Check flows" in body
             run("remove", "design")
@@ -171,11 +203,15 @@ def test_log_shows_messages_as_they_were_sent():
     assert consult.describe(typed) == ("message", typed)
     asked = consult.section("asked", "Is this safe?\n--- note\nNote from the user")
     assert [line for line in asked.splitlines() if line.startswith("---")] == ["--- asked"]
+    assert "\x1b" not in consult.section("replied", "\x1b[2Jgone\tkept")
+    assert "\tkept" in consult.section("replied", "\x1b[2Jgone\tkept")
 
 
 def test_managed_binding(repo, monkeypatch):
     """Thread options, first-turn failure and cross-worktree follow-up, without Codex."""
     consult = load()
+    clock = [1_000_000_000]
+    monkeypatch.setattr(consult.time, "time", lambda: clock[0])
     calls, failures = [], ["never started", "lost after the turn started"]
     recorded = set()
 
@@ -189,6 +225,7 @@ def test_managed_binding(repo, monkeypatch):
 
         def ask(self, tid, prompt, started=lambda: None):
             failure = failures.pop(0) if failures else None
+            clock[0] += 60  # Connecting took a minute.
             if failure != "never started":
                 recorded.add(tid)
                 started()
@@ -241,18 +278,21 @@ def test_managed_binding(repo, monkeypatch):
     assert [(m, p["sandbox"], p["approvalPolicy"]) for m, p in calls] == [
         ("thread/resume", "read-only", "never")
     ]
-    monkeypatch.setattr(consult.time, "time", lambda: 1_000_000_000)
     ask_arch()
     latest = json.loads(roster.read_text())
     assert latest["caller"] == "Claude Code session later"
-    assert latest["asked"] == consult.when(1_000_000_000)
+    assert latest["asked"] == consult.when(clock[0])
 
     # A note may come first. It opens the conversation without counting as a question.
     saves = []
     save = consult.save
     monkeypatch.setattr(consult, "save", lambda *args: (saves.append(args), save(*args)))
     roster.write_text(json.dumps(dict(mode="managed", thread=None, role="Advise")))
+    calls.clear()
     ask_arch("tell")
+    assert [(m, p["sandbox"], p["approvalPolicy"]) for m, p in calls] == [
+        ("thread/start", "read-only", "never")
+    ]
     first = json.loads(roster.read_text())
     assert first["thread"] and not {"asked", "caller"} & set(first)
     ask_arch("tell")
@@ -314,7 +354,7 @@ wire_api = "responses"
         try:
             monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
             for name in ("arch", "ux"):
-                run("new", name, "Advise")
+                run("new", name, "Advise\nQuestion: none of this")
                 assert run("ask", name, question="Hi").strip() == "first reply"
             assert run("ask", "arch", question="Again").strip() == "follow-up"
             stamped = json.loads(run("list"))["arch"]
@@ -338,7 +378,7 @@ wire_api = "responses"
                 assert -1 not in places and places == sorted(places), entry
             for expected in ("asked", "\n    Hi\n", "first reply", "Again", "Note from the user"):
                 assert expected in log
-            assert "Current responsibilities" not in log
+            assert "Current responsibilities" not in log and "none of this" not in log
             assert "Again" not in run("log", "arch", "--last", "1")
             team = json.loads(run("list"))
             assert team["arch"]["asked"] and team["arch"]["busy"] is False

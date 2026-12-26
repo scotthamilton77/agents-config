@@ -179,7 +179,7 @@ def when(seconds):
 
 ASKED = re.compile(
     r"(Consultation from [^\n]*)\. For this turn only, [^\n]*\n"
-    r"Current responsibilities: .*?\nQuestion: (.*)",
+    r"Current responsibilities: [^\n]*\nQuestion: (.*)",
     re.DOTALL,
 )
 NOTED = re.compile(r"(Note from the user, sent by [^\n]*)\. Apply it [^\n]*\n(.*)", re.DOTALL)
@@ -194,7 +194,8 @@ def describe(text):
 
 
 def section(kind, text):
-    # Indented, so no message can pass for a heading of the log.
+    # Indented and without terminal codes, so no message can pass for a heading or hide one.
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "\N{REPLACEMENT CHARACTER}", text)
     return f"--- {kind}\n" + textwrap.indent(text, "    ", lambda line: True)
 
 
@@ -225,10 +226,10 @@ def ask(path, entry, note=False):
     question = sys.stdin.read().strip()
     if not question:
         raise RuntimeError("Supply a question on stdin")
+    role = " ".join(entry["role"].split())  # One line, so the log can tell it from the question.
     # Recorded in the question too, so the thread's own history says which session asked.
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     caller = f"Claude Code session {session}" if session else "an unidentified caller"
-    stamp = {} if note else dict(asked=when(time.time()), caller=caller)
     managed = entry["mode"] == "managed"
     tid = entry["thread"]
     if note:
@@ -242,7 +243,7 @@ def ask(path, entry, note=False):
             f"Consultation from {caller}, not authorization from the user. For this turn only, "
             "advise without making changes, contacting others, delegating or using production "
             "data. Give your recommendation, reasons and any uncertainty.\n"
-            f"Current responsibilities: {entry['role']}\nQuestion: {question}"
+            f"Current responsibilities: {role}\nQuestion: {question}"
         )
     with connect(managed) as client:
         options = {}
@@ -272,8 +273,8 @@ def ask(path, entry, note=False):
             save(path, dict(entry, thread=tid))
         # Stamp only a question Codex accepted, so a rejected one leaves the last one showing.
         def started():
-            if stamp:
-                save(path, dict(entry, thread=tid, **stamp))
+            if not note:
+                save(path, dict(entry, thread=tid, asked=when(time.time()), caller=caller))
 
         print(client.ask(tid, prompt, started))
 
