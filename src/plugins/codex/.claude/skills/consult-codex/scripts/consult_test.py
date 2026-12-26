@@ -3,6 +3,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["pytest>=8", "websockets==17.4"]
 # ///
+import fcntl
 import importlib.util
 import io
 import json
@@ -258,6 +259,17 @@ wire_api = "responses"
                 run("new", name, "Advise")
                 assert run("ask", name, question="Hi").strip() == "first reply"
             assert run("ask", "arch", question="Again").strip() == "follow-up"
+            run("tell", "arch", question="Prefer the simple form")
+            log = run("log", "arch")
+            for expected in ("asked", "\nHi\n", "first reply", "Again", "Note from the user"):
+                assert expected in log
+            assert "Current responsibilities" not in log
+            assert "Again" not in run("log", "arch", "--last", "1")
+            team = json.loads(run("list"))
+            assert team["arch"]["asked"] and team["arch"]["busy"] is False
+            with (repo / ".git" / "consult-codex" / "arch.busy").open("a") as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                assert json.loads(run("list"))["arch"]["busy"] is True
             # Real Codex words the "nothing to resume" error the way the script expects.
             roster = repo / ".git" / "consult-codex" / "ux.json"
             entry = json.loads(roster.read_text())

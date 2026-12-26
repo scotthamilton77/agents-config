@@ -42,6 +42,31 @@ a question. Ask if several fit and the user hasn't specified whom to ask.
   intact. Report the thread ID before removal. Use lowercase names starting
   with a letter, up to 40 letters, digits or hyphens.
 
+## See what is happening
+
+- `list` shows each advisor, whether a consultation is running (`busy`), and
+  when and by which session it was last asked.
+- `log NAME` prints its questions and replies, oldest first. `--last 3` keeps
+  the latest three.
+- `tell NAME` sends the user's own note, from stdin, into that advisor's
+  conversation. Run it only with words the user gave for this advisor.
+
+## Review how advisors are used
+
+When the user asks, run `list`, then `log` for each advisor, and judge the
+questions against its role:
+
+- Was it asked about what it was built for, at the moments the role names?
+  Which of those decisions never reached it?
+- Did the question carry the revision, evidence and the choice to be made?
+- Did the caller follow up, or challenge a weak answer?
+- Did advisors overlap, or get asked what another one owns?
+
+Quote the turns that support each judgment, and suggest changes to roles or to
+how callers ask. The log shows what was asked, not what the caller then did.
+For that, read the calling session's transcript, named in the question, or say
+it is unchecked.
+
 ## Ask and follow up
 
 Consult on request or within the agreed remit. Run each named advisor
