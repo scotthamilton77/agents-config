@@ -99,6 +99,10 @@ skill's rewrite pass seats a foreign model to propose prose replacements that
 the Anthropic author accepts, prunes or corrects, and the author's review of
 each replacement is the control.
 
+*Amended 2026-12-26:* the rewrite pass seats Fable, an Anthropic model, in place
+of the foreign one, so it is no longer an exception to the writer seat above. The
+author's review of each replacement is still the control.
+
 **D6 — Plan mode is the default for design sessions.** It is an
 interaction guardrail (read-only, converge-before-acting, explicit approval)
 at zero context cost. The spec contract defines what the session must produce.

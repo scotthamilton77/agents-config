@@ -19,7 +19,7 @@ Usage: uv run change_record.py init --type TYPE --component NAME --work-item ID 
        uv run change_record.py publish [--dry-run | --create] <record.json>
        uv run change_record.py merge NUMBER
        uv run change_record.py extract-prose <record.json> [--output FILE]
-       uv run change_record.py dispatch-prose <request.json>
+       uv run change_record.py dispatch-prose <request.json> --output <response.json>
        uv run change_record.py apply-prose <record.json> <response.json>
 
 ``init`` writes a new record with every field the author fills left empty.
@@ -66,14 +66,14 @@ a merge needs. Exit 0 merged, 1 refused, 2 a call failed.
 ``extract-prose`` writes the request an editor rewrites a record's wording
 from, to stdout or to the file ``--output`` names. The request holds the
 record, and each field an editor may rewrite as a section with its text and
-the digest of that text. ``dispatch-prose`` prints what a session sends an
-editor for a request: the model and the effort the skill's pin file names,
-and the paths of the editor's instruction file and of the request. It runs
-no model. ``apply-prose`` applies the replacements of a response to the
-record. It checks the whole response first, and one refused replacement
-leaves the record file as it was. All three only read and write files. A
-refusal gets the JSON result on stderr. Exit 0 done, 1 refused, 2 unreadable
-or unparseable.
+the digest of that text. ``dispatch-prose`` sends a request to the editor
+through the ``claude`` executable, at the model and the effort the skill's pin
+file names, and writes the editor's reply as the response file ``--output``
+names. ``apply-prose`` applies the replacements of a response to the record.
+It checks the whole response first, and one refused replacement leaves the
+record file as it was. ``extract-prose`` and ``apply-prose`` run no
+executable. A refusal gets the JSON result on stderr. Exit 0 done, 1 refused,
+2 unreadable or unparseable, or the editor could not be run.
 """
 
 from __future__ import annotations
@@ -89,6 +89,7 @@ import secrets
 import string
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
@@ -1095,22 +1096,29 @@ def _init(args: argparse.Namespace) -> int:
 # and keeping its own heads-up rows.
 
 
-def run_tool(command: list[str], sent: str | None = None) -> str:
-    """Run ``command``, a call to the ``gh``, the ``work`` or the ``git`` executable, and return what it printed.
+def run_tool(command: list[str], sent: str | None = None, cwd: str | None = None, limit: float | None = None) -> str:
+    """Run ``command``, a call to an executable on the search path, and return what it printed.
 
     A command that cannot be run, or that exits with an error, raises a
     ``RecordError`` whose message quotes the whole command, so the message
     names the call and every id the call was given. The error's code is the
     executable's name followed by ``-failed``. The reason is the message of
     the error the tracker printed, or else what the command wrote to stderr.
-    ``sent`` is text the command reads from its standard input.
+    ``sent`` is text the command reads from its standard input. ``cwd`` is the
+    directory it runs in. A command still running after ``limit`` seconds is
+    stopped, and fails as one that exits with an error does.
     """
     quoted = f"`{' '.join(command)}`"
     try:
         # What an executable prints is bytes, and bytes that are no UTF-8 must not stop the read.
-        proc = subprocess.run(command, input=sent, capture_output=True, encoding="utf-8", errors="replace", check=False)
+        proc = subprocess.run(
+            command, input=sent, capture_output=True, encoding="utf-8", errors="replace", check=False,
+            cwd=cwd, timeout=limit,
+        )
     except OSError as exc:
         raise RecordError(f"{command[0]}-failed", f"cannot run {quoted}: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RecordError(f"{command[0]}-failed", f"{quoted} was stopped after {limit} seconds") from exc
     if proc.returncode != 0:
         try:
             reason = json.loads(proc.stdout)["error"]["message"]
@@ -1150,15 +1158,16 @@ def unusable(command: list[str], why: str) -> RecordError:
     return RecordError(f"{command[0]}-failed", f"`{' '.join(command)}` gave an answer that cannot be used: {why}")
 
 
-def tool_json(command: list[str], shape: dict[str, Any] | None = None, sent: str | None = None) -> Any:
+def tool_json(command: list[str], shape: dict[str, Any] | None = None, sent: str | None = None, **how: Any) -> Any:
     """Run ``command`` as ``run_tool`` does, and return what it printed, parsed as JSON.
 
     ``shape`` is the shape the answer must have. An answer that does not fit
     it raises a ``RecordError`` that names the call and the place where the
     answer departs from the shape, so no caller goes on with it. A call that
-    gives no shape takes whatever JSON came back.
+    gives no shape takes whatever JSON came back. ``how`` is passed on to
+    ``run_tool``.
     """
-    printed = run_tool(command, sent)
+    printed = run_tool(command, sent, **how)
     try:
         answer = json.loads(printed)
     except ValueError as exc:
@@ -2865,28 +2874,49 @@ def add_publish(commands: Any) -> None:
 
 
 # Rewriting. An editor may reword the fields the schema marks rewritable and
-# nothing else. `extract-prose` gives the editor those fields as sections, and
-# `apply-prose` takes back the replacements the author accepted. Between the
-# two, `dispatch-prose` says what to send the editor and where, and a session
-# does the sending. All three only read and write files, so none runs an
-# executable.
-
-# The skill's own text, and the section of it that states the writing checks.
-# An editor is given that section as it stands, so the checks are stated once.
-SKILL_TEXT = REFERENCES.parent / "SKILL.md"
-WRITING_CHECKS = re.compile(r"^## Writing checks[ \t]*\n(?P<checks>.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+# nothing else. `extract-prose` gives the editor those fields as sections,
+# `dispatch-prose` runs the editor on them, and `apply-prose` takes back the
+# replacements the author accepted. Only `dispatch-prose` runs an executable.
 
 RESPONSE_SCHEMA_PATH = REFERENCES / "prose-response.schema.json"
 
 # What an editor is sent ahead of the request, and the one file that names the
-# model and the effort an editor runs at. A recorded run names the same two, so
-# a pass that is evaluated and a pass that is not cannot run on different ones.
+# model and the effort an editor runs at.
 EDITOR_INSTRUCTIONS_PATH = REFERENCES / "editor-instructions.md"
 EDITOR_PIN_PATH = REFERENCES / "editor-pin.json"
+
+# How many seconds an editor may take before its run is stopped.
+EDITOR_TIME_LIMIT = 600
+
+# What `dispatch-prose` reads from a request, and from what the Claude CLI prints.
+PROSE_REQUEST = holding({
+    "record_digest": NAME,
+    "record": {"type": "object"},
+    "sections": listing(holding({"field": NAME, "text": TEXT, "digest": NAME})),
+})
+CLI_ANSWER = holding(
+    {"result": TEXT}, {"is_error": {"type": "boolean"}, "total_cost_usd": {"type": "number"}, "duration_ms": {"type": "number"}}
+)
+
+# Exactly what an editor replies with. It holds no digest and no count, because
+# a model can miscopy either one and the script already knows both.
+EDITOR_REPLY = {
+    **holding({
+        "replacements": listing({**holding({"field": NAME, "text": TEXT}), "additionalProperties": False}),
+        "questions": listing({**holding({"field": NAME, "question": NAME}), "additionalProperties": False}),
+    }),
+    "additionalProperties": False,
+}
+
+# A reply that is one fenced block, which reads as the text inside the fence.
+FENCED_REPLY = re.compile(r"\s*```(?:json)?[ \t]*\n(?P<inside>.*)\n[ \t]*```\s*", re.DOTALL)
 
 # Where the record schema lists the words that are facts in any prose that
 # uses one: each disposition, each outcome and each status.
 FACT_WORDS = re.compile(r".*/(?:disposition|outcome|status)/enum/\d+")
+
+# A SHA-256 digest, whose digits are no number that prose could repeat.
+DIGEST = re.compile(r"[0-9a-f]{64}")
 
 # What a sentence may set straight after a URL or an id without its being part of either.
 TRAILING = ".,;:!?)]>'\""
@@ -2930,24 +2960,15 @@ def editable_sections(record: dict[str, Any]) -> dict[str, tuple[Any, Any]]:
     return sections
 
 
-def writing_checks() -> str:
-    """Return the writing checks as the skill's own text states them, or raise a ``RecordError`` when it states none."""
-    found = WRITING_CHECKS.search(SKILL_TEXT.read_text(encoding="utf-8"))
-    if not found:
-        raise RecordError("no-writing-checks", f"{SKILL_TEXT} has no `## Writing checks` section to give an editor")
-    return found["checks"].strip()
-
-
 def prose_request(record: dict[str, Any]) -> dict[str, Any]:
-    """Return the request an editor works from: the record's digest, the writing checks, the record and its sections.
+    """Return the request an editor works from: the record's digest, the record and its sections.
 
     The record is there to be read. Only a section may be reworded. Each
-    section carries the digest of its text, which a replacement gives back to
-    show which wording it was written against.
+    section carries the digest of its text, which a response repeats to show
+    which wording each replacement was written against.
     """
     return {
         "record_digest": record_digest(record),
-        "writing_checks": writing_checks(),
         "record": record,
         "sections": [
             {"field": path, "text": holder[key], "digest": text_digest(holder[key])}
@@ -2956,26 +2977,80 @@ def prose_request(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def editor_dispatch(request: Path) -> dict[str, str]:
-    """Return what a session sends an editor for ``request``, and the model and the effort to run the editor at.
+def editor_setup() -> tuple[str, str, str]:
+    """Return the model, the effort and the instructions an editor runs with, each from the one file that states it.
 
-    Each tool reaches a model its own way, so this names what to send and
-    where, and leaves the sending to the session. The model and the effort
-    are read from the pin file and from nowhere else. Raises a ``RecordError``
-    that names the file when the pin file or the instruction file is missing,
-    or when the pin file leaves out the model or the effort.
+    Raises a ``RecordError`` that names the file when the pin file or the
+    instruction file cannot be read, or when the pin file leaves out the model
+    or the effort.
     """
     pin = read_record(EDITOR_PIN_PATH)
     unnamed = [name for name in ("model", "effort") if name not in pin]
     if unnamed:
         raise RecordError("editor-pin", f"{EDITOR_PIN_PATH} names no {' and no '.join(unnamed)}")
-    if not EDITOR_INSTRUCTIONS_PATH.is_file():
-        raise RecordError("unreadable", f"cannot read {EDITOR_INSTRUCTIONS_PATH}: no such file")
+    try:
+        instructions = EDITOR_INSTRUCTIONS_PATH.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise RecordError("unreadable", f"cannot read {EDITOR_INSTRUCTIONS_PATH}: {exc}") from exc
+    return pin["model"], pin["effort"], instructions
+
+
+def run_editor(request: dict[str, Any], model: str, effort: str, instructions: str) -> dict[str, Any]:
+    """Run the editor on ``request`` through the Claude CLI, and return what the CLI printed about the run.
+
+    The editor sees its instructions, the record, and each section's field and
+    text. Safe mode, no tools and an empty working directory keep every other
+    instruction and file out of its context. A run that fails raises a
+    ``RecordError``.
+    """
+    sections = [{"field": section["field"], "text": section["text"]} for section in request["sections"]]
+    shown = json.dumps({"record": request["record"], "sections": sections}, indent=1, ensure_ascii=False)
+    command = ["claude", "-p", "--safe-mode", "--model", model, "--effort", effort, "--tools", "", "--output-format", "json"]
+    with tempfile.TemporaryDirectory(prefix="change-record-editor-") as empty:
+        answer = tool_json(command, CLI_ANSWER, f"{instructions}\n{shown}\n", cwd=empty, limit=EDITOR_TIME_LIMIT)
+    if answer.get("is_error"):
+        raise unusable(command, answer["result"])
+    return answer
+
+
+def prose_response(request: dict[str, Any], replied: str) -> dict[str, Any]:
+    """Return the response that ``replied``, an editor's reply to ``request``, stands for, or raise ``Refusal``.
+
+    The reply names sections and gives wordings. The digests and the count of
+    replacements come from the request and from the reply's own length. A
+    question informs the author and changes nothing, so the field it names is
+    not checked.
+    """
+    fenced = FENCED_REPLY.fullmatch(replied)
+    try:
+        reply = json.loads(fenced["inside"] if fenced else replied)
+    except ValueError as exc:
+        message = f"the editor's reply is not the JSON object asked for: {exc}; it starts {replied[:200]!r}"
+        raise Refusal([_finding("editor-reply", "", message)]) from exc
+    findings = [_finding("editor-reply", where, fault) for where, fault in _entry_faults(reply, EDITOR_REPLY)]
+    if findings:
+        raise Refusal(findings)
+    digests = {section["field"]: section["digest"] for section in request["sections"]}
+    seen: set[str] = set()
+    for replacement in reply["replacements"]:
+        field = replacement["field"]
+        if field not in digests:
+            findings.append(_finding("editor-reply", field, "the editor replaced a field the request does not list"))
+        elif field in seen:
+            findings.append(_finding("editor-reply", field, "the editor replaced this section more than once"))
+        elif not replacement["text"].strip():
+            findings.append(_finding("editor-reply", field, "the editor's replacement for this section is empty"))
+        seen.add(field)
+    if findings:
+        raise Refusal(findings)
     return {
-        "model": pin["model"],
-        "effort": pin["effort"],
-        "instructions": str(EDITOR_INSTRUCTIONS_PATH),
-        "request": str(request.resolve()),
+        "record_digest": request["record_digest"],
+        "proposed": len(reply["replacements"]),
+        "replacements": [
+            {"field": each["field"], "section_digest": digests[each["field"]], "text": each["text"]}
+            for each in reply["replacements"]
+        ],
+        "questions": reply["questions"],
     }
 
 
@@ -3010,6 +3085,28 @@ def protected_values(text: str, path: str, record: dict[str, Any]) -> set[str]:
         opening = SUBJECT_OPENING.match(text)
         found |= {opening["type"], f"({opening['component']})", f"[{closing_id(text)}]"}
     return found
+
+
+def invented_values(old: str, new: str, path: str, record: dict[str, Any]) -> list[str]:
+    """Return each protected value of ``new`` that neither ``old``, the section's text, nor the rest of ``record`` holds.
+
+    A code span also counts as held where the record gives its text without
+    the backticks, and a pull request number where the record gives the number
+    as a number.
+    """
+    added = protected_values(new, path, record) - protected_values(old, path, record)
+    # A title or a subject without its component or its closing id is read as holding these two, which name nothing.
+    added -= {"(None)", "[None]"}
+    if not added:
+        return []
+    texts = json.loads(json.dumps(record), parse_int=lambda number: f"{number} #{number}")
+    strings = [text for _, text in _strings(texts)]
+    held = protected_values("\n".join(text for text in strings if not DIGEST.fullmatch(text)), "", record)
+    everything = "\n".join(strings)
+    return sorted(
+        value for value in added - held
+        if not re.search(r"(?<!\w)" + re.escape(value.strip("`")) + r"(?!\w)", everything)
+    )
 
 
 def apply_prose(record: dict[str, Any], response: dict[str, Any]) -> dict[str, Any]:
@@ -3068,6 +3165,9 @@ def apply_prose(record: dict[str, Any], response: dict[str, Any]) -> dict[str, A
         for value in sorted(protected_values(old, field, record) - protected_values(new, field, record)):
             message = f"the replacement drops or changes `{value}`, which this section holds; a fact is never reworded"
             findings.append(_finding("protected-value", field, message))
+        for value in invented_values(old, new, field, record):
+            message = f"the replacement adds `{value}`, which appears nowhere in the record"
+            findings.append(_finding("added-value", field, message))
         holder[key] = new
         changed.append({"field": field, "old_digest": text_digest(old), "new_digest": text_digest(new)})
     if findings:
@@ -3092,7 +3192,7 @@ def apply_prose(record: dict[str, Any], response: dict[str, Any]) -> dict[str, A
 def _fitting_record(path: Path) -> dict[str, Any]:
     """Read the record at ``path``, or raise ``Refusal`` with the schema's findings when it does not fit the schema.
 
-    Both subcommands read fields by name, so both need the structure the schema promises.
+    Extracting and applying both read fields by name, so both need the structure the schema promises.
     """
     record = read_record(path)
     faults = [_finding("schema", where, fault) for where, fault in sorted(_schema_faults(record))]
@@ -3101,40 +3201,64 @@ def _fitting_record(path: Path) -> dict[str, Any]:
     return record
 
 
-def _response_faults(response: Any) -> list[dict[str, str]]:
-    """Return one finding for each place where ``response`` departs from the response schema.
+def _entry_faults(document: Any, schema: dict[str, Any]) -> list[tuple[str, str]]:
+    """Return the path and the message of each place where a reply or a response departs from ``schema``.
 
     A fault inside an entry names the section the entry is for, when the entry gives one.
     """
-    schema = json.loads(RESPONSE_SCHEMA_PATH.read_text(encoding="utf-8"))
-    findings = []
-    for where, fault in sorted(_schema_faults(response, schema)):
+    faults = []
+    for where, fault in sorted(_schema_faults(document, schema)):
         entry = re.fullmatch(r"/(\w+)/(\d+)/.+", where)
-        section = response[entry[1]][int(entry[2])].get("field") if entry else None
+        section = document[entry[1]][int(entry[2])].get("field") if entry else None
         if isinstance(section, str):
             fault = f"in the entry for {section}: {fault}"
-        findings.append(_finding("response-schema", where, fault))
-    return findings
+        faults.append((where, fault))
+    return faults
+
+
+def _write_json(document: dict[str, Any], output: Path | None) -> None:
+    """Write ``document`` as JSON to the file ``output``, or to stdout when there is none."""
+    written = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    if not output:
+        sys.stdout.buffer.write(written)
+        return
+    try:
+        output.write_bytes(written)
+    except OSError as exc:
+        raise RecordError("unwritable", f"cannot write {output}: {exc}") from exc
 
 
 def _extract_prose(args: argparse.Namespace) -> None:
     """Run ``extract-prose``: write the request for the record, as JSON."""
-    request = prose_request(_fitting_record(args.record))
-    written = (json.dumps(request, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    if not args.output:
-        sys.stdout.buffer.write(written)
-        return
-    try:
-        args.output.write_bytes(written)
-    except OSError as exc:
-        raise RecordError("unwritable", f"cannot write {args.output}: {exc}") from exc
+    _write_json(prose_request(_fitting_record(args.record)), args.output)
+
+
+def _dispatch_prose(args: argparse.Namespace) -> None:
+    """Run ``dispatch-prose``: run the editor on the request, write its response, and print what the run cost."""
+    setup = editor_setup()
+    request = read_record(args.request)
+    fault = next(iter(sorted(_schema_faults(request, PROSE_REQUEST))), None)
+    if fault:
+        where = fault[0] or "its root"
+        raise RecordError("not-a-request", f"{args.request} is no request extract-prose wrote: at {where}, {fault[1]}")
+    # A run costs money, so an output with nowhere to go is refused before the run.
+    if not args.output.parent.is_dir() or args.output.is_dir():
+        raise RecordError("unwritable", f"cannot write {args.output}: it names a directory, or sits in none")
+    answer = run_editor(request, *setup)
+    response = prose_response(request, answer["result"])
+    _write_json(response, args.output)
+    print(
+        f"wrote {args.output}: replacements {response['proposed']}, questions {len(response['questions'])}, "
+        f"cost ${answer.get('total_cost_usd', 0):.2f}, {answer.get('duration_ms', 0) / 1000:.0f} seconds"
+    )
 
 
 def _apply_prose(args: argparse.Namespace) -> None:
     """Run ``apply-prose``: write the record with the response applied, and print what was done and each question."""
     record = _fitting_record(args.record)
     response = read_record(args.response)
-    faults = _response_faults(response)
+    schema = json.loads(RESPONSE_SCHEMA_PATH.read_text(encoding="utf-8"))
+    faults = [_finding("response-schema", where, fault) for where, fault in _entry_faults(response, schema)]
     if faults:
         raise Refusal(faults)
     applied = apply_prose(record, response)
@@ -3147,11 +3271,6 @@ def _apply_prose(args: argparse.Namespace) -> None:
         print(f"wrote revision {entry['revision']}: {counts}")
     for question in response.get("questions", []):
         print(f"question on {question['field']}: {question['question']}")
-
-
-def _dispatch_prose(args: argparse.Namespace) -> None:
-    """Run ``dispatch-prose``: print what to send an editor for the request, and where, as JSON."""
-    print(json.dumps(editor_dispatch(args.request), indent=2))
 
 
 def _run_prose(args: argparse.Namespace) -> int:
@@ -3173,7 +3292,7 @@ def add_prose(commands: Any) -> None:
     extract = commands.add_parser(
         "extract-prose",
         help="write the request an editor rewrites a record's wording from",
-        description="Write a request that holds the record, its digest, the writing checks, and each section an "
+        description="Write a request that holds the record, its digest, and each section an "
         "editor may rewrite with its text and the digest of that text. "
         "Exit 0 written, 1 the record does not fit the schema, 2 unreadable or unparseable.",
     )
@@ -3182,14 +3301,18 @@ def add_prose(commands: Any) -> None:
     extract.set_defaults(run=_run_prose, prose=_extract_prose)
     dispatch = commands.add_parser(
         "dispatch-prose",
-        help="print what to send an editor for a request, and the model and effort to run the editor at",
-        description="Print, as JSON, the model and the effort the skill's pin file names, the path of the "
-        "editor's instruction file, and the path of the request. A session sends that model, at that effort, "
-        "the instruction file's text and then the request's. "
-        "Exit 0 printed, 2 the pin file or the instruction file is missing, or the pin file names no model "
-        "or no effort.",
+        help="run the editor on a request and write its response",
+        description="Send a request to the editor through the claude executable, at the model and the effort the "
+        "skill's pin file names, and write the reply as the response file apply-prose reads. Each run is one paid model "
+        "call. A failed run writes nothing, and gets the JSON result on stderr. "
+        "Exit 0 written, 1 the reply is refused, 2 the claude executable is missing, fails or runs past its time "
+        "limit, or a file cannot be read or written.",
     )
     dispatch.add_argument("request", type=Path, help="path to the request's JSON file, as extract-prose wrote it")
+    dispatch.add_argument(
+        "--output", type=Path, required=True, metavar="RESPONSE",
+        help="write the response to this file, replacing the file already there",
+    )
     dispatch.set_defaults(run=_run_prose, prose=_dispatch_prose)
     apply = commands.add_parser(
         "apply-prose",

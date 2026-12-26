@@ -10,7 +10,7 @@ Run each from the skill's directory, as `uv run scripts/change_record.py` follow
 
 `publish` and `merge` print the same result on stderr when they refuse, and when a call fails.
 
-`extract-prose` and `apply-prose` print the same result on stderr when they refuse a record or a response. `dispatch-prose` prints it there when a file it reads is missing.
+`extract-prose` and `apply-prose` print the same result on stderr when they refuse a record or a response. `dispatch-prose` prints it there when a file it reads is missing, the editor's run fails, or the editor's reply is refused.
 
 ## `init`
 
@@ -236,12 +236,12 @@ Exit 0 merged, 1 refused, 2 a call failed.
 
 ```bash
 uv run scripts/change_record.py extract-prose record.json [--output FILE]
-uv run scripts/change_record.py dispatch-prose request.json
+uv run scripts/change_record.py dispatch-prose request.json --output response.json
 uv run scripts/change_record.py apply-prose record.json response.json
 ```
 
-The three are the rewrite pass over the record's wording. `extract-prose` writes a request that lists each field an editor may reword, with its text and the digest of that text. `dispatch-prose` prints the model and the effort to run the editor at, and the paths of the editor's instruction file and of the request. `apply-prose` applies the replacements of a response to the record. It checks the whole response first, and one refused replacement leaves the record file as it was. All three only read and write files.
+The three are the rewrite pass over the record's wording. `extract-prose` writes a request that lists each field an editor may reword, with its text and the digest of that text. `dispatch-prose` runs the editor on that request, through the `claude` executable and at the model and effort the pin file names, and writes the editor's reply as the response file. Each run is one paid model call, and a failed run writes nothing. `apply-prose` applies the replacements of a response to the record. It checks the whole response first, and one refused replacement leaves the record file as it was. `extract-prose` and `apply-prose` only read and write files.
 
-`rewriting.md` beside this file gives the request, the dispatch, the response, every refusal, the values a replacement must keep, and the rule of one pass for each revision.
+`rewriting.md` beside this file gives the request, the editor's run, the response, every refusal, the values a replacement must keep, and the rule of one pass for each revision.
 
-`extract-prose` exits 0 written, 1 the record does not fit the schema, 2 unreadable, unparseable or unwritable. `dispatch-prose` exits 0 printed, 2 the pin file or the instruction file is missing, or the pin file names no model or no effort. `apply-prose` exits 0 applied or nothing to apply, 1 refused, 2 unreadable or unparseable.
+`extract-prose` exits 0 written, 1 the record does not fit the schema, 2 unreadable, unparseable or unwritable. `dispatch-prose` exits 0 written, 1 the editor's reply is refused, 2 `claude` is missing, fails or runs past ten minutes, a file cannot be read or written, or the pin file names no model or no effort. `apply-prose` exits 0 applied or nothing to apply, 1 refused, 2 unreadable or unparseable.
