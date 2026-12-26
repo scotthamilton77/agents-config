@@ -143,6 +143,12 @@ green, verdict artifact, approval — is unchanged. While clause (b) holds,
 AC7's bot-identity precondition is unmet for every PR, so the AC9 termination
 window does not open until the App-identity write path ships.
 
+*Amended 2026-12-26:* the verdict artifact no longer gates the `change-record`
+skill's `merge` command. A pull request with no clean panel round at its head
+merges with a warning that states the review state. The owner's merge instruction
+decides how much review a change needs. Green CI and an approving review stay
+required, and `merge` still refuses a record whose review results are out of date.
+
 **D10 — Non-merging PRs park; the machine disengages.** Closed = merged, no
 exceptions (dependents key off merge). A work item whose PR won't merge enters
 a parked state with a typed reason:
