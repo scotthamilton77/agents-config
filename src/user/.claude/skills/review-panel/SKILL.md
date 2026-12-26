@@ -58,13 +58,12 @@ beyond the emitter's triviality boundary, or the staffing record's full-rescope
 override when a finding broke an assumption — forces a full rescope.
 
 Terminal-clean through deltas requires exactly one whole-artifact sweep after a zero-blocking
-round: one whose mechanical findings the ledger all settles as `rebutted` or `fixed`; deferred
-and undispositioned ones still block. `--sweep` flies under its own staffing decision, framed
-blocking-only, ledger loaded — subtract-only from the class's frontier seats, unbounded by the
-profile ceiling, a target-shaped rationale per subtraction (looking clean justifies nothing); a
-justified zero-seat decision is the terminal record. A class with no frontier seat
-escalates to the human. A clean, complete round 1 that retained every frontier seat is
-terminal directly.
+round: one whose mechanical findings the ledger all settles as `fixed`, `rebutted` or
+`transferred`. `--sweep` flies under its own staffing decision, framed blocking-only, ledger
+loaded — subtract-only from the class's frontier seats, unbounded by the profile ceiling, a
+target-shaped rationale per subtraction (looking clean justifies nothing); a justified zero-seat
+decision is the terminal record. A class with no frontier seat escalates to the human. A clean,
+complete round 1 that retained every frontier seat is terminal directly.
 
 ## Emitting the prompts
 
@@ -91,14 +90,14 @@ unsound: an unsynced base, a missing gate or checkpoint, broken staffing, a ledg
 
 ## Dispositions and termination
 
-Every earlier mechanical finding needs a disposition: `fixed`, `rebutted`, `advisory-deferred`, or
-`transferred`. `rebutted` requires evidence; `fixed` on a typed-code mechanical finding requires
-evidence naming the test and the fails-without/passes-with observation, or names as `artifact`
-a Markdown file the finding itself names, and evidence; `transferred` moves a
-pre-existing, non-blocking finding out, carrying its provenance basis and the inheriting work
-item; a blocking one is not transferable. A finding indicting the criteria
-assembles the round `halted` with the upstream-defect reason; emission refuses to resume until
-the indicted artifact changes.
+Every earlier mechanical finding needs a disposition: `fixed`, `rebutted` or `transferred`;
+`advisory-deferred` settles an advisory only. `rebutted` requires evidence; `fixed` on a
+typed-code mechanical finding requires evidence naming the test and the
+fails-without/passes-with observation, or names as `artifact` a Markdown file the finding itself
+names, and evidence; `transferred` moves a `pre-existing` finding out, blocking or not, with
+evidence that the criteria do not require this change to fix it, and the inheriting work item. A
+finding indicting the criteria assembles the round `halted` with the upstream-defect reason;
+emission refuses to resume until the indicted artifact changes.
 
 A reply on a finding takes the `change-record` reply form.
 
@@ -121,7 +120,7 @@ growth beyond the triviality boundary justified and paid with a diff-scoped
 consistency read next round; the narration sweep.
 
 Run `dispatch_gate.py preflight` once, then `claim` before every dispatch and `ingest` on every
-reply. `assemble_verdict.py` builds the schema-v3 envelope from `round.json`, the gate's attempts
+reply. `assemble_verdict.py` builds the schema-v4 envelope from `round.json`, the gate's attempts
 ledger, one ingested report per staffed lens, and the routes that actually ran them: coverage
 fails closed, an unauthorized dispatch is refused, an unevidenced mechanical finding downgrades
 to advisory with the demotion marked, a settled-item re-citation is suppressed with the match
