@@ -49,7 +49,8 @@ a question. Ask if several fit and the user hasn't specified whom to ask.
 - `log NAME` prints its questions and replies, oldest first. `--last 3` keeps
   the latest three.
 - `tell NAME` sends the user's own note, from stdin, into that advisor's
-  conversation. Run it only with words the user gave for this advisor.
+  conversation. Run it only with words the user gave for this advisor. The
+  note records the sending session, but cannot prove who typed it.
 
 ## Review how advisors are used
 

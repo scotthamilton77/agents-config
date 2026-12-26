@@ -133,6 +133,9 @@ def test_live(repo, monkeypatch):
             run("attach", "design", "ux", "Check flows")
             run("attach", "second", "ux", "Code", error=True)
             assert run("ask", "design", question="Navigation?").strip() == "right"
+            assert json.loads(run("list"))["design"]["busy"] is False
+            threads["ux"] = threads["busy"]
+            assert json.loads(run("list"))["design"]["busy"] is True
             threads["ux"] = threads["other"]
             run("ask", "design", question="Moved?", error=True)
             threads["ux"] = threads["busy"]
@@ -161,10 +164,11 @@ def test_managed_binding(repo, monkeypatch):
                 raise RuntimeError(f"no rollout found for thread id {tid}")
             return {"thread": {"id": tid, "status": {"type": "idle"}}}
 
-        def ask(self, tid, prompt):
+        def ask(self, tid, prompt, started=lambda: None):
             failure = failures.pop(0) if failures else None
             if failure != "never started":
                 recorded.add(tid)
+                started()
             if failure:
                 raise RuntimeError(failure)
             return "ok"
@@ -175,9 +179,9 @@ def test_managed_binding(repo, monkeypatch):
 
     monkeypatch.setattr(consult, "connect", connect)
 
-    def ask_arch():
+    def ask_arch(action="ask"):
         monkeypatch.setattr(sys, "stdin", io.StringIO("Question?"))
-        monkeypatch.setattr(sys, "argv", ["consult.py", "ask", "arch"])
+        monkeypatch.setattr(sys, "argv", ["consult.py", action, "arch"])
         consult.main()
 
     subprocess.run(["git", "commit", "--allow-empty", "-qm", "initial"], check=True)
@@ -200,9 +204,25 @@ def test_managed_binding(repo, monkeypatch):
     for _, params in calls:
         assert (params["sandbox"], params["approvalPolicy"]) == ("read-only", "never")
 
+    roster = repo / ".git" / "consult-codex" / "arch.json"
+    before = roster.read_text()
+    failures.append("never started")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "later")
+    with pytest.raises(RuntimeError):
+        ask_arch()
+    assert roster.read_text() == before
+
+    calls.clear()
+    ask_arch("tell")
+    assert roster.read_text() == before
+    assert [(m, p["sandbox"], p["approvalPolicy"]) for m, p in calls] == [
+        ("thread/resume", "read-only", "never")
+    ]
+    ask_arch()
+    assert json.loads(roster.read_text())["caller"] == "Claude Code session later"
+
     # A resume error replaces the thread only for a managed advisor with no history.
     monkeypatch.setattr(consult, "check_idle", lambda client, tid: None)
-    roster = repo / ".git" / "consult-codex" / "arch.json"
     for mode, error in (("attached", "no rollout found"), ("managed", "server overloaded")):
         entry = json.dumps(dict(mode=mode, thread="kept", role="Advise"))
         roster.write_text(entry)
@@ -220,7 +240,7 @@ def test_managed_binding(repo, monkeypatch):
 
 
 @pytest.mark.skipif(not shutil.which("codex"), reason="needs the codex CLI")
-def test_managed(repo):
+def test_managed(repo, monkeypatch):
     """A real Codex process with a local, scripted Responses endpoint."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -255,12 +275,29 @@ wire_api = "responses"
 """)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
+            monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
             for name in ("arch", "ux"):
                 run("new", name, "Advise")
                 assert run("ask", name, question="Hi").strip() == "first reply"
             assert run("ask", "arch", question="Again").strip() == "follow-up"
+            stamped = json.loads(run("list"))["arch"]
+            assert stamped["caller"] == "Claude Code session s-1"
             run("tell", "arch", question="Prefer the simple form")
+            before = (repo / ".git" / "consult-codex" / "arch.json").read_text()
             log = run("log", "arch")
+            assert (repo / ".git" / "consult-codex" / "arch.json").read_text() == before
+            assert json.loads(before)["asked"] == stamped["asked"]
+            entries = log.split("=== ")[1:]
+            for entry, expected in zip(
+                entries,
+                (
+                    ("--- asked", "Claude Code session s-1", "Hi\n", "first reply"),
+                    ("--- asked", "Claude Code session s-1", "Again\n", "follow-up"),
+                    ("--- note", "Claude Code session s-1", "Prefer the simple form\n"),
+                ),
+                strict=True,
+            ):
+                assert all(part in entry for part in expected), entry
             for expected in ("asked", "\nHi\n", "first reply", "Again", "Note from the user"):
                 assert expected in log
             assert "Current responsibilities" not in log

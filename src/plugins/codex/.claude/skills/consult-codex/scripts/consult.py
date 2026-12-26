@@ -102,9 +102,10 @@ class Client:
                     raise RuntimeError(event["error"]["message"])
                 return event["result"]
 
-    def ask(self, tid, prompt):
+    def ask(self, tid, prompt, started=lambda: None):
         turn = self.call("turn/start", threadId=tid, input=[dict(type="text", text=prompt)])["turn"]
         print(f"Thread {tid}, turn {turn['id']}", file=sys.stderr, flush=True)
+        started()
         answer = ""
         while True:
             event = self.receive(1800)
@@ -162,6 +163,15 @@ def busy(lock):
     return False
 
 
+def active_elsewhere(tid):
+    """Whether the daemon reports an attached thread as working, whoever started it."""
+    try:
+        with connect() as client:
+            return client.call("thread/read", threadId=tid)["thread"]["status"]["type"] == "active"
+    except (OSError, RuntimeError, WebSocketException):
+        return False  # No daemon or no thread: only this script's own lock can be reported.
+
+
 def when(seconds):
     return datetime.fromtimestamp(seconds).isoformat(" ", "seconds") if seconds else "?"
 
@@ -178,11 +188,15 @@ def show_log(entry, last):
         for item in turn["items"]:
             if item["type"] == "userMessage":
                 text = "".join(part.get("text", "") for part in item["content"])
+                kind = "asked"
                 if text.startswith("Consultation from "):
                     # Drop the fixed preamble and remit, keeping who asked and what.
                     head, _, question = text.partition("\nQuestion: ")
                     text = f"{head.partition('. For this turn')[0]}\n{question}"
-                print(f"--- asked\n{text}")
+                elif text.startswith("Note from the user"):
+                    head, _, note = text.partition("\n")
+                    kind, text = "note", f"{head.partition('. Apply')[0]}\n{note}"
+                print(f"--- {kind}\n{text}")
             elif item["type"] == "agentMessage" and item.get("phase") != "commentary":
                 print(f"--- replied\n{item['text']}")
 
@@ -200,13 +214,12 @@ def ask(path, entry, note=False):
     # Recorded in the question too, so the thread's own history says which session asked.
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     caller = f"Claude Code session {session}" if session else "an unidentified caller"
-    if not note:
-        entry = dict(entry, asked=when(time.time()), caller=caller)
+    stamped = entry if note else dict(entry, asked=when(time.time()), caller=caller)
     managed = entry["mode"] == "managed"
     tid = entry["thread"]
     if note:
         prompt = (
-            "Note from the user, sent directly. Apply it to your advice from now on. It does not "
+            f"Note from the user, sent by {caller}. Apply it to your advice from now on. It does not "
             "authorize changes, contacting others or using production data. Reply briefly.\n"
             f"{question}"
         )
@@ -243,8 +256,8 @@ def ask(path, entry, note=False):
             # Bind before the turn: a lost reply must not orphan a conversation Codex accepted.
             tid = client.call("thread/start", **options)["thread"]["id"]
             save(path, dict(entry, thread=tid))
-        save(path, dict(entry, thread=tid))  # Stamped only once the question goes out.
-        print(client.ask(tid, prompt))
+        # Stamp only a question Codex accepted, so a rejected one leaves the last one showing.
+        print(client.ask(tid, prompt, lambda: save(path, dict(stamped, thread=tid))))
 
 
 def main():
@@ -279,7 +292,9 @@ def main():
         roster = {p.stem: json.loads(p.read_text()) for p in folder.glob("*.json")}
         if args.action == "list":
             for name, entry in roster.items():
-                entry["busy"] = busy(folder / f"{name}.busy")
+                entry["busy"] = busy(folder / f"{name}.busy") or (
+                    entry["mode"] == "attached" and active_elsewhere(entry["thread"])
+                )
             print(json.dumps(roster, indent=2))
             return
         if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.name):
