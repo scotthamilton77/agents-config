@@ -72,18 +72,18 @@ mechanical with no evidence. Only an advisory may carry it.
 
 ### Prior disposition
 
-An entry carries `round`, the finding `id`, a `disposition`, and where required `evidence`,
-`work_item` or `artifact`. `disposition` is `fixed`, `rebutted`, `advisory-deferred`, or
-`transferred`.
+An entry carries `round`, the finding `id`, where required `evidence`, `work_item` or `artifact`,
+and a `disposition`: `fixed`, `rebutted`, `transferred` or, on an advisory only,
+`advisory-deferred`.
 
 `evidence` is required and non-blank for `rebutted`, and for `fixed` when `artifact_class` is
 `typed-code`, where it names the test and the fails-without/passes-with observation, or a prose
 fix carries `artifact`, the Markdown file the finding's location, claim or evidence names. Other
 classes leave it optional on `fixed`.
 
-`transferred` moves a pre-existing, non-blocking defect out of the campaign, and requires both
-`evidence` stating why the criteria do not require this change to fix it, and `work_item`. Either
-half alone lets a live defect leave unowned.
+`transferred` moves a `pre-existing` finding out of the campaign, blocking or not, and requires
+`work_item` and `evidence` of why the criteria do not require this change to fix it. Either half
+alone lets a live defect leave unowned.
 
 ### Halt
 

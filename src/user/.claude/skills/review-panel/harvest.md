@@ -30,17 +30,25 @@ class's frontier seats, decision `sweep-contract`, unbounded by the profile's fo
 seats excluded with that standing rationale. A subtracted frontier seat's rationale must be
 target-shaped — name what in the campaign's changes gives the seat nothing to judge; that the
 campaign looks clean justifies nothing, since clean-looking delta rounds are the blindness the
-sweep exists to compensate. A zero-seat decision with justification is the terminal record.
+sweep exists to compensate. A zero-seat decision with justification is the terminal record. It
+posts no verdict, so a campaign whose last blocking findings were transferred staffs at least one
+seat: the sweep's verdict is the record that carries the transfers.
 
 **The checkpoint record** — due after every second consecutive non-clean round; the emitter
-refuses the next round without it. Dispatch a Fable-high trend analysis over the retained records
-— per-lens finding trends, fix history, severity direction — at the pin `contracts.json` holds
-under `pins.trend_checkpoint`. A dead run on it gets the one re-run the recommender's does, and
-a failure past that is a dispatch failure. That dispatch is standing-authorized;
-if the authorization is ever withdrawn, the checkpoint resolves as escalate-to-human.
-Record the returned verdict with the evidence it cites; record a dispatch failure as origin
-`dispatch-failure` carrying the escalation verdict — the machine fails toward the human, never
-toward silent continuation.
+refuses the next round without it. Emit that round once with no checkpoint record. The
+`missing-checkpoint` refusal carries a `trend`, which the emitter derives from the verdicts of the
+checkpoint's two rounds. It says whether the finding count and the worst severity are rising,
+falling or flat, and gives each round's count per level. It counts mechanical findings only, and
+leaves out those whose provenance is `pre-existing`. Hand that `trend` to a Fable-high trend
+analysis over the retained records — per-lens finding trends, fix history — dispatched at the pin
+`contracts.json` holds under `pins.trend_checkpoint`. A dead run on it gets the one re-run the
+recommender's does, and a failure past that is a dispatch failure. That dispatch is
+standing-authorized; if the authorization is ever withdrawn, the checkpoint resolves as
+escalate-to-human. Record the returned verdict with the evidence it cites; record a dispatch
+failure as origin `dispatch-failure` carrying the escalation verdict — the machine fails toward the
+human, never toward silent continuation. Then emit the round again with that record. The record
+states no trend, because the emitter reads only the one it derives. It refuses a continue verdict
+as `bad-checkpoint` when severity rises while count falls.
 
 A checkpoint fired by the circuit re-arm cap admits only the terminate verdicts — a continue
 verdict from one is invalid and resolves as escalate-to-human. Every terminate verdict, from any
@@ -373,16 +381,20 @@ That submits the reviewing App's comment-only review pinned to the reviewed head
 rendered summary of the round — the verdict word, the round, the lenses and what ran them, one entry
 per finding — above a collapsed block holding the verdict's own bytes in a fenced `json` block.
 Anything reading the envelope back off the review takes that block, not the whole body. Each finding
-that names a file and line the diff touches also gets an inline comment, and that comment leads with
-the finding's prose — what is wrong and what it rests on — above a collapsed block holding the
+placed on a line inside the diff also gets an inline comment, and that comment leads with the
+finding's prose — what is wrong and what it rests on — above a collapsed block holding the
 record itself. A human reads the line comment where it sits, so the sentence goes where the eye
 lands and the JSON stays available underneath. Pass the round's criteria file so a finding citing a
-criterion renders the criterion as a sentence rather than as an id the reader has to go look up. A
-finding whose
-location is a path with no line, a symbol, or a file the diff leaves alone lands in the body alone and is
-named on stdout — read that list, because a finding nobody sees at the line is a finding the fixer
-is likelier to skim past. It refuses when the live head has already moved, reposting the same
-verdict at the same head posts nothing, and it never approves: the approval is a separate review,
-decided separately and on its own evidence.
+criterion renders the criterion as a sentence rather than as an id the reader has to go look up.
+
+The finding's `location` places its comment when it names a line inside the diff. When it has no
+line, or names one the diff leaves out, the first `path:line` in the evidence that lands inside the
+diff places it, and then the first in the claim. A finding none of these places lands in the body
+alone and is named on stdout — read that list, because a finding nobody sees at the line is a
+finding the fixer is likelier to skim past.
+
+`prgroom post-verdict` refuses when the live head has already moved, reposting the same verdict at
+the same head posts nothing, and it never approves: the approval is a separate review, decided
+separately and on its own evidence.
 
 A verdict for any other target is not posted anywhere — it is a file you hand on directly.

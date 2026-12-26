@@ -1384,6 +1384,24 @@ class TestRoundStatus:
         result = self.status(doc)
         assert (result["complete"], result["terminal_clean"]) == (True, True)
 
+    @pytest.mark.parametrize(("transferred", "owed"), [
+        (["f1", "f2"], []),
+        (["f1"], [{"round": 1, "id": "f2"}]),
+    ])
+    def test_ang_t6_a_clean_sweep_after_transfers_is_terminal_clean(self, transferred, owed):
+        """The sweep's envelope carries every transfer, so the campaign ends there, and one
+        transfer left out keeps it open."""
+        earlier = version_4_verdict(*(
+            version_4_finding(id=name, provenance="pre-existing") for name in ("f1", "f2")
+        ))
+        sweep = {**version_4_verdict(), "round": 2, "prior_dispositions": [
+            {"round": 1, "id": name, "disposition": "transferred", "work_item": "proj-412",
+             "evidence": "no criterion covers it"} for name in transferred
+        ]}
+        result = self.status(sweep, other_envelopes=[earlier])
+        assert (result["complete"], result["terminal_clean"]) == (not owed, not owed)
+        assert result["unaccounted"] == owed
+
     def test_round_passing_all_five_checks_with_staffing_leaves_nothing_uncompared(self):
         prior = self.round_of(1, [mechanical_finding(), self.advisory_finding(id="f2")])
         doc = self.round_of(2, dispositions=[{"round": 1, "id": "f1", "disposition": "fixed"}])
