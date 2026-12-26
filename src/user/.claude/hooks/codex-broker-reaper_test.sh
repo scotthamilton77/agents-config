@@ -289,6 +289,18 @@ record_broker vartmp-workspace "$VARTMP_PID" "$VARTMP_SOCK"
 CODEX_BROKER_REAPER_IDLE_AGE_SECONDS=0 run_hook --verbose
 assert_contains "recorded broker under /var/tmp is reaped" "REAP $VARTMP_PID" "$OUT"
 
+# --- TMPDIR names a temporary directory, and an empty one names nothing -------
+# /usr stands in for a directory no fixed root covers.
+start_stub customtmp CUSTOM_PID CUSTOM_SOCK /usr/share
+record_broker customtmp-workspace "$CUSTOM_PID" "$CUSTOM_SOCK"
+EMPTY="$(cd /usr && printf '{}' | HOME="$HOOK_HOME" TMPDIR='' CODEX_BROKER_REAPER_IDLE_AGE_SECONDS=0 \
+  python3 "$HOOK" --dry-run --verbose 2>&1)"
+assert_contains "an empty TMPDIR does not make the current directory temporary" \
+  "keep $CUSTOM_PID: named by a session record" "$EMPTY"
+CUSTOM="$(printf '{}' | HOME="$HOOK_HOME" TMPDIR=/usr CODEX_BROKER_REAPER_IDLE_AGE_SECONDS=0 \
+  python3 "$HOOK" --dry-run --verbose 2>&1)"
+assert_contains "a broker under a custom TMPDIR is reaped" "REAP $CUSTOM_PID" "$CUSTOM"
+
 # --- the default idle age is six hours, inclusive ----------------------------
 # A process cannot be aged in a test, so the verdict is asked directly.
 BOUNDARY="$(python3 - "$HOOK" <<'PY'

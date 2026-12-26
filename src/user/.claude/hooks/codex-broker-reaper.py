@@ -116,7 +116,7 @@ def in_temp_dir(cmdline: str) -> bool:
     if not match:
         return False
     cwd = Path(os.path.realpath(match.group(1)))
-    roots = ("/tmp", "/var/tmp", "/var/folders", os.environ.get("TMPDIR", "/tmp"))
+    roots = ("/tmp", "/var/tmp", "/var/folders", os.environ.get("TMPDIR") or "/tmp")
     return any(cwd.is_relative_to(os.path.realpath(root)) for root in roots)
 
 
