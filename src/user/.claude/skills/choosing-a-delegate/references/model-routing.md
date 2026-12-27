@@ -72,10 +72,10 @@ name one model, the dispatching skill's effort is what separates them.
 | `openrouter` | `z-ai/glm-5.3` | $0.45 / $2.00 | 1M | `low` `high` `max` |
 | `openrouter` | `z-ai/glm-5.4` | $1.40 / $4.40 | 1M | `low` `high` `max` |
 | `openrouter` | `moonshotai/kimi-k2.6` | $0.65 / $3.41 | 262K | none: reasoning on or off, no level |
-| `openrouter` | `z-ai/glm-5.3-flash` | $0.075 / $0.25 | 1M | `low` `high` `max` |
+| `openrouter` | `z-ai/glm-5.3-flash` | $0.08 / $0.25 | 1M | `low` `high` `max` |
 | `openrouter` | `google/gemini-4-carbon` | $4.00 / $20.00 | 1M | `low` `medium` `high`; on the user's explicit instruction only |
 | `openrouter` | `google/gemini-4-neon` | $3.00 / $15.00 | 1M | `low` `medium` `high` `xhigh`; on the user's explicit instruction only |
-| `openrouter` | `google/gemini-helium` | $1.50 / $7.50 | 1M | `minimal` `low` `medium` `high` `xhigh`; on the user's explicit instruction only |
+| `openrouter` | `google/gemini-helium` | $1.50 / $7.50 | 1M | `low` `medium` `high` `xhigh`; on the user's explicit instruction only |
 
 How an effort reaches each provider is the launcher's business, and each
 launcher skill says so: the Agent tool takes no effort and a Workflow
