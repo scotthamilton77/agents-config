@@ -38,7 +38,7 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/agy_run.py" lens \
 as `-p "$(cat brief.md)"`. Take the model from the `google` column of the
 `choosing-a-delegate` skill's model routing table and the effort from that
 model's accepted list, and pass them as `--model` and `--effort`, for example
-`--model gemini-3.8-flash --effort low`. The launcher hands both to agy
+`--model gemini-helium --effort low`. The launcher hands both to agy
 unchanged. agy refuses a pairing it does not offer before the run starts, and
 its message names the levels the model has; that refusal arrives as exit 78,
 to fix and not to fail over.

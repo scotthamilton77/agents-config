@@ -107,7 +107,7 @@ routes work to a model that may be repriced or retired, and re-deriving a
    tier down) or "best"/"most capable" (one tier up).
 3. A Gemini or GPT model is never your pick on this launcher, even when the
    user names one. It runs here only on the instruction that
-   `--user-instructed` records, and the Gemini row exists for that case.
+   `--user-instructed` records, and the Gemini rows exist for that case.
 4. A user-named `vendor/model-id` absent from the table is unverified: look it
    up in the catalog endpoint the table names, say what you found and where,
    and ask before using it.
