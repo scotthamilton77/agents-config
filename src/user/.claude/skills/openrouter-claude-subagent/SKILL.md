@@ -133,9 +133,8 @@ it is the most expensive tier.
 Not every model accepts every level, and the routing table's accepted-efforts
 column bounds the choice: pick from the row's list. Where the row does not
 list the level this grid names, pass the next listed level up, so `medium` on
-a row listing `low` `high` `max` becomes `high`. Where the next listed level
-is `max` and the user did not ask for it, pass the next listed level down. The
-flag reaches OpenRouter
+a row listing `low` `high` `max` becomes `high`. Never round up to `max`
+unasked. The flag reaches OpenRouter
 through its Anthropic-compatible endpoint as a thinking budget, so a level a
 row does not list still bounds the model's thinking; treat the model as the
 reliable control and the level as a hint.
