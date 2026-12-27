@@ -234,7 +234,7 @@ def refuse_model(model: str) -> str | None:
     if model.startswith("claude-"):
         return (
             f"--model {model} is refused: a Claude model runs natively in the harness that launched this run. "
-            "Run it there, or pass an agy model such as gemini-3.8-flash with --effort."
+            "Run it there, or pass an agy model such as gemini-helium with --effort."
         )
     return None
 

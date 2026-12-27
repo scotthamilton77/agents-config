@@ -107,7 +107,7 @@ routes work to a model that may be repriced or retired, and re-deriving a
    tier down) or "best"/"most capable" (one tier up).
 3. A Gemini or GPT model is never your pick on this launcher, even when the
    user names one. It runs here only on the instruction that
-   `--user-instructed` records, and the Gemini row exists for that case.
+   `--user-instructed` records, and the Gemini rows exist for that case.
 4. A user-named `vendor/model-id` absent from the table is unverified: look it
    up in the catalog endpoint the table names, say what you found and where,
    and ask before using it.
@@ -133,7 +133,8 @@ it is the most expensive tier.
 Not every model accepts every level, and the routing table's accepted-efforts
 column bounds the choice: pick from the row's list. Where the row does not
 list the level this grid names, pass the next listed level up, so `medium` on
-a row listing `low` `high` `max` becomes `high`. The flag reaches OpenRouter
+a row listing `low` `high` `max` becomes `high`. Never round up to `max`
+unasked. The flag reaches OpenRouter
 through its Anthropic-compatible endpoint as a thinking budget, so a level a
 row does not list still bounds the model's thinking; treat the model as the
 reliable control and the level as a hint.
