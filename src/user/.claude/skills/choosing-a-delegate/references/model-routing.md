@@ -39,7 +39,7 @@ subscription quota is a reason to ask, not a reason to reroute.
 | Tier | `anthropic` | `openai` | `google` | `openrouter` |
 |---|---|---|---|---|
 | `top` | `fable` | `gpt-6.3-astra` | | |
-| `frontier` | `opus` | `gpt-6.2-sol` | `gemini-4-carbon` | `moonshotai/kimi-k3` |
+| `frontier` | `opus` | `gpt-6.2-sol` | `gemini-4-carbon` | `moonshotai/kimi-k3.1-pro` |
 | `mid` | `sonnet` | `gpt-6.1-terra` | `gemini-4-neon` | `z-ai/glm-5.4` |
 | `cheap` | `haiku` | `gpt-6-luna` | `gemini-helium` | `z-ai/glm-5.3-flash` |
 
