@@ -332,16 +332,18 @@ def _stop(process: subprocess.Popen, grace: float) -> None:
     """Ask the process group to end, give it the grace period, then kill whatever is left.
 
     The kill sits in a `finally`, so an interrupt arriving during the grace period still reaches it.
+    macOS answers a signal with a permission error when every process left in the group is dead and
+    waiting to be reaped, so that error means there is nothing left to stop.
     """
     try:
         os.killpg(process.pid, signal.SIGTERM)
         process.wait(timeout=grace)
-    except (ProcessLookupError, subprocess.TimeoutExpired):
+    except (ProcessLookupError, PermissionError, subprocess.TimeoutExpired):
         pass
     finally:
         try:
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
         process.wait()
 
