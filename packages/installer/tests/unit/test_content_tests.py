@@ -10,6 +10,7 @@ empty or swallowed run cannot read as a green one).
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import pytest
@@ -170,8 +171,30 @@ def test_every_suite_runs_even_after_one_fails(tmp_path: Path) -> None:
 
     results = run_suites(suites, runner=runner)
 
-    assert [p.name for p in runner.ran] == ["a_test.js", "b_test.js"]
+    assert sorted(p.name for p in runner.ran) == ["a_test.js", "b_test.js"]
     assert [r.ok for r in results] == [False, True]
+
+
+def test_suites_overlap_and_still_report_in_discovery_order() -> None:
+    """The first suite can finish only after the second has, so this passes only
+    when the two overlap. The report must keep discovery order anyway, or the same
+    tree would print a different roster on every run."""
+    second_finished = threading.Event()
+
+    class _SecondFinishesFirst:
+        def run(self, suite: Suite) -> SuiteResult:
+            if suite.path.name == "a_test.js":
+                overlapped = second_finished.wait(timeout=10)
+                return SuiteResult(suite, 0 if overlapped else 1, _CLEAN_JS)
+            second_finished.set()
+            return SuiteResult(suite, 0, _CLEAN_JS)
+
+    suites = [Suite(Path(name), RUNNERS[".js"]) for name in ("a_test.js", "b_test.js")]
+
+    results = run_suites(suites, runner=_SecondFinishesFirst())
+
+    assert [r.suite for r in results] == suites
+    assert all(r.ok for r in results)
 
 
 def test_subprocess_runner_launches_the_suite_from_its_own_directory(tmp_path: Path) -> None:
