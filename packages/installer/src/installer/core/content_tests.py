@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -135,6 +136,11 @@ _TEST_PREFIX = "test_"
 # or reads stdin hangs `make ci` until the job-level kill, which reports as an
 # infrastructure timeout rather than as the suite that caused it.
 _SUITE_TIMEOUT = 120
+
+# How many suites run at once. Each one is mostly a wait on a child process, so
+# threads are enough. The number stays small because some suites measure real
+# time, and a machine loaded to its limit makes those fail on correct code.
+_PARALLEL_SUITES = 4
 
 # The exit code reported for a suite the runner had to kill. 124 is the
 # conventional `timeout(1)` code, and any non-zero value makes `SuiteResult.ok`
@@ -224,6 +230,9 @@ class SubprocessRunner:
                 [*suite.runner.argv, str(target)],
                 capture_output=True,
                 text=True,
+                # A suite may print bytes that are not text. An error raised here
+                # would end the whole run and hide every other suite's result.
+                errors="replace",
                 check=False,
                 cwd=target.parent,
                 timeout=_SUITE_TIMEOUT,
@@ -309,6 +318,8 @@ def discover_suites(src_root: Path) -> tuple[list[Suite], list[str]]:
 
 
 def run_suites(suites: list[Suite], *, runner: SuiteRunner) -> list[SuiteResult]:
-    """Run every suite, in discovery order. Never short-circuits on the first
-    failure: one red suite must not hide the state of the rest."""
-    return [runner.run(suite) for suite in suites]
+    """Run every suite, several at a time, and return the results in discovery
+    order. Never short-circuits on the first failure: one red suite must not hide
+    the state of the rest. ``runner`` is called from several threads at once."""
+    with ThreadPoolExecutor(max_workers=_PARALLEL_SUITES) as pool:
+        return list(pool.map(runner.run, suites))

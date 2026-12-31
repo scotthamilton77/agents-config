@@ -10,6 +10,8 @@ empty or swallowed run cannot read as a green one).
 
 from __future__ import annotations
 
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -156,22 +158,47 @@ def test_non_script_files_need_no_suite(tmp_path: Path) -> None:
 def test_every_suite_runs_even_after_one_fails(tmp_path: Path) -> None:
     """Short-circuiting on the first red suite hides the state of the rest, turning
     one CI run into a queue of them."""
-    src = _src(
-        tmp_path,
-        {
-            "skills/a/a.js": "",
-            "skills/a/a_test.js": "",
-            "skills/b/b.js": "",
-            "skills/b/b_test.js": "",
-        },
-    )
-    suites, _violations = discover_suites(src)
-    runner = _RecordingRunner(codes={"a_test.js": 1})
+    # The first suite fails at once while the others are slow, and there are more
+    # of them than run at one time, so most are still queued at the failure.
+    names = [f"{letter}_test.js" for letter in "abcdefghijkl"]
+    suites = [Suite(tmp_path / name, RUNNERS[".js"]) for name in names]
+
+    class _FirstFailsFast(_RecordingRunner):
+        def run(self, suite: Suite) -> SuiteResult:
+            if suite.path.name != "a_test.js":
+                time.sleep(0.02)
+            return super().run(suite)
+
+    runner = _FirstFailsFast(codes={"a_test.js": 1})
 
     results = run_suites(suites, runner=runner)
 
-    assert [p.name for p in runner.ran] == ["a_test.js", "b_test.js"]
-    assert [r.ok for r in results] == [False, True]
+    assert sorted(p.name for p in runner.ran) == names
+    assert [r.ok for r in results] == [False] + [True] * 11
+
+
+def test_suites_overlap_and_still_report_in_discovery_order() -> None:
+    """The first suite waits for the second to be running, so this passes only when
+    the two overlap. It then pauses so that the second finishes first. The report
+    must keep discovery order anyway, or the same tree would print a different
+    roster on every run."""
+    second_ran = threading.Event()
+
+    class _SecondFinishesFirst:
+        def run(self, suite: Suite) -> SuiteResult:
+            if suite.path.name == "a_test.js":
+                overlapped = second_ran.wait(timeout=10)
+                time.sleep(0.1)
+                return SuiteResult(suite, 0 if overlapped else 1, _CLEAN_JS)
+            second_ran.set()
+            return SuiteResult(suite, 0, _CLEAN_JS)
+
+    suites = [Suite(Path(name), RUNNERS[".js"]) for name in ("a_test.js", "b_test.js")]
+
+    results = run_suites(suites, runner=_SecondFinishesFirst())
+
+    assert [r.suite for r in results] == suites
+    assert all(r.ok for r in results)
 
 
 def test_subprocess_runner_launches_the_suite_from_its_own_directory(tmp_path: Path) -> None:
@@ -192,6 +219,21 @@ def test_subprocess_runner_launches_the_suite_from_its_own_directory(tmp_path: P
 
     assert result.ok
     assert "found" in result.output
+
+
+def test_output_that_is_not_text_is_a_failed_suite_not_a_crashed_gate(tmp_path: Path) -> None:
+    """An error while reading one suite's output would end the run and hide the
+    result of every other suite."""
+    src = _src(
+        tmp_path,
+        {"skills/a/probe.sh": "", "skills/a/probe_test.sh": "printf 'bad \\377 byte'\nexit 1\n"},
+    )
+    suites, _violations = discover_suites(src)
+
+    result = SubprocessRunner().run(suites[0])
+
+    assert result.returncode == 1
+    assert "bad \ufffd byte" in result.output
 
 
 def test_a_hanging_suite_is_a_failed_suite_not_a_hung_gate(
