@@ -509,60 +509,78 @@ def ended(pid: int, within: float = 5.0) -> bool:
         time.sleep(0.05)
 
 
+@pytest.fixture
+def run_when_ready(tmp_path, monkeypatch):
+    """Run a shell script under a cap that starts counting once the script has written `pids`.
+
+    The cap normally counts from the moment the shell is launched. On a busy machine it could then
+    end before the shell has set its trap, and the test would measure the shell's start-up time.
+    `interrupt_after` raises a keyboard interrupt that many seconds after the script is ready.
+    """
+    pids = tmp_path / "pids"
+    launch = subprocess.Popen
+
+    def interrupt(*_):
+        raise KeyboardInterrupt
+
+    def run(script, *, cap, grace, interrupt_after=0):
+        def launch_and_wait(*args, **kwargs):
+            process = launch(*args, **kwargs)
+            deadline = time.monotonic() + 30
+            while not pids.exists() or not pids.read_text().strip():
+                if time.monotonic() >= deadline or process.poll() is not None:
+                    run_plan._stop(process, grace=0)
+                    pytest.fail("the script never wrote its pids file")
+                time.sleep(0.01)
+            signal.setitimer(signal.ITIMER_REAL, interrupt_after)
+            return process
+
+        previous = signal.signal(signal.SIGALRM, interrupt)
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(run_plan.subprocess, "Popen", launch_and_wait)
+                return run_plan.run_capped(["sh", "-c", script], tmp_path, dict(os.environ), None,
+                                           cap=cap, grace=grace)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)
+
+    return run
+
+
 class TestCap:
-    def test_a_run_that_ignores_the_term_signal_is_killed_with_its_children(self, tmp_path):
+    def test_a_run_that_ignores_the_term_signal_is_killed_with_its_children(self, tmp_path,
+                                                                            run_when_ready):
         pids = tmp_path / "pids"
-        script = f"trap '' TERM; sleep 30 & echo $$ $! > {pids}; wait; sleep 30"
-        result = run_plan.run_capped(["sh", "-c", script], tmp_path, dict(os.environ), None,
-                                     cap=0.5, grace=0.2)
+        script = "trap '' TERM; sleep 30 & echo $$ $! > pids; wait; sleep 30"
+        result = run_when_ready(script, cap=0.5, grace=0.2)
         assert result["exit"] != 0
         assert result["capped"] is True
         assert "cap" in result["stderr"]
         for pid in map(int, pids.read_text().split()):
             assert ended(pid)
 
-    def test_an_interrupted_executor_leaves_no_transport_running(self, tmp_path):
+    def test_an_interrupted_executor_leaves_no_transport_running(self, tmp_path, run_when_ready):
         pids = tmp_path / "pids"
-        script = f"sleep 30 & echo $$ $! > {pids}; wait"
-
-        def interrupt(*_):
-            raise KeyboardInterrupt
-
-        previous = signal.signal(signal.SIGALRM, interrupt)
-        signal.setitimer(signal.ITIMER_REAL, 0.5)
-        try:
-            with pytest.raises(KeyboardInterrupt):
-                run_plan.run_capped(["sh", "-c", script], tmp_path, dict(os.environ), None,
-                                    cap=30, grace=1)
-        finally:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            signal.signal(signal.SIGALRM, previous)
+        script = "sleep 30 & echo $$ $! > pids; wait"
+        with pytest.raises(KeyboardInterrupt):
+            run_when_ready(script, cap=30, grace=1, interrupt_after=0.5)
         for pid in map(int, pids.read_text().split()):
             assert ended(pid)
 
-    def test_an_interrupt_during_the_grace_period_still_kills_the_transport(self, tmp_path):
+    def test_an_interrupt_during_the_grace_period_still_kills_the_transport(self, tmp_path,
+                                                                              run_when_ready):
         pids = tmp_path / "pids"
-        script = f"trap '' TERM; sleep 30 & echo $$ $! > {pids}; wait; sleep 30"
-
-        def interrupt(*_):
-            raise KeyboardInterrupt
-
-        previous = signal.signal(signal.SIGALRM, interrupt)
+        script = "trap '' TERM; sleep 30 & echo $$ $! > pids; wait; sleep 30"
         # The cap ends at 0.3 seconds, and the interrupt lands inside the five-second grace period.
-        signal.setitimer(signal.ITIMER_REAL, 1.0)
-        try:
-            with pytest.raises(KeyboardInterrupt):
-                run_plan.run_capped(["sh", "-c", script], tmp_path, dict(os.environ), None,
-                                    cap=0.3, grace=5)
-        finally:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            signal.signal(signal.SIGALRM, previous)
+        with pytest.raises(KeyboardInterrupt):
+            run_when_ready(script, cap=0.3, grace=5, interrupt_after=1.0)
         for pid in map(int, pids.read_text().split()):
             assert ended(pid)
 
     def test_a_term_signal_to_the_executor_kills_the_transport_before_it_exits(self, tmp_path):
         pids = tmp_path / "pids"
-        script = f"sleep 30 & echo $$ $! > {pids}; wait"
+        script = "sleep 30 & echo $$ $! > pids; wait"
         driver = (
             "import os, sys, importlib.util\n"
             f"spec = importlib.util.spec_from_file_location('run_plan', {str(HERE / 'run_plan.py')!r})\n"
@@ -580,11 +598,22 @@ class TestCap:
         for pid in map(int, pids.read_text().split()):
             assert ended(pid)
 
-    def test_a_run_at_the_cap_gets_the_term_signal_first(self, tmp_path):
-        script = "trap 'echo closing; exit 0' TERM; sleep 30 & wait"
-        result = run_plan.run_capped(["sh", "-c", script], tmp_path, dict(os.environ), None,
-                                     cap=0.5, grace=5)
+    def test_a_run_at_the_cap_gets_the_term_signal_first(self, run_when_ready):
+        script = "trap 'echo closing; exit 0' TERM; sleep 30 & echo $$ $! > pids; wait"
+        result = run_when_ready(script, cap=0.5, grace=5)
         assert "closing" in result["output"]
+
+    def test_a_group_holding_only_a_dead_process_is_stopped_without_an_error(self, monkeypatch):
+        # A launcher's killed child leaves such a group behind until it is reaped. macOS refuses to
+        # signal it and Linux does not, so the refusal is raised here on every host.
+        def refuse(*_):
+            raise PermissionError
+
+        monkeypatch.setattr(run_plan.os, "killpg", refuse)
+        process = subprocess.Popen(["true"], start_new_session=True)
+        assert ended(process.pid)
+        run_plan._stop(process, grace=1)
+        assert process.returncode == 0
 
     def test_a_run_inside_its_cap_returns_its_output_and_status(self, tmp_path):
         result = run_plan.run_capped(["sh", "-c", "echo out; echo err >&2; exit 4"], tmp_path,
