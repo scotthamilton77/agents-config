@@ -529,7 +529,7 @@ def run_when_ready(tmp_path, monkeypatch):
             deadline = time.monotonic() + 30
             while not pids.exists() or not pids.read_text().strip():
                 if time.monotonic() >= deadline or process.poll() is not None:
-                    process.kill()
+                    run_plan._stop(process, grace=0)
                     pytest.fail("the script never wrote its pids file")
                 time.sleep(0.01)
             signal.setitimer(signal.ITIMER_REAL, interrupt_after)
@@ -552,7 +552,7 @@ class TestCap:
     def test_a_run_that_ignores_the_term_signal_is_killed_with_its_children(self, tmp_path,
                                                                             run_when_ready):
         pids = tmp_path / "pids"
-        script = f"trap '' TERM; sleep 30 & echo $$ $! > {pids}; wait; sleep 30"
+        script = "trap '' TERM; sleep 30 & echo $$ $! > pids; wait; sleep 30"
         result = run_when_ready(script, cap=0.5, grace=0.2)
         assert result["exit"] != 0
         assert result["capped"] is True
@@ -562,7 +562,7 @@ class TestCap:
 
     def test_an_interrupted_executor_leaves_no_transport_running(self, tmp_path, run_when_ready):
         pids = tmp_path / "pids"
-        script = f"sleep 30 & echo $$ $! > {pids}; wait"
+        script = "sleep 30 & echo $$ $! > pids; wait"
         with pytest.raises(KeyboardInterrupt):
             run_when_ready(script, cap=30, grace=1, interrupt_after=0.5)
         for pid in map(int, pids.read_text().split()):
@@ -571,7 +571,7 @@ class TestCap:
     def test_an_interrupt_during_the_grace_period_still_kills_the_transport(self, tmp_path,
                                                                               run_when_ready):
         pids = tmp_path / "pids"
-        script = f"trap '' TERM; sleep 30 & echo $$ $! > {pids}; wait; sleep 30"
+        script = "trap '' TERM; sleep 30 & echo $$ $! > pids; wait; sleep 30"
         # The cap ends at 0.3 seconds, and the interrupt lands inside the five-second grace period.
         with pytest.raises(KeyboardInterrupt):
             run_when_ready(script, cap=0.3, grace=5, interrupt_after=1.0)
@@ -580,7 +580,7 @@ class TestCap:
 
     def test_a_term_signal_to_the_executor_kills_the_transport_before_it_exits(self, tmp_path):
         pids = tmp_path / "pids"
-        script = f"sleep 30 & echo $$ $! > {pids}; wait"
+        script = "sleep 30 & echo $$ $! > pids; wait"
         driver = (
             "import os, sys, importlib.util\n"
             f"spec = importlib.util.spec_from_file_location('run_plan', {str(HERE / 'run_plan.py')!r})\n"
@@ -598,15 +598,18 @@ class TestCap:
         for pid in map(int, pids.read_text().split()):
             assert ended(pid)
 
-    def test_a_run_at_the_cap_gets_the_term_signal_first(self, tmp_path, run_when_ready):
-        pids = tmp_path / "pids"
-        script = f"trap 'echo closing; exit 0' TERM; sleep 30 & echo $$ $! > {pids}; wait"
+    def test_a_run_at_the_cap_gets_the_term_signal_first(self, run_when_ready):
+        script = "trap 'echo closing; exit 0' TERM; sleep 30 & echo $$ $! > pids; wait"
         result = run_when_ready(script, cap=0.5, grace=5)
         assert "closing" in result["output"]
 
-    def test_a_group_holding_only_a_dead_process_is_stopped_without_an_error(self):
-        # macOS refuses a signal to such a group, where Linux accepts it. A launcher's killed child
-        # leaves one behind until it is reaped.
+    def test_a_group_holding_only_a_dead_process_is_stopped_without_an_error(self, monkeypatch):
+        # A launcher's killed child leaves such a group behind until it is reaped. macOS refuses to
+        # signal it and Linux does not, so the refusal is raised here on every host.
+        def refuse(*_):
+            raise PermissionError
+
+        monkeypatch.setattr(run_plan.os, "killpg", refuse)
         process = subprocess.Popen(["true"], start_new_session=True)
         assert ended(process.pid)
         run_plan._stop(process, grace=1)
