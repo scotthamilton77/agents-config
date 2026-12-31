@@ -230,6 +230,9 @@ class SubprocessRunner:
                 [*suite.runner.argv, str(target)],
                 capture_output=True,
                 text=True,
+                # A suite may print bytes that are not text. An error raised here
+                # would end the whole run and hide every other suite's result.
+                errors="replace",
                 check=False,
                 cwd=target.parent,
                 timeout=_SUITE_TIMEOUT,
