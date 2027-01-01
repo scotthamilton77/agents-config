@@ -128,7 +128,7 @@ sections, redundant summaries, and boilerplate.
 Remove all mannered prose. Mannered prose is the list below: constructions
 that decorate a sentence instead of carrying it.
 
-- One idea per sentence. Three clauses means three sentences.
+- One idea per sentence.
 - Keep subject-verb-object intact. Name the actor, put the action in the verb.
 - Never drop articles, pronouns, or auxiliaries to save space.
 - Avoid em-dash asides, "not X, but Y", colon-then-reveal, nested
