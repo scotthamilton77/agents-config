@@ -34,7 +34,7 @@ Separate consecutive questions in a round with a horizontal rule, as above. Word
 
 Each round of answers reshapes the tree — settled decisions push the question frontier outward and unblock the questions that depended on them. Recompute it, then ask the next round. A question whose answer depends on another question still open in this round belongs to a *later* round, not this one.
 
-Finding *facts* is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, docs), dispatch a subagent with a fresh context window to find it if your harness can spawn one, otherwise look it up yourself with the tools you have — either way, never ask the user for anything you could look up. The *decisions* are the user's: put each one to them and wait.
+Finding *facts* is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, docs), look it up yourself when it is a known target or a few tool calls. When the search is broad enough that its output would crowd the interview out of your context, and your harness can spawn one, hand it to a subagent with a fresh context window. Either way, never ask the user for anything you could look up. The *decisions* are the user's: put each one to them and wait.
 
 ## Exit criterion
 
