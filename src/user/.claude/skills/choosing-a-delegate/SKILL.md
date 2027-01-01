@@ -35,10 +35,9 @@ the user's account. Those are the gates. Who reads the code is your judgement.
 | Producing work — implementing, refactoring, writing, researching | Native. Vendor diversity buys nothing here; pick on capability and cost. |
 | Anything needing the harness's own tools — worktree isolation, file edits under your permission mode | Native. Foreign routes have their own sandboxes and cannot borrow yours. |
 
-When the answer is native, the Agent tool is the substrate and `model` is the whole
-capability lever on it — the Agent tool accepts no effort parameter, so do not write a
-dispatch or a brief that assumes one. Effort exists on Workflow `agent()` calls and in
-an agent definition's own front matter; if you need that lever, those are where it is.
+When the answer is native, the Agent tool is the substrate, and `model` and `effort` are
+the capability levers on it. Effort can also be set on a Workflow `agent()` call and in
+an agent definition's own front matter. A fork ignores both and runs as you do.
 
 ## Where to go
 
