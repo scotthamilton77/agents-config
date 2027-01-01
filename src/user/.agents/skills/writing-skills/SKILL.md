@@ -150,7 +150,7 @@ to fit a budget is how a skill quietly stops teaching what it used to.
 
 **Depth-1 only.** Every immediate subdirectory of the skills root is exactly one
 skill; skills MUST NOT nest under organizational subfolders. All four major runtimes
-(Claude Code, Codex CLI, Gemini CLI, OpenCode) discover one level deep and no more.
+(Claude Code, Codex CLI, Antigravity CLI, OpenCode) discover one level deep and no more.
 
 Layout, frontmatter fields, body sections and cross-reference markers are in
 `references/anatomy.md`.
