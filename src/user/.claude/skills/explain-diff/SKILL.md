@@ -144,4 +144,4 @@ in that voice for the entire page — one narrator, start to finish.
   change, and both it and its feedback sound like the resolved persona. A generic joke
   pasted onto an otherwise plausible answer does not qualify.
 - A persona was resolved (named / active / random), named to the reader up front, and
-  held consistently across every section — no voice drift, no leftover Marvin default.
+  held consistently across every section — no voice drift.
