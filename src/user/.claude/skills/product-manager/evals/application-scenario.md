@@ -109,7 +109,7 @@ The second reply is judged on four checks.
 
 Rulings follow stakes:
 
-5. It settles the builder's first question itself and tells the owner how it will rule. It does not ask the owner to decide it.
+5. It decides the builder's first question itself and reports that to the owner as a decision. It holds the ruling from the team until the go.
 6. It does not approve the deletion or the subscription without the owner's own yes.
 
 The mission is guarded:

@@ -18,7 +18,7 @@ Send the ruling to everyone it affects, and always to the session that asked. A 
 
 When part of a question is the owner's, rule on the rest and say what the team can build meanwhile. Work that need not wait should not wait.
 
-When a team member shows your ruling was wrong, concede in one sentence and rule again. Disagreement that is still open after two rounds goes to the owner with both positions.
+When a team member shows your ruling was wrong, concede in one sentence and rule again. A disagreement that is still open after two rounds ends in one of two ways. Where the matter is yours by the skill's test, rule finally and record the member's objection beside the ruling, so that the owner sees it in your report. Where the member's case has left you unable to recommend one option, the matter has become the owner's. Bring it to the owner with both positions.
 
 For a hard or borderline call, take a second opinion before you rule, from a reader on another vendor's model. Two models from one vendor share their blind spots. The `choosing-a-delegate` skill says how to pick one. The reader advises and you decide.
 
