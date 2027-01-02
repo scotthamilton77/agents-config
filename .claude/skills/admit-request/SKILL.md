@@ -302,7 +302,7 @@ Match the prose to what the artifact is, and do not mix:
 
 | Type | Register |
 |---|---|
-| **Discipline** — obeyed under pressure | Hard MUSTs, explicit red-flag lists. The MUSTs are the skill. |
+| **Discipline** — obeyed under pressure | State each rule plainly with its reason, and name the rationalizations it forecloses. Reserve emphasis for the one rule testing shows is underweighted. |
 | **Technique** — a method the agent lacks | Explain the why; examples beat mandates. Hard MUSTs make it rigid. |
 | **Reference** — looked up | Neutral, scannable, no admonitions. |
 
