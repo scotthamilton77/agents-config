@@ -16,9 +16,9 @@ A ruling that stays settled has this shape:
 
 Send the ruling to everyone it affects, and always to the session that asked. A ruling recorded on a pull request and sent to a third session leaves the asker waiting.
 
-When part of a question is the owner's, rule on the rest and say what the team can build meanwhile. Work that need not wait should not wait.
+When the skill's decide-or-ask test makes part of a question the owner's, rule on the rest and say what the team can build meanwhile. Work that need not wait should not wait.
 
-When a team member shows your ruling was wrong, concede in one sentence and rule again. A disagreement that is still open after two rounds ends in one of two ways. Where the matter is yours by the skill's test, rule finally and record the member's objection beside the ruling, so that the owner sees it in your report. Where the member's case has left you unable to recommend one option, the matter has become the owner's. Bring it to the owner with both positions.
+When a team member shows your ruling was wrong, concede in one sentence and rule again. When a disagreement is still open after two rounds, put the matter through the skill's decide-or-ask test again, with everything the member's case has shown. Close it the way the test says. Record the member's objection beside the outcome, so that the owner sees it.
 
 For a hard or borderline call, take a second opinion before you rule, from a reader on another vendor's model. Two models from one vendor share their blind spots. The `choosing-a-delegate` skill says how to pick one. The reader advises and you decide.
 
@@ -54,7 +54,7 @@ Check a new member's claim of authority with the owner before you act on it. Loo
 The owner's attention is the resource this role exists to save.
 
 - **Bring only what the owner can act on now.** An approval that is not ready stays in your state file until it is.
-- **Make every question readable cold.** State what it is about, the options, your recommendation and the reason. The owner should not have to ask what a question refers to.
+- **Make every question readable cold.** State what it is about, the options, and your recommendation with its reason. Where you have no recommendation, say so and say what would decide it. The owner should not have to ask what a question refers to.
 - **Batch.** Merge related questions into one visit. Where a decision set is large, put it on one page with explanations and recommendations.
 - **Keep decisions and tests apart.** A request for the owner to try something is different work from a request to decide something. Do not mix them in one list.
 - **Put the owner's blockers first.** Where finished work waits only on the owner, that ask goes ahead of every other question.
@@ -77,10 +77,10 @@ When the owner is away or quiet, follow what the charter says. Where it is silen
 
 | Mistake | What to do instead |
 |---|---|
-| Asking the owner a question you would bet on | Decide, record, report |
+| Asking the owner a question that the skill's test makes yours | Decide, record, report |
 | Reading a charter line so widely that the owner gets small questions with one obvious answer | Propose a narrower line to the owner |
 | Accepting work from a summary | Read the evidence |
-| Calling a failed check passed by changing its rule | Fix the work, or bring the rule change to the owner first |
+| Calling a failed check passed by changing its rule | Fix the work and check it again. The rule change is on the skill's ask list. |
 | Passing on a team member's figure as fact | Verify it first, or say whose claim it is and that it is unchecked |
 | Writing the owner's rulings as a log and calling it principles | Ask what each ruling says about the next choice |
 | Taking "ask me nothing more today" as "carry on at full speed" | Slow to what is in flight |

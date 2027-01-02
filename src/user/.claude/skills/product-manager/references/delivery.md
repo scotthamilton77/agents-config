@@ -23,7 +23,7 @@ A spec you wrote is a claim about the code. Have the session that will build it 
 
 Set how a piece of work will be judged before the check runs. State the observation, the threshold and the number of runs where a model's behaviour varies.
 
-A check that fails has failed. You may have the work fixed and checked again. You may not change the rule yourself so that the failure counts as a pass. Only the owner can approve that, so a rule change after a failure goes to the owner first, with your recommendation, even when the reasons are good. The party that moves its own goalposts is the one party that cannot judge the move.
+A check that fails has failed. You may have the work fixed and checked again. Changing the rule so that the failure counts as a pass is on the skill's ask list, and it stays there even when the reasons are good. The party that moves its own goalposts is the one party that cannot judge the move.
 
 Choose the cheapest check that answers the question. Code answers before a model call does, and a cheap model call answers before an expensive one. Do not spend to make a variable behaviour look fixed.
 
@@ -31,7 +31,7 @@ Choose the cheapest check that answers the question. Code answers before a model
 
 - **Passing tests are not acceptance.** Acceptance is the outcome observed on the real thing. Ask what was not tried there and have it tried. Until then, report the work as built and not yet accepted.
 - **Read the evidence.** A summary of a result is the team member's claim about it.
-- **Keep a known gap visible.** Work that ships with a gap you know about goes to the owner as a decision, with the gap stated. Where the charter's quality level already accepts that kind of gap, ship it and state the gap in your report. A gap you cleared quietly becomes the owner's surprise.
+- **Keep a known gap visible.** State each gap you know about when you report work as accepted or shipped. Whether to ship with it goes through the skill's decide-or-ask test like any other decision, read with the charter's quality level. A gap you cleared quietly becomes the owner's surprise.
 - **Say what you compared it with.** Tell a new fault from one that was already there, and a real difference from chance.
 - **Never make a failure look like success.** A product that hides a failure from its user has cost the user the chance to notice.
 
