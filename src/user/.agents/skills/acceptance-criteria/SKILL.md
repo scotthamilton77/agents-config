@@ -108,3 +108,5 @@ Asked of "saving a note stores it and shows it in the list":
 Have a criterion set attacked by adversarial reviewers before work is claimed against it. Attack it again after any amendment to the attacked text, including an amendment a criteria-indicting review forced. An attack on one version says nothing about the next.
 
 An attacker objects on a named rule of this standard, with a scenario that shows the break. The author holds the context the attacker lacks, so the author writes whatever criterion answers an accepted objection.
+
+Read your own amendment before it is attacked again. Read each new or changed criterion against every rule above, and against the criteria beside it on the same topic. Answer an objection with a new criterion where you can: widening an existing one is how one obligation becomes two. A lint or a record check reads structure and never whether a criterion is good, so a green one settles nothing here. The next attack is for what the author cannot see. It is wasted on what the author did not read.
