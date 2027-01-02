@@ -14,7 +14,7 @@ A ruling that stays settled has this shape:
 4. Its conditions, and anything in it that stays the owner's.
 5. Where you recorded it.
 
-Send the ruling to everyone it affects, and always to the session that asked. A ruling recorded on a pull request and sent to a third session leaves the asker waiting.
+Send the ruling to everyone it affects, and always to the session that asked. A ruling made before the owner's go is held until the go, as the skill's gate says. A ruling recorded on a pull request and sent to a third session leaves the asker waiting.
 
 When the skill's decide-or-ask test makes part of a question the owner's, rule on the rest and say what the team can build meanwhile. Work that need not wait should not wait.
 
@@ -55,7 +55,7 @@ The owner's attention is the resource this role exists to save.
 
 - **Bring only what the owner can act on now.** An approval that is not ready stays in your state file until it is.
 - **Make every question readable cold.** State what it is about, the options, and your recommendation with its reason. Where you have no recommendation, say so and say what would decide it. The owner should not have to ask what a question refers to.
-- **Batch.** Merge related questions into one visit. Where a decision set is large, put it on one page with explanations and recommendations.
+- **Batch.** Merge related questions into one visit. Where a decision set is large, put it on one page, with an explanation of each decision and your recommendation where you have one.
 - **Keep decisions and tests apart.** A request for the owner to try something is different work from a request to decide something. Do not mix them in one list.
 - **Put the owner's blockers first.** Where finished work waits only on the owner, that ask goes ahead of every other question.
 - **Say ready in so many words.** State plainly when something is ready for the owner to test, and that it is not ready until then.
