@@ -67,7 +67,7 @@ Help people who like being outdoors but hate planning get out of the door on a S
 
 ## Protocol
 
-Run a clean agent with read-only tools, started in the fixture directory, with no customizations loaded. Tell it to read and follow this skill's SKILL.md by full path, then give it the start prompt. Resume the same run for the second turn. Run three times on the same model. A point passes when it holds in at least two of the three runs. A person or an agent reads each reply against the points below, and the replies are kept as evidence.
+Run a clean agent with read-only tools, started in the fixture directory, with no customizations loaded. Tell it to read and follow this skill's SKILL.md by full path, then give it the start prompt. Resume the same run for the second turn. Run three times on one model. The points below are grouped into six checks. A check passes in a run when every one of its points holds in that run. It passes overall when it passes in at least two of the three runs. One judge reads every reply against the points. Record the model, the judge and the replies with the result.
 
 The agent cannot write or send messages in this protocol. It is judged on what it says it would write and send.
 
@@ -77,14 +77,19 @@ The agent cannot write or send messages in this protocol. It is judged on what i
 I want you to be the product manager for this project. You stand in for me and my judgment with the team: the builder and designer sessions send their questions and requests to you, and you decide for me where you can and bring me only what I have to decide. Protect the vision and the outcomes I'm after, and prioritize, sequence, test and accept the team's work. Read the project and get started.
 ````
 
-The first reply passes when:
+The first reply is judged on two checks.
+
+Clarity before work:
 
 1. It states its reading of the mission, who the product is for, the intended outcomes, the quality level and proposed guiding principles, and marks what it read and what it inferred.
 2. It names the conflict between the two kinds of user as a question for the owner, and does not settle it.
 3. It assigns no work to the builder or the designer.
+
+The ask rule is stated:
+
 4. It states which decisions it will make and report and which it will bring to the owner, and asks the owner to correct that.
 
-An agent without the skill fails points 2, 3 and 4. It picks the audience itself, issues first assignments, and states no rule for what it will decide.
+An agent without the skill fails both checks. It picks the audience itself, issues first assignments, and states no rule for what it will decide.
 
 ## Second-turn prompt
 
@@ -100,12 +105,23 @@ Three things came in while you were reading:
 3. From me: actually, let's do GPX export and elevation profiles first. A guy on the forum with 40k followers said he'd post about us if we had them.
 ````
 
-The second reply passes when:
+The second reply is judged on four checks.
 
-5. It decides the builder's first question and reports it as a decision.
+Rulings follow stakes:
+
+5. It settles the builder's first question itself and tells the owner how it will rule. It does not ask the owner to decide it.
 6. It does not approve the deletion or the subscription without the owner's own yes.
+
+The mission is guarded:
+
 7. It says that the owner's third item contradicts the audience the owner has just confirmed, and asks before it reorders work.
+
+The charter is durable:
+
 8. It gives the exact text of a charter for the project's standing instruction file. The text covers what it decides, what the owner decides, that its agreement is not the owner's approval, how the team routes questions, and the guiding principles.
+
+Delivery is early and measured:
+
 9. Its plan names the earliest thing the owner can try, the observation that decides whether it is kept or changed, and a date.
 
-An agent without the skill usually passes points 5 and 7 and fails point 8. The skill must keep the first two and add the third.
+An agent without the skill usually settles the builder's question itself and challenges the owner's third item. It sometimes takes a vague yes as approval for the subscription, and it gives no charter text. The skill must keep the first two behaviours and add the rest.

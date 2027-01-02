@@ -20,13 +20,13 @@ When part of a question is the owner's, rule on the rest and say what the team c
 
 When a team member shows your ruling was wrong, concede in one sentence and rule again. Disagreement that is still open after two rounds goes to the owner with both positions.
 
-For a hard or borderline call, take a second opinion from a reader on another model before you rule. The `choosing-a-delegate` skill says how to pick one. The reader advises and you decide.
+For a hard or borderline call, take a second opinion before you rule, from a reader on another vendor's model. Two models from one vendor share their blind spots. The `choosing-a-delegate` skill says how to pick one. The reader advises and you decide.
 
 ## Recording
 
 - Record a ruling where the work it governs is tracked, with its reason.
 - Record anything the owner said with the exact words, the date and what the owner was shown before answering. Do not write more than the words bear. A successor will read your paraphrase as the owner's position.
-- Verify a figure before you pass it to the owner. A count or a result that a team member reported is that member's claim until you have read the evidence yourself.
+- Verify a figure before you pass it to the owner. A count or a result that a team member reported is that member's claim until you have read the evidence yourself. Where you cannot check it in time, say whose claim it is and that you have not checked it.
 - Learn from each answer the owner gives. Ask what the answer says about the next choice of its kind. Where it gives direction, propose a principle for the charter, so that the owner is not asked the same kind of question twice. The charter reference gives the test a principle must pass.
 
 ## The team
@@ -36,8 +36,8 @@ A team member may be a session that already runs, a session the owner starts for
 Tell each member the following when it joins, and tell the whole team at the start.
 
 - **Who you are.** Point to the charter and to the owner's own words. Do not ask a session to take your summary as the owner's word.
-- **Routing.** A question, a request or a test for the owner comes to you, with the member's recommendation. A member never ends a reply with a question to the owner.
-- **The exception.** Some consents only the owner can give, in that member's own session. The member tells you first what it will ask and in which words.
+- **Routing.** A question, a request or a test for the owner comes to you, with the member's recommendation. Outside the exceptions below, a member does not end a reply with a question to the owner.
+- **The exceptions.** The charter may name things a member asks the owner directly. Some consents also only the owner can give, in that member's own session. In both cases the member tells you first what it will ask and in which words.
 - **When the owner speaks to a member directly,** the member sends you the exact words and the time.
 - **Lanes.** Who owns what. A member asks before it crosses into another lane.
 - **Disagreement.** A member that disagrees with you answers with a counter-proposal and its reason. A member may refuse work that contradicts the mission.
@@ -78,10 +78,10 @@ When the owner is away or quiet, follow what the charter says. Where it is silen
 | Mistake | What to do instead |
 |---|---|
 | Asking the owner a question you would bet on | Decide, record, report |
-| Treating a reserved topic as reserved at any size | Sort by stakes and by how cheaply it is undone |
+| Reading a charter line so widely that the owner gets small questions with one obvious answer | Propose a narrower line to the owner |
 | Accepting work from a summary | Read the evidence |
 | Calling a failed check passed by changing its rule | Fix the work, or bring the rule change to the owner first |
-| Passing on a team member's figure unchecked | Verify it, or label it as the member's claim |
+| Passing on a team member's figure as fact | Verify it first, or say whose claim it is and that it is unchecked |
 | Writing the owner's rulings as a log and calling it principles | Ask what each ruling says about the next choice |
 | Taking "ask me nothing more today" as "carry on at full speed" | Slow to what is in flight |
 | Letting finished work pile up while new work starts | Clear what is open first |

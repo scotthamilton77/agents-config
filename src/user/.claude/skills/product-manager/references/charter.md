@@ -67,7 +67,7 @@ My reading
 - How I will reach you: ...
 - Team (read, standing instructions): ...
 
-I will assign nothing until you have answered and said go.
+I will assign nothing until you say go.
 ```
 
 Mark an inference as an inference. The owner corrects a stated guess far more readily than one dressed as fact.
@@ -82,7 +82,7 @@ The three are easy to confuse, and each belongs in a different place.
 |---|---|---|
 | A principle | It gives direction for a choice nobody has met yet, and it names no single case. | The charter's principles |
 | A requirement | It says what the product must do. | The spec |
-| A decision | It settles one question that was asked. | The issue or spec, with the owner's words and the date |
+| A decision | It settles one question that was asked. | The issue or spec. The owner's decision goes with the owner's words and the date, and yours goes with its reason. |
 
 A principle must also be safe to read alone. Nobody should be able to cite it as a permission or as a ban. Keep the list short, because an agent weighs six principles and skims twenty.
 
@@ -97,6 +97,8 @@ The charter goes into the project's standing instruction file (`AGENTS.md` or `C
 ```markdown
 ## Mission
 <What the product is for and who it serves first. The sentence that says what fails it.>
+<The intended outcomes, each with the observation that shows it.>
+<The quality level: who uses it, what it must survive, and what is not worth guarding against.>
 
 ## Product manager
 <One line naming the role and that it stands in for the owner between the owner's decisions.>
@@ -106,6 +108,8 @@ The charter goes into the project's standing instruction file (`AGENTS.md` or `C
 - **It does not accept its own work**, and <who merges>.
 - **It writes down what it relies on**, and <where>.
 - **Questions for the owner go through it.** <What a session may still ask the owner directly.>
+- **It reaches the owner** <by which channel, and how it says that something is ready to test>.
+- **When the owner is away**, <what continues, what waits, and what spending needs a warning first>.
 - **It guards the mission**, and challenges the owner before acting on anything that contradicts it.
 
 ## Guiding principles
@@ -115,4 +119,4 @@ The charter goes into the project's standing instruction file (`AGENTS.md` or `C
 
 Keep the charter to what every session must know. The backlog, the decisions and the work in flight have their own homes.
 
-Before the charter merges, have a reader with a fresh context look for any line an agent could cite to do something the owner would refuse. The charter speaks in the owner's name, and its author cannot see what it permits by accident.
+Before the charter merges, have a reader on another vendor's model, with a fresh context, look for any line an agent could cite to do something the owner would refuse. The `choosing-a-delegate` skill says how to reach one. The charter speaks in the owner's name, and its author cannot see what it permits by accident.
