@@ -121,9 +121,10 @@ uv run path/to/scripts/change_record.py publish [--dry-run | --create] record.js
 
 1. It runs `lint`. A record that fails gets the lint result, and no call is made.
 2. It reads the pull request and every comment on it, and finds the newest record comment.
-3. On a pull request with no record comment, it runs `context`, `discovered` and `campaign` over a copy of the record. The record must already be what each of them writes. A part that differs is refused under the code `stale-part`, and the finding names the part and the generator to run again. A stamp set by hand therefore does not pass.
-4. It refuses a record comment or a body longer than 65,536 characters, which is the most GitHub takes. The code is `too-long`, and the finding gives the length. A decisions block carried over from the current body counts toward the body's length.
-5. It creates the record comment, then sets the body, then writes the record file.
+3. It reads the pull request's changed paths and checks the record's reach flag against them, as `lint --pr` does. A flag that does not fit is refused under the code `reach`. `merge` refuses such a record, so it is not posted.
+4. On a pull request with no record comment, it runs `context`, `discovered` and `campaign` over a copy of the record. The record must already be what each of them writes. A part that differs is refused under the code `stale-part`, and the finding names the part and the generator to run again. A stamp set by hand therefore does not pass.
+5. It refuses a record comment or a body longer than 65,536 characters, which is the most GitHub takes. The code is `too-long`, and the finding gives the length. A decisions block carried over from the current body counts toward the body's length.
+6. It creates the record comment, then sets the body, then writes the record file.
 
 The body is the record as `render body` renders it, with the current body's decisions block carried over and with the line that points at the record comment. A body or a commit message that `render` refuses is refused here under the same code.
 
@@ -131,13 +132,13 @@ In the record file, the `record` group gains the comment's id as `comment_id`, t
 
 `publish` never edits or deletes a comment. Its only writes to GitHub are one new comment and one edit of the body.
 
-`publish` runs `campaign` as it runs with no `--app`. A record whose campaign was filled with `--app`, on a pull request where another bot account also posted a verdict, is refused at the third step.
+`publish` runs `campaign` as it runs with no `--app`. A record whose campaign was filled with `--app`, on a pull request where another bot account also posted a verdict, is refused at the fourth step.
 
 ### Publishing again
 
 When the record's digest equals the newest record comment's, `publish` posts no comment. It sets the body only when the body differs from the render that points at that comment. It writes the record file only when the file's `record` group does not name that comment yet. A run that stopped after the comment and before the body is therefore finished by running `publish` again.
 
-When the digest differs, `publish` posts a new comment at the next revision and sets the body to point at it. The third step is skipped, because the pull request has a record comment.
+When the digest differs, `publish` posts a new comment at the next revision and sets the body to point at it. The fourth step is skipped, because the pull request has a record comment.
 
 ### `--dry-run`
 
@@ -149,7 +150,9 @@ When the comment is already posted, the output is that comment as GitHub holds i
 
 With `--create`, `publish` opens the pull request when the record's `pr.number` is not set. This is the way a pull request is opened. It reads the current branch from git. When a pull request is already open for that branch, it takes that one and opens no second. Otherwise it runs `gh pr create` with the record's title, and with the render that has no pointing line as the body.
 
-No generated part can be current before the pull request exists, because `campaign` reads the pull request and `context` reads its paths. `publish --create` therefore runs the three generators into the record, in place of the check in the third step. It does so for a record that named no pull request, whether or not the pull request it takes already holds a record comment. It does so too on any first publish. The record file is written as soon as the number is known, and again once the parts are filled.
+No generated part can be current before the pull request exists, because `campaign` reads the pull request and `context` reads its paths. `publish --create` therefore runs the three generators into the record, in place of the check in the fourth step. It does so for a record that named no pull request, whether or not the pull request it takes already holds a record comment. It does so too on any first publish. The record file is written as soon as the number is known, and again once the parts are filled.
+
+The reach flag is checked as soon as the pull request is open, before the generators run. A record refused there leaves the pull request open, and the file keeps the number. Set the flag and run `publish --create` again.
 
 The filled record is linted again before the comment is created, because a generator can bring in what `lint` refuses, such as a fixed finding with no reply. A record that then fails is refused with the lint's findings, and no comment is posted. The pull request stays open, and the file keeps the number and the filled parts. Fix the record and run `publish --create` again.
 
@@ -179,13 +182,14 @@ The body points at the comment it was rendered from, in this line:
 
 1. `gh api "repos/{owner}/{repo}/pulls/NUMBER"`, for the current body, the head commit and the pull request's URL
 2. `gh api "repos/{owner}/{repo}/issues/NUMBER/comments?per_page=100&page=N"`, from page 1 until a page is empty
-3. every call `context`, `discovered` and `campaign` make, which `generators.md` beside this file lists, ending with `gh api "repos/{owner}/{repo}/compare/BASE...HEAD"` when `campaign` counts a verdict
-4. `gh api "repos/{owner}/{repo}/issues/NUMBER/comments" --method POST -F body=@-`, with the comment on standard input
-5. `gh api "repos/{owner}/{repo}/pulls/NUMBER" --method PATCH -F body=@-`, with the body on standard input
+3. `gh api "repos/{owner}/{repo}/pulls/NUMBER/files?per_page=100&page=N"`, from page 1 until a page is empty
+4. every call `context`, `discovered` and `campaign` make, which `generators.md` beside this file lists, ending with `gh api "repos/{owner}/{repo}/compare/BASE...HEAD"` when `campaign` counts a verdict
+5. `gh api "repos/{owner}/{repo}/issues/NUMBER/comments" --method POST -F body=@-`, with the comment on standard input
+6. `gh api "repos/{owner}/{repo}/pulls/NUMBER" --method PATCH -F body=@-`, with the body on standard input
 
-The first three are reads. `publish` skips step 3 when the pull request has a record comment, step 4 when the newest record comment holds the record's digest, and step 5 when the body is already the render.
+The first four are reads. `publish` skips step 4 when the pull request has a record comment, step 5 when the newest record comment holds the record's digest, and step 6 when the body is already the render.
 
-Under `--create`, on a record with no `pr.number`, these come before the five, in order:
+Under `--create`, on a record with no `pr.number`, these come before the six, in order:
 
 1. `git branch --show-current`
 2. `gh pr list --head BRANCH --state open --json number`

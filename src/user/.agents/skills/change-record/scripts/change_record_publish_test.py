@@ -78,8 +78,12 @@ VERDICT_REVIEW = VERDICTS[-1]
 MERGE_BASE = json.loads((RECORDED / "compare.json").read_text(encoding="utf-8"))["merge_base_commit"]["sha"]
 CLEARED = EXAMPLE["pr"]["head_sha"]
 
-# The reads of the pull request's changed paths, which `lint --pr` and `merge` make.
+# The reads of the pull request's changed paths, which `lint --pr`, `publish` and `merge` make.
 FILES = f"gh api {PULL_PATH}/files?per_page=100&page="
+# The two pages of them `publish` reads once the pull request exists, before it writes anything.
+PATHS = [FILES + "1", FILES + "2"]
+# What gives the pull request a changed path under a second top-level component.
+WIDENED = {FILES + "1": lambda page: [*page, {"filename": "packages/tool/cli.py"}]}
 
 # What `publish --create` asks git and GitHub before it opens a pull request, and the call that opens one.
 BRANCH = "git branch --show-current"
@@ -556,8 +560,9 @@ class TestCrP1FirstPublish:
         hub.write(current)
         ran = hub.run()
         assert ran.code == 0, ran.err
-        # The run reads the pull request and its comments, then what the three generators read, then writes twice.
-        assert [entry["call"] for entry in ran.calls] == [READ_PULL, COMMENTS_1, *prepared.reads, CREATE, EDIT]
+        # The run reads the pull request, its comments and its changed paths, then what the three generators
+        # read, then writes twice.
+        assert [entry["call"] for entry in ran.calls] == [READ_PULL, COMMENTS_1, *PATHS, *prepared.reads, CREATE, EDIT]
         posted = ran.sent(CREATE)
         assert posted.split("\n")[0] == marker(1, digest_of(current))
         assert held_in(posted) == posting(current, 1)
@@ -634,7 +639,7 @@ class TestCrP2NextRevision:
         ran = hub.run()
         assert ran.code == 0, ran.err
         # A record comment is there, so no generator runs, and the two writes are the only calls after the reads.
-        assert [entry["call"] for entry in ran.calls] == [READ_PULL, COMMENTS_1, COMMENTS_2, CREATE, EDIT]
+        assert [entry["call"] for entry in ran.calls] == [READ_PULL, COMMENTS_1, COMMENTS_2, *PATHS, CREATE, EDIT]
         assert ran.sent(CREATE).split("\n")[0] == marker(2, digest_of(current))
         assert held_in(ran.sent(CREATE)) == posting(current, 2)
         assert "comment_id" not in held_in(ran.sent(CREATE))["record"]
@@ -662,7 +667,7 @@ class TestCrP3Rerun:
         hub.serve(**hub.left_by(first))
         ran = hub.run()
         assert ran.code == 0, ran.err
-        assert [entry["call"] for entry in ran.calls] == [READ_PULL, COMMENTS_1, COMMENTS_2]
+        assert [entry["call"] for entry in ran.calls] == [READ_PULL, COMMENTS_1, COMMENTS_2, *PATHS]
         assert hub.path.read_bytes() == after_first
         assert ran.out == f"published revision 1 at {new_url()} (comment already posted, body already current)\n"
 
@@ -685,7 +690,7 @@ class TestCrP3Rerun:
         self, hub: Hub, current: dict[str, Any], prepared: Prepared
     ):
         # The body edit is the last call of a first publish, and the shim fails it.
-        hub.serve(fail_on=len(prepared.reads) + 4)
+        hub.serve(fail_on=len([READ_PULL, COMMENTS_1, *PATHS, *prepared.reads, CREATE, EDIT]))
         before = hub.write(current)
         stopped = hub.run()
         assert stopped.code == 2 and stopped.writes == [CREATE, EDIT]
@@ -929,7 +934,7 @@ class TestCrP12DryRun:
         assert dry.returncode == 0, dry.stderr
         assert dry.stdout == (ran.sent(CREATE) + ran.sent(EDIT)).encode("utf-8")
         assert dry.stdout.startswith(marker(1, digest_of(current)).encode("utf-8") + b"\n")
-        assert all(is_read(entry["call"]) for entry in logged(hub.log)) and len(logged(hub.log)) == 3
+        assert [entry["call"] for entry in logged(hub.log)] == [READ_PULL, COMMENTS_1, COMMENTS_2, *PATHS]
         assert hub.path.read_bytes() == after
         assert dry.stderr == b"dry run of revision 1 (comment already posted, body already current)\n"
 
@@ -941,7 +946,7 @@ class TestCrP12DryRun:
         before = hub.write(current)
         dry = hub.run("--dry-run")
         assert dry.code == 0, dry.err
-        assert [entry["call"] for entry in dry.calls] == [READ_PULL, COMMENTS_1, *prepared.reads]
+        assert [entry["call"] for entry in dry.calls] == [READ_PULL, COMMENTS_1, *PATHS, *prepared.reads]
         assert hub.path.read_bytes() == before
         assert dry.err == "dry run of revision 1 (new comment, new body)\n"
         ran = hub.published(current, existing)
@@ -992,6 +997,7 @@ MISSHAPEN = [
     pytest.param(COMMENTS_1, lambda page: [{**page[0], "body": None}], id="comment-null-body"),
     pytest.param(COMMENTS_1, lambda page: [without(page[0], "html_url")], id="comment-no-url"),
     pytest.param(COMMENTS_2, lambda page: "[]", id="second-page-a-text"),
+    pytest.param(FILES + "1", lambda page: [{"status": "modified"}], id="changed-path-no-filename"),
     # The generators shape their own reads, and `publish` stops on each of those as well.
     pytest.param(SHOW, lambda answer: {"data": {"items": []}}, id="tracker-no-item"),
     pytest.param(CHILDREN, lambda answer: {"data": {}}, id="tracker-no-children"),
@@ -1011,7 +1017,7 @@ class TestFailedCalls:
     def test_each_read_of_a_first_publish_that_fails_stops_the_run_with_nothing_written(
         self, hub: Hub, current: dict[str, Any], prepared: Prepared
     ):
-        reads = [READ_PULL, COMMENTS_1, COMMENTS_2, *prepared.reads]
+        reads = [READ_PULL, COMMENTS_1, COMMENTS_2, *PATHS, *prepared.reads]
         for number, call in enumerate(reads, start=1):
             hub.serve("", [[comment(6000000000, "A reply.")]], fail_on=number)
             before = hub.write(current)
@@ -1025,7 +1031,7 @@ class TestFailedCalls:
     def test_each_read_of_a_later_publish_that_fails_stops_the_run_with_nothing_written(
         self, hub: Hub, current: dict[str, Any]
     ):
-        reads = [READ_PULL, COMMENTS_1, COMMENTS_2]
+        reads = [READ_PULL, COMMENTS_1, COMMENTS_2, *PATHS]
         for number, call in enumerate(reads, start=1):
             hub.serve("", [[record_comment(6000000000, 1, "a" * 64)]], fail_on=number)
             before = hub.write(current)
@@ -1049,7 +1055,7 @@ class TestFailedCalls:
     @pytest.mark.parametrize(
         "broken",
         [
-            pytest.param({"fail_on": 4}, id="fails"),
+            pytest.param({"fail_on": 6}, id="fails"),
             pytest.param({"spoiled": {CREATE: lambda created: without(created, "id")}}, id="no-id"),
             pytest.param({"spoiled": {CREATE: lambda created: without(created, "html_url")}}, id="no-url"),
             pytest.param({"spoiled": {CREATE: lambda created: [created]}}, id="a-list"),
@@ -1058,7 +1064,8 @@ class TestFailedCalls:
     def test_a_comment_create_that_fails_or_answers_wrongly_leaves_the_body_and_the_record_alone(
         self, broken: dict[str, Any], hub: Hub, current: dict[str, Any]
     ):
-        # A record comment is there, so the create is the fourth call, after the pull request and two pages.
+        # A record comment is there, so the create is the sixth call: after the pull request, two pages of
+        # comments and two pages of changed paths.
         hub.serve("", [[record_comment(6000000000, 1, "a" * 64)]], **broken)
         before = hub.write(current)
         ran = hub.run()
@@ -1067,7 +1074,7 @@ class TestFailedCalls:
         assert hub.path.read_bytes() == before
 
     def test_a_body_edit_that_fails_leaves_the_record_alone(self, hub: Hub, current: dict[str, Any]):
-        hub.serve("", [[record_comment(6000000000, 1, digest_of(current))]], fail_on=4)
+        hub.serve("", [[record_comment(6000000000, 1, digest_of(current))]], fail_on=6)
         before = hub.write(current)
         ran = hub.run()
         assert ran.code == 2 and ran.writes == [EDIT]
@@ -1250,11 +1257,14 @@ def blocking(review: dict[str, Any]) -> dict[str, Any]:
     return {**review, "id": review["id"] + 1, "body": before + json.dumps(envelope, indent=2) + after}
 
 
+def staying_inside(record: dict[str, Any]) -> dict[str, Any]:
+    """Return ``record`` with a reach flag that says the change stays inside its package."""
+    return {**record, "risk": {**record["risk"], "reaches_outside_package": False}}
+
+
 def two_components(cleared: dict[str, Any]) -> dict[str, Any]:
     """Return GitHub with a record that says the change stays in its package, on a pull request that changes two."""
-    record = {**cleared, "risk": {**cleared["risk"], "reaches_outside_package": False}}
-    widened = {FILES + "1": lambda page: [*page, {"filename": "packages/tool/cli.py"}]}
-    return reviewed(record, spoiled=widened)
+    return reviewed(staying_inside(cleared), spoiled=WIDENED)
 
 
 def naming_another(cleared: dict[str, Any]) -> dict[str, Any]:
@@ -1401,7 +1411,9 @@ class TestCrP14Create:
         ran = hub.run("--create")
         assert ran.code == 0, ran.err
         opening = [BRANCH, OPEN_FOR_BRANCH, OPEN]
-        assert [entry["call"] for entry in ran.calls] == [*opening, READ_PULL, COMMENTS_1, *prepared.reads, CREATE, EDIT]
+        assert [entry["call"] for entry in ran.calls] == [
+            *opening, READ_PULL, COMMENTS_1, *PATHS, *prepared.reads, CREATE, EDIT
+        ]
         # The call that opens it names the record's title. Its body is the render, which points at no comment yet.
         assert ran.sent(OPEN) == change_record.render_body(unopened)
         assert "Rendered from change record" not in ran.sent(OPEN)
@@ -1447,7 +1459,7 @@ class TestCrP14Create:
         self, stops_at: str, still_to_write: list[str], hub: Hub, unopened: dict[str, Any], current: dict[str, Any],
         prepared: Prepared,
     ):
-        order = [BRANCH, OPEN_FOR_BRANCH, OPEN, READ_PULL, COMMENTS_1, *prepared.reads, CREATE, EDIT]
+        order = [BRANCH, OPEN_FOR_BRANCH, OPEN, READ_PULL, COMMENTS_1, *PATHS, *prepared.reads, CREATE, EDIT]
         hub.serve(fail_on=order.index(stops_at) + 1)
         hub.write(unopened)
         stopped = hub.run("--create")
@@ -1493,6 +1505,45 @@ class TestCrP14Create:
         assert ran.code == 2 and [error["code"] for error in ran.errors] == [code]
         assert code == "no-branch" or f"`{call}`" in ran.errors[0]["message"]
         assert ran.calls[-1]["call"] == call and hub.path.read_bytes() == before
+
+
+class TestReachBeforePosting:
+    """A reach flag that the pull request's changed paths contradict is refused before a comment or a body is written."""
+
+    @pytest.mark.parametrize(
+        "pages", [None, [[record_comment(6000000000, 1, "a" * 64)]]], ids=["first-publish", "later-publish"]
+    )
+    @pytest.mark.parametrize("argv", [(), ("--dry-run",)], ids=["publish", "dry-run"])
+    def test_a_flag_the_changed_paths_contradict_is_refused_with_nothing_written(
+        self, pages: list[list[dict[str, Any]]] | None, argv: tuple[str, ...], hub: Hub, current: dict[str, Any]
+    ):
+        hub.serve("", pages, spoiled=WIDENED)
+        before = hub.write(staying_inside(current))
+        ran = hub.run(*argv)
+        assert ran.code == 1 and [error["code"] for error in ran.errors] == ["reach"], ran.err
+        assert "2 top-level components: packages, src" in ran.errors[0]["message"]
+        assert ran.writes == [] and ran.out == ""
+        assert hub.path.read_bytes() == before
+
+    def test_the_same_flag_is_published_on_a_pull_request_that_changes_one_component(
+        self, hub: Hub, current: dict[str, Any]
+    ):
+        hub.published(staying_inside(current))
+
+    def test_create_refuses_the_flag_once_the_pull_request_is_open_and_a_rerun_finishes_once_it_is_set(
+        self, hub: Hub, unopened: dict[str, Any]
+    ):
+        hub.serve(spoiled=WIDENED)
+        hub.write(staying_inside(unopened))
+        ran = hub.run("--create")
+        assert ran.code == 1 and [error["code"] for error in ran.errors] == ["reach"], ran.err
+        assert ran.writes == [OPEN]
+        opened = hub.record()
+        assert opened["pr"]["number"] == NUMBER
+        hub.serve(spoiled=WIDENED)
+        hub.write({**opened, "risk": {**opened["risk"], "reaches_outside_package": True}})
+        ran = hub.run("--create")
+        assert (ran.code, ran.writes) == (0, [CREATE, EDIT]), ran.err
 
 
 class TestCommandLine:
@@ -1560,6 +1611,7 @@ class TestPublishInTheSkillText:
         calls = [
             'gh api "repos/{owner}/{repo}/pulls/NUMBER"',
             'gh api "repos/{owner}/{repo}/issues/NUMBER/comments?per_page=100&page=N"',
+            'gh api "repos/{owner}/{repo}/pulls/NUMBER/files?per_page=100&page=N"',
             'gh api "repos/{owner}/{repo}/compare/BASE...HEAD"',
             'gh api "repos/{owner}/{repo}/issues/NUMBER/comments" --method POST -F body=@-',
             'gh api "repos/{owner}/{repo}/pulls/NUMBER" --method PATCH -F body=@-',
@@ -1567,13 +1619,14 @@ class TestPublishInTheSkillText:
         places = [section.index(call) for call in calls]
         assert places == sorted(places)
         # The calls the reference gives are the calls the script makes.
-        for call in (READ_PULL, COMMENTS_1, COMPARE, CREATE, EDIT):
+        for call in (READ_PULL, COMMENTS_1, PATHS[0], COMPARE, CREATE, EDIT):
             written = re.sub(r"(repos/\S+)", r'"\1"', call).replace(str(NUMBER), "NUMBER").replace("&page=1", "&page=N")
             assert written.replace(f"{BASE}...{HEAD}", "BASE...HEAD") in calls, written
 
     def test_the_lint_reference_lists_the_codes_publish_and_the_body_checks_refuse_under(self):
         table = (REFERENCES / "lint-rules.md").read_text(encoding="utf-8")
         assert "| `stale-part` | Under `publish` only: " in table
+        assert "| `reach` | Under `--pr`, `publish` and `merge` only: " in table
         assert "| `too-long` | Under `publish` only: " in table
         for code in sorted({code for _, code, _ in WRONG.values()}):
             assert f"| `{code}` | Under `--pr` and `merge` only: " in table

@@ -2693,8 +2693,10 @@ def opened_pull(record: dict[str, Any]) -> int:
 def publish(record: dict[str, Any], path: Path, dry_run: bool, create: bool = False) -> str:
     """Post ``record`` on its pull request, write what was posted into the file at ``path``, and say what was done.
 
-    Every reason to refuse is checked before anything is written. The comment
-    is then created, the body is set, and the file is written, in that order.
+    Every reason to refuse is checked before anything is written. One of them
+    is a reach flag that the pull request's changed paths contradict, which
+    ``merge`` would refuse. The comment is then created, the body is set, and
+    the file is written, in that order.
     A run that stops between two of those is finished by the next run, which
     finds the comment by its digest and writes only what is still missing.
     ``dry_run`` prints the comment and the body and writes nothing.
@@ -2720,6 +2722,10 @@ def publish(record: dict[str, Any], path: Path, dry_run: bool, create: bool = Fa
     comments_path = f"repos/{{owner}}/{{repo}}/issues/{number}/comments"
     pull, records = read_published(number)
     newest = records[-1] if records else None
+    # `merge` refuses a reach flag that the changed paths contradict, so a record that carries one is not posted.
+    findings = list(_reach(record, pr_changed_paths(number)))
+    if findings:
+        raise Refusal(findings)
     if opening or (create and newest is None):
         for _, fill in GENERATORS.values():
             record = regenerated(record, fill)
